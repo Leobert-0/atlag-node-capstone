@@ -18,6 +18,8 @@ We train the classifier on a computer. Then we convert its weights and intermedi
 
 ## Before the first photo session
 
+Use the [collection guide and blank registers](collection/README.md) to prepare each request, document the site decision and rehearse the boundary cases. Keep completed records private.
+
 - [ ] Get permission for each site and agree who can access the photos, how long to keep originals and crops, and how to delete them.
 - [ ] Choose a repeatable camera angle and distance close to the planned installation. Mark the **region of interest (ROI)**, the part of the image reviewers will judge. Agree what counts as the visible opening.
 - [ ] Assign two independent reviewers and a third person to resolve disagreements. Agree on examples near the 10% and 50% boundaries before labeling.

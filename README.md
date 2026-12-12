@@ -19,6 +19,8 @@ The [street map](dashboard/README.md#atlag-street-map) opens on Barangay Atlag. 
 
 ## Label photos together
 
+Start with the [site permission and collection guide](docs/collection/README.md). It includes a request letter, private register templates, session checks and provisional examples for reviewer calibration.
+
 The [photo labeling guide](docs/photo-labeling.md) covers setup, HTTPS on a shared network, separate reviewer accounts and export to the Python ML tools. After the three package installs above and the Pillow install in the guide, start the host with
 
 ```powershell

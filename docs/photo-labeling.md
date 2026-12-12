@@ -30,6 +30,8 @@ npm.cmd --prefix backend run dataset -- --lan
 
 ## Run the first session
 
+Follow the [site decision checklist](collection/README.md#decide-whether-to-collect) before the first visit and each later batch. The workspace accepts a permission reference as a declaration. The custodian checks the signed terms and keeps the three registers outside Git.
+
 1. As administrator, open **Reviewers** and create a separate account for each person. Use opaque IDs such as `reviewer-01` and distinct temporary passwords. Give each person their own credentials privately. They can change the password from the account menu. Disable accounts when access ends. Reviewers have access to the review crops in both collections. Restrict membership to people authorized for the entire library.
 2. Start in **Practice**. Use a generated image such as [the demo JPEG](../dashboard/public/evidence-demo.jpg) to rehearse a disagreement. Use **Atlag study** only after agreeing site permissions, framing, handling and deletion terms. Reviewers must select the same collection as the importer. The workspace opens in Practice after sign-in.
 3. Under **Library → Import photos**, select a batch from one session. Use opaque site, deployment, session, permission and ROI codes. Record the actual Philippine capture time for each original. Copy the first time only when the other photos have that same time. Choose **Handheld reference** or **Installed camera**. Split batches if conditions or camera settings change.
