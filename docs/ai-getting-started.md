@@ -50,4 +50,4 @@ Each reviewer labels the same photos independently. Keep both labels and the thi
 
 The [progress tracker](../context/progress-tracker.md#hardware-free-priorities) records completed checks. The [training guide](../edge/ml/README.md#train-and-export) has the commands. The [edge AI specification](edge-ai-spec.md) defines the study requirements for build item 06, including FR-03 and NFR-01, NFR-02 and NFR-13.
 
-A shared photo upload and labeling tool with reviewer accounts and progress counters is an optional proposal. The current workflow uses a private CSV and Python scripts.
+Use the [shared photo labeling tool](photo-labeling.md) to import a session, record independent reviews on separate devices and export originals, crop coordinates and the CSV for the same Python workflow. Rehearse with Practice before an authorized Atlag session.

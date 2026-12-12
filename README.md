@@ -17,6 +17,16 @@ Open the localhost URL printed in the terminal. On later runs only the last comm
 
 The [street map](dashboard/README.md#atlag-street-map) opens on Barangay Atlag. Select **All sites** to include saved deployments outside the initial view. Demo pins are illustrative. Street tiles require an internet connection, and the monitored sites list remains available without them.
 
+## Label photos together
+
+The [photo labeling guide](docs/photo-labeling.md) covers setup, HTTPS on a shared network, separate reviewer accounts and export to the Python ML tools. After the three package installs above and the Pillow install in the guide, start the host with
+
+```powershell
+npm.cmd --prefix backend run dataset -- --lan
+```
+
+Sign in as `administrator` using the password chosen on first launch. Create three reviewer accounts and rehearse with **Practice**. Import a batch from one session, then review one crop at a time. Use **Atlag study** only with approved originals. Omit `-- --lan` for a single-computer rehearsal.
+
 ## Run the persistent simulation
 
 After the three package installs above, use the following command to keep accounts, officer actions and observations between runs. This mode uses Node 24, embedded PostgreSQL 18 and OpenSSL. On Windows it checks the Git OpenSSL installation. See the [workstation guide](backend/README.md#continuous-workstation-simulation) for storage and setup.

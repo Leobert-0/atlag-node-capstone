@@ -4,7 +4,6 @@ import { promisify } from 'node:util';
 import { IngestError, sha256 } from './store.mjs';
 
 export const roles = ['Officer', 'Maintenance', 'Viewer', 'Administrator'];
-const cookie = '__Host-atlag_session';
 const cookieOptions = { httpOnly: true, secure: true, sameSite: 'strict', path: '/' };
 const lifetimeMs = 8 * 60 * 60 * 1000;
 const derive = promisify(scrypt);
@@ -13,8 +12,8 @@ const usernamePattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const dummySalt = randomBytes(16);
 const dummyKey = randomBytes(64);
 
-export async function provisionAccount(db, username, role, password) {
-  if (typeof username !== 'string' || !usernamePattern.test(username) || !roles.includes(role) ||
+export async function provisionAccount(db, username, role, password, allowedRoles = roles) {
+  if (typeof username !== 'string' || !usernamePattern.test(username) || !allowedRoles.includes(role) ||
       typeof password !== 'string' || password.length < 12 || Buffer.byteLength(password) > 512) {
     throw new Error('Use a lowercase account ID, a supported role and a password of at least 12 characters (maximum 512 bytes)');
   }
@@ -32,7 +31,9 @@ export function authorize(...permitted) {
 }
 
 // Mounted only on the operator API. The acquisition clock never sets session expiry.
-export function operatorAuth(db) {
+export function operatorAuth(db, { dataset = false } = {}) {
+  const cookie = dataset ? '__Host-atlag_dataset' : '__Host-atlag_session';
+  const pattern = new RegExp('(?:^|;\\s*)' + cookie + '=([A-Za-z0-9_-]{43})(?:;|$)');
   const router = express.Router();
   let hashing = 0;
   const attempts = new Map();
@@ -50,7 +51,7 @@ export function operatorAuth(db) {
     if (!['GET','HEAD'].includes(req.method) && req.get('Origin') !== req.protocol + '://' + req.get('host')) {
       return res.sendStatus(403);
     }
-    const match = /(?:^|;\s*)__Host-atlag_session=([A-Za-z0-9_-]{43})(?:;|$)/.exec(req.get('Cookie') ?? '');
+    const match = pattern.exec(req.get('Cookie') ?? '');
     req.sessionDigest = match && sha256(match[1]);
     next();
   });

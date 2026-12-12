@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dataset": "node dataset/launch.mjs",
     "start": "node server.mjs",
     "demo": "node workstation-demo.mjs",
     "demo:signin": "node workstation-demo.mjs --signin",
