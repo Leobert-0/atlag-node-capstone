@@ -1,0 +1,67 @@
+{
+  "status": "Provisional",
+  "board": "DFR0975 V1.0.0 / ESP32-S3-WROOM-1-N16R8",
+  "camera": {
+    "D0": 39,
+    "D1": 40,
+    "D2": 41,
+    "D3": 4,
+    "D4": 7,
+    "D5": 8,
+    "D6": 46,
+    "D7": 48,
+    "XCLK": 45,
+    "VSYNC": 6,
+    "HREF": 42,
+    "PCLK": 5,
+    "SDA": 1,
+    "SCL": 2
+  },
+  "external": {
+    "SW1": {
+      "gpio": 10,
+      "header": "P3.6",
+      "to": "Probe switch ON"
+    },
+    "SW2": {
+      "gpio": 11,
+      "header": "P3.5",
+      "to": "LTE switch ON"
+    },
+    "TRIG": {
+      "gpio": 12,
+      "header": "P3.12",
+      "to": "Probe TRIG via buffer if required"
+    },
+    "ECHO": {
+      "gpio": 13,
+      "header": "P3.13",
+      "to": "Probe ECHO via divider"
+    },
+    "PWR": {
+      "gpio": 14,
+      "header": "P3.14",
+      "to": "HAT P1.7 via H4 5–6"
+    },
+    "SDA": {
+      "gpio": 15,
+      "header": "P4.12",
+      "to": "Both INA219 SDA"
+    },
+    "SCL": {
+      "gpio": 16,
+      "header": "P4.11",
+      "to": "Both INA219 SCL"
+    },
+    "TX": {
+      "gpio": 17,
+      "header": "P4.13",
+      "to": "HAT P6.3 RXD"
+    },
+    "RX": {
+      "gpio": 18,
+      "header": "P4.6",
+      "to": "HAT P6.4 TXD"
+    }
+  }
+}
