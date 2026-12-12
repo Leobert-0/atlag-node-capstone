@@ -1,0 +1,83 @@
+import React from "react";
+import {
+  Circle,
+  Diamond,
+  Triangle,
+  Square,
+  CircleHelp,
+  WifiOff,
+  Clock3,
+  Radio,
+} from "lucide-react";
+import { stamp, levels } from "./data";
+
+export const states = {
+  NORMAL: ["Normal", Circle],
+  MAINTENANCE_ALERT: ["Maintenance Alert", Square],
+  WARNING: ["Warning", Triangle],
+  CRITICAL: ["Critical", Diamond],
+  UNDETERMINED: ["Undetermined", CircleHelp],
+  OFFLINE: ["Offline", WifiOff],
+  STALE: ["Stale", Clock3],
+  ONLINE: ["Online", Radio],
+  NEVER_SEEN: ["Never seen", Clock3],
+  UNKNOWN: ["Unknown", CircleHelp],
+};
+export function Badge({ code }) {
+  const [label, Icon] = states[code];
+  return (
+    <span className={"badge " + code}>
+      <Icon size={13} aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+export function SiteName({ site }) {
+  return (
+    <>
+      <strong>{site.name}</strong>
+      <small>
+        {site.node ?? site.latest.node_id} · {site.dep}
+      </small>
+    </>
+  );
+}
+export function Time({ value }) {
+  if (!value) return "Unavailable";
+  return <time dateTime={value}>{stamp(value)}</time>;
+}
+export function Blockage({ record }) {
+  return record.blockage ? levels[record.blockage] : "Unavailable";
+}
+export function PageTitle({ title, children, subtitle }) {
+  return (
+    <div className="page-title">
+      <div>
+        <h1>{title}</h1>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+export function Panel({ title, icon: Icon, aside, children, className = "" }) {
+  return (
+    <section className={"panel " + className}>
+      <div className="panel-heading">
+        <h2>
+          {Icon && <Icon size={20} aria-hidden="true" />}
+          {title}
+        </h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+export function SiteLink({ site, children, ...props }) {
+  return (
+    <a href={site.href ?? "#detail/" + (site.route ?? site.dep)} {...props}>
+      {children}
+    </a>
+  );
+}

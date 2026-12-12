@@ -1,0 +1,26 @@
+{
+  "source": "synthetic",
+  "node_id": "SIM-01",
+  "dep": "DEMO-A",
+  "calibration_id": "fixture-geometry-1",
+  "datum": "Synthetic channel bed",
+  "roi_reference": "Synthetic fixed view A, no field image",
+  "geometry": {"mount_cm": 80, "reference_cm": 50, "min_echo_cm": 25, "max_echo_cm": 450},
+  "observations": [
+    {"id":"000001","ts":"2026-11-03T09:45:00+08:00","staff_cm":12.5,"surface":"still","echo_cm":[68,67.8,68.2,null,20]},
+    {"id":"000002","ts":"2026-11-03T10:00:00+08:00","staff_cm":12.5,"surface":"still","echo_cm":[67.9,68,68.1,68,450]},
+    {"id":"000003","ts":"2026-11-03T10:15:00+08:00","staff_cm":24,"surface":"controlled step","echo_cm":[55,55.2,54.8,12,460]},
+    {"id":"000004","ts":"2026-11-03T10:20:00+08:00","staff_cm":40,"surface":"ripple","echo_cm":[40.3,39.7,40,null,22]},
+    {"id":"000005","ts":"2026-11-03T10:25:00+08:00","staff_cm":37,"surface":"foam","echo_cm":[null,43,43.1,19,460]},
+    {"id":"000006","ts":"2026-11-03T10:30:00+08:00","staff_cm":24,"surface":"recovery","echo_cm":[55.6,55.4,55.5,55.5,null]}
+  ],
+  "power_log": {
+    "measurement_point":"Synthetic load rail, wake to next wake",
+    "intervals":[
+      {"phase":"capture","start_ms":0,"end_ms":2000,"load_v":4,"load_ma":125},
+      {"phase":"inference","start_ms":2000,"end_ms":5000,"mean_load_mw":600},
+      {"phase":"modem","start_ms":5000,"end_ms":10000,"mean_load_mw":3170},
+      {"phase":"sleep","start_ms":10000,"end_ms":900000,"mean_load_mw":5}
+    ]
+  }
+}

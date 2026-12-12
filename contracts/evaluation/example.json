@@ -1,0 +1,6 @@
+[
+  {"metric":"cost_php","value":9500,"source":"synthetic","date":"2026-12-12","ref":"DEMO-COST","n":1},
+  {"metric":"load_wh_day","value":1.12,"source":"synthetic","date":"2026-12-12","ref":"DEMO-LOAD","n":3},
+  {"metric":"alert_max_s","value":61,"source":"synthetic","date":"2026-12-12","ref":"DEMO-DELAY","n":20},
+  {"metric":"monthly_bytes","value":50000000,"source":"synthetic","date":"2026-12-12","ref":"DEMO-TRAFFIC","n":1}
+]

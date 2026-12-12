@@ -1,0 +1,339 @@
+import React, { useState } from "react";
+import {
+  Activity,
+  Camera,
+  ClipboardList,
+  ArrowLeft,
+  RadioTower,
+  Check,
+} from "lucide-react";
+import { Badge, Blockage, PageTitle, Panel, Time } from "./ui";
+import { time, duration, stamp, levels } from "./data";
+import { OfficerActions } from "./OfficerActions";
+
+function Trend({ records, settings }) {
+  const first = Date.parse(records[0].ts);
+  const span = Date.parse(records.at(-1).ts) - first;
+  const x = (r) =>
+    span ? 40 + (425 * (Date.parse(r.ts) - first)) / span : 250;
+  const ceiling = Math.max(100, ...records.map((r) => r.level_pct ?? 0));
+  const y = (v) => 147 - (v / ceiling) * 126;
+  const guides = [0, 30, settings?.warning_pct ?? 50, settings?.critical_pct ?? 80];
+  let path = "",
+    connected = false;
+  for (const r of records) {
+    if (r.level_pct === null) {
+      connected = false;
+      continue;
+    }
+    path += (connected ? " L" : " M") + x(r) + " " + y(r.level_pct);
+    connected = true;
+  }
+  return (
+    <>
+      <svg
+        className="chart"
+        viewBox="0 0 560 182"
+        role="img"
+        aria-label="Water level as percent of the site reference height. Exact readings follow."
+      >
+        {guides.map((n, i) => {
+          const nearby = guides.some((other, j) => i !== j && Math.abs(y(other) - y(n)) < 14);
+          if (nearby && i === 1) return null;
+          return <g key={i} className={"guide guide-" + ["base", "reference", "warning", "critical"][i]}>
+            <line x1="39" x2="468" y1={y(n)} y2={y(n)} />
+            {!nearby && Number.isInteger(n) && <text x="31" y={y(n) + 4} textAnchor="end">
+              {n}%
+            </text>}
+            {!nearby && <text x="475" y={y(n) + 4}>
+              {["", "Reference", "Warning", "Critical"][i]}
+            </text>}
+          </g>;
+        })}
+        <path d={path} className="trend" />
+        {records
+          .filter((r) => r.level_pct !== null)
+          .map((r) => (
+            <circle
+              key={r.id}
+              cx={x(r)}
+              cy={y(r.level_pct)}
+              r="3.5"
+              className="plot-point"
+            />
+          ))}
+        <text x="39" y="174">
+          {time(records[0].ts)} PHT
+        </text>
+        {span > 0 && (
+          <text x="468" y="174" textAnchor="end">
+            {time(records.at(-1).ts)} PHT
+          </text>
+        )}
+      </svg>
+      {settings && <p className="chart-data">
+        Current guides · Warning {settings.warning_pct}% · Critical {settings.critical_pct}%
+        <br />Revision {settings.version} effective <Time value={settings.effective_at} />.
+        Earlier readings may use other thresholds.
+      </p>}
+      <details className="chart-data">
+        <summary>View chart readings</summary>
+        {records.map((r) => (
+          <p key={r.id}>
+            <Time value={r.ts} /> ·{" "}
+            {r.level_pct === null ? "Unavailable" : r.level_pct + "%"}
+          </p>
+        ))}
+      </details>
+    </>
+  );
+}
+const faults = {
+  CAM_FAULT: "Camera fault",
+  PROBE_INVALID: "Invalid probe reading",
+  NO_HISTORY: "Missing 15-minute baseline",
+  LOW_CONF: "Low confidence",
+  IMG_DARK: "Image too dark",
+  CLOCK_UNCERTAIN: "Uncertain clock",
+};
+export function Detail({ site: s, now, role, back, ack, onAck, database = false }) {
+  const [note, setNote] = useState("");
+  const [failedImage, setFailedImage] = useState(null);
+  const r = s.latest;
+  if (!r) return <>
+    <a className="back" href={"#" + back}><ArrowLeft size={15} />Back to {back}</a>
+    <PageTitle title={s.name} subtitle={s.node + " · Deployment " + s.dep + " · Simulated site"} />
+    <Panel title={s.receivedFlags ? "Awaiting trusted measurement" : "Awaiting first reading"}>
+      <Badge code={s.health} /><p>Last successful contact · <Time value={s.lastContact} /></p>
+      {s.receivedFlags?.length > 0 && <p>Last received · <Time value={s.lastReceived} /> · {s.receivedFlags.map(q => faults[q] || q).join(", ")}</p>}
+    </Panel>
+  </>;
+  const image =
+    s.evidence && Date.parse(s.evidence.at) <= Date.parse(now)
+      ? s.evidence
+      : null;
+  const imageRecord =
+    image && s.records.find((record) => record.id === image.id);
+  const readings = [
+    [
+      "Water level",
+      r.level_cm === null
+        ? "Unavailable"
+        : r.level_cm + " cm · " + r.level_pct + "%",
+    ],
+    [
+      "15-minute change",
+      r.rate_cm15 === null
+        ? "Unavailable"
+        : (r.rate_cm15 > 0 ? "+" : "") + r.rate_cm15 + " cm/15 min",
+    ],
+    ["Visible blockage", levels[r.blockage] || "Unavailable"],
+    ["Battery", r.batt_v + " V"],
+    [
+      "Charging",
+      r.charging === null ? "Unknown" : r.charging ? "Charging" : "Idle",
+    ],
+    ["Device link", r.comm],
+  ];
+  return (
+    <>
+      <a className="back" href={"#" + back}>
+        <ArrowLeft size={15} />
+        Back to {back}
+      </a>
+      <PageTitle
+        title={s.name}
+        subtitle={r.node_id + " · Deployment " + s.dep + " · Simulated site"}
+      />
+      <div className="state-strip">
+        <div>
+          <small>
+            {s.staleReading
+              ? "Last measured condition · stale reading"
+              : s.historical ? "Last measured condition · missed contact" : "Measured condition"}
+          </small>
+          <Badge code={r.state} />
+          {s.stateSince && <small>Since {stamp(s.stateSince)}</small>}
+        </div>
+        <div>
+          <small>Held alert</small>
+          {r.alert ? <Badge code={r.alert} /> : "No open alert"}
+          {s.since && <small>Open since {stamp(s.since)}</small>}
+        </div>
+        <div>
+          <small>Last measured</small>
+          <Time value={r.ts} />
+          <small>{duration(s.age)} ago</small>
+        </div>
+        {(onAck || s.actions) && role === "Officer" && r.alert && !ack && (
+          <button
+            onClick={() => document.getElementById("officer-note")?.focus()}
+          >
+            {s.actions ? "Review officer actions" : "Review acknowledgement"}
+          </button>
+        )}
+      </div>
+      <div className="detail-grid">
+        <Panel
+          title="Water level trend"
+          icon={Activity}
+          aside={
+            <span className="meta">
+              Provisional guides · % of site reference
+            </span>
+          }
+        >
+          <Trend records={s.records} settings={s.settings} />
+          {database && <small>Up to 50 most recent trusted measurements.</small>}
+          <dl className="readings">
+            {readings.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Panel>
+        <div id="evidence">
+          <Panel title="Verification image" icon={Camera}>
+            {database && image ? (
+              <div className="no-image">
+                {image.url && failedImage !== image.url
+                  ? <img src={image.url} alt="Simulated drainage channel at the event capture time"
+                      onError={() => setFailedImage(image.url)} />
+                  : <Camera size={28} />}
+                <strong>{Date.parse(image.at) < Date.parse(r.ts) ? "Earlier evidence" : "Event evidence"}</strong>
+                <Time value={image.at} />
+                {image.url ? failedImage === image.url && <span>Image unavailable.</span> :
+                  <span>{image.status === "EXPIRED" ? "Evidence expired" : "Image reference available · metadata only"}</span>}
+                <small>Record {image.id} · {image.reason}</small>
+                {image.conf != null && <small><Blockage record={image} /> · {Math.round(image.conf * 100)}% model score</small>}
+              </div>
+            ) : !database && imageRecord ? (
+              <figure>
+                <img
+                  src="/evidence-demo.jpg"
+                  alt="Generated drainage view with floating debris in a concrete channel"
+                />
+                <figcaption>
+                  <strong>
+                    {image.at !== r.ts ? "Earlier evidence" : "Event evidence"}{" "}
+                    · synthetic image
+                  </strong>
+                  <Time value={image.at} />
+                  <small>
+                    <Blockage record={imageRecord} /> ·{" "}
+                    {Math.round(imageRecord.conf * 100)}% model score
+                  </small>
+                </figcaption>
+              </figure>
+            ) : (
+              <div className="no-image">
+                <Camera size={28} />
+                <strong>No image for this event</strong>
+                <span>
+                  {r.q.includes("CAM_FAULT")
+                    ? "Camera unavailable at measurement time."
+                    : "No verification image was linked to this reading."}
+                </span>
+              </div>
+            )}
+          </Panel>
+        </div>
+      </div>
+      <Panel title="Device health" icon={RadioTower}>
+        <dl className="readings">
+          <div>
+            <dt>Contact</dt>
+            <dd>
+              <Badge code={s.health} />
+            </dd>
+          </div>
+          <div>
+            <dt>Last successful contact</dt>
+            <dd>
+              <Time value={s.lastContact} />
+            </dd>
+          </div>
+          <div>
+            <dt>Observation received</dt>
+            <dd>
+              <Time value={r.received_at} />
+            </dd>
+          </div>
+          <div>
+            <dt>Next interval</dt>
+            <dd>{r.next_min} min</dd>
+          </div>
+          <div>
+            <dt>Power mode</dt>
+            <dd>{r.degraded ? "Degraded" : "Standard"}</dd>
+          </div>
+          {r.state === "UNDETERMINED" && s.lastValid && (
+            <div>
+              <dt>Last valid condition</dt>
+              <dd>
+                <Badge code={s.lastValid.state} />
+                <small>{stamp(s.lastValid.ts)}</small>
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Quality flags</dt>
+            <dd>{r.q.map((q) => faults[q] || q).join(" · ") || "None reported"}</dd>
+          </div>
+          {database && <div><dt>Last received flags</dt><dd>
+            {s.receivedFlags?.map(q => faults[q] || q).join(" · ") || "None reported"}
+            <small><Time value={s.lastReceived} /></small>
+          </dd></div>}
+        </dl>
+      </Panel>
+      <div id="events">
+        <Panel title="Alert history" icon={ClipboardList}>
+          {s.actions && <OfficerActions key={s.route} site={s} />}
+          {database && <small>Up to 50 most recent alert changes.</small>}
+          {!s.transitions.length && (
+            <p className="empty">No drainage alert events.</p>
+          )}
+          {[...s.transitions].reverse().map((t) => (
+            <div className="event" key={t.id}>
+              <Badge code={t.alert || "NORMAL"} />
+              <Time value={t.ts} />
+              <span>{t.alert ? "Device reported alert" : "Alert cleared"}</span>
+            </div>
+          ))}
+          {ack && (
+            <div className="event">
+              <Check size={16} />
+              <strong>Demo officer acknowledged</strong>
+              <Time value={ack.ts} />
+              {ack.note && <span>{ack.note}</span>}
+            </div>
+          )}
+          {onAck && role === "Officer" && r.alert && !ack && (
+            <form
+              className="ack-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                onAck({ ts: now, note: note.trim() });
+                setNote("");
+              }}
+            >
+              <label>
+                Officer note (optional)
+                <input
+                  id="officer-note"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  maxLength={300}
+                  placeholder="Add an inspection note"
+                />
+              </label>
+              <button className="primary">Acknowledge in demo</button>
+            </form>
+          )}
+        </Panel>
+      </div>
+    </>
+  );
+}

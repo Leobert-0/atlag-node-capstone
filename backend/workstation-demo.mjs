@@ -1,0 +1,133 @@
+import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import express from 'express';
+import { Pool } from 'pg';
+import { encodeObservation } from 'atlag-telemetry-contract';
+import samples from '../contracts/fixtures/observations.json' with { type: 'json' };
+import atlag from '../contracts/fixtures/atlag.json' with { type: 'json' };
+import { registerDemo } from './demo-registry.mjs';
+import { demoReads } from './demo-reads.mjs';
+import { operatorAuth, provisionAccount, roles } from './operator-auth.mjs';
+import { readPassword } from './provision-operator.mjs';
+import { migrate } from './migrate.mjs';
+import { commitPart, IngestError, sha256 } from './store.mjs';
+import { listenLoopback, startPostgres } from './workstation-postgres.mjs';
+import { operatorGrants, sites as names, startSimulation } from './live-workstation.mjs';
+
+const dashboard = fileURLToPath(new URL('../dashboard/', import.meta.url));
+const live = process.argv[2] === '--live';
+const signedIn = live || process.argv[2] === '--signin';
+const accountRole = process.argv[3] ?? 'Officer';
+if (signedIn && !roles.includes(accountRole)) throw new Error('Choose Officer, Maintenance, Viewer or Administrator');
+const at = time => '2026-11-03T' + time + ':00+08:00';
+
+async function seed(pool) {
+  const jpeg = await readFile(join(dashboard, 'public', 'evidence-demo.jpg'));
+  for (const [i, name] of names.entries()) {
+    const node = 'SIM-' + String(i + 1).padStart(2, '0');
+    await registerDemo(pool, node, randomBytes(32).toString('base64url'));
+    const [lat, lon] = atlag.sites[node];
+    const dep = samples[0].dep;
+    await pool.query('UPDATE deployments SET site=$1,lat=$2,lon=$3 WHERE node_id=$4', [name,lat,lon,node]);
+    async function save(sample, receipt = sample.ts) {
+      const record = { ...sample, node_id: node, lat, lon };
+      const key = [node, record.dep, record.id];
+      await commitPart(pool, key, 'telemetry', record, sha256(encodeObservation(record)));
+      await pool.query('UPDATE observations SET received_at=$4 WHERE (node_id,dep,id)=($1,$2,$3)', [...key, receipt]);
+      await pool.query('UPDATE nodes SET last_contact_at=$2 WHERE node_id=$1', [node, receipt]);
+    }
+    if (i === 0) {
+      await pool.query('UPDATE deployments SET start_at=$2 WHERE node_id=$1', [node, at('09:00')]);
+      await pool.query(`INSERT INTO deployments SELECT node_id,'DEMO-OLD','Former inlet',lat,lon,
+        config_revision,roi_reference,datum_reference,mount_cm,reference_cm,start_at - interval '1 day',start_at
+        FROM deployments WHERE node_id=$1`, [node]);
+      await save({ ...samples[1], dep: 'DEMO-OLD', ts: at('08:00') });
+      for (const r of samples.slice(0, 5)) await save(r);
+    } else if (i === 1) {
+      const warning = { ...samples[2], q: [], blockage: 'PARTIAL', conf: .91 };
+      await save(warning);
+      await commitPart(pool, [node, dep, warning.id], 'evidence',
+        { bytes: jpeg, capturedAt: warning.ts, reason: 'NEW_ALERT' }, sha256(jpeg));
+      await pool.query('UPDATE event_evidence SET received_at=$2 WHERE node_id=$1', [node, at('10:16')]);
+      await save({ ...warning, id: 'repeat', ts: at('10:24') });
+    } else if (i === 2) {
+      await save({ ...samples[1], ts: at('08:45') }, at('10:24'));
+    } else if (i === 3) {
+      await save({ ...samples[1], ts: at('08:45') });
+    } else if (i < 9) {
+      await save({ ...samples[1], ts: at('10:22') });
+    }
+  }
+}
+
+const dir = await mkdtemp(join(tmpdir(), 'atlag-demo-'));
+let database, reader, server, terminal, simulation;
+let requestStop;
+const stopped = new Promise(resolve => { requestStop = resolve; });
+process.once('SIGINT', requestStop);
+process.once('SIGTERM', requestStop);
+try {
+  const web = join(dir, 'dashboard');
+  await promisify(execFile)(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', web],
+    { cwd: dashboard, env: { ...process.env, VITE_DEMO_OPERATIONS: 'database', VITE_OPERATOR_SESSION: signedIn ? '1' : '0' }, windowsHide: true });
+  const data = live ? join(homedir(), '.atlag-capstone', 'simulation') : dir;
+  database = await startPostgres(data, { persistent: live });
+  await migrate(database.pool);
+  if (live) {
+    simulation = await startSimulation(database.pool, dir);
+  } else {
+    await seed(database.pool);
+    await database.pool.query(`CREATE ROLE demo_reader;
+      GRANT SELECT ON demo_deployments,demo_observations,demo_alert_transitions,demo_evidence TO demo_reader`);
+  }
+  if (signedIn && !live) {
+    await provisionAccount(database.pool, accountRole.toLowerCase(), accountRole, await readPassword());
+    await database.pool.query(operatorGrants);
+  }
+  reader = new Pool({ ...database.pool.options, password: database.pool.options.password, options: '-c role=demo_reader' });
+  const started = Date.now();
+  const clock = live ? () => new Date() : () => new Date(Date.parse(at('10:25')) + Date.now() - started);
+  const app = express();
+  if (signedIn) {
+    app.use('/v1/operator', operatorAuth(reader), demoReads(reader, clock, { authenticated: true }));
+    app.get('/evidence-demo.jpg', (req, res) => res.sendStatus(404));
+  } else app.use('/v1/demo', demoReads(reader, clock));
+  app.use(express.static(web));
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err instanceof IngestError) return res.status(err.status).json({ error: err.message });
+    if ([400, 413, 415].includes(err.status)) return res.status(err.status).json({ error: 'Invalid request body' });
+    res.status(503).json({ error: 'Demo request unavailable' });
+  });
+  server = createServer(app);
+  const port = await listenLoopback(server);
+  terminal = createInterface({ input: process.stdin });
+  terminal.on('line', line => { if (line.trim().toLowerCase() === 'q') requestStop(); });
+  terminal.on('SIGINT', requestStop);
+  console.log(`Synthetic monitoring dashboard: http://127.0.0.1:${port}/`);
+  if (live) {
+    console.log('Continuous simulation. Sign in as officer or administrator.');
+    console.log('Type q and press Enter to stop. Simulation data stays in ' + data);
+  } else {
+    if (signedIn) console.log('Sign in as ' + accountRole.toLowerCase() + ' with the password chosen at startup.');
+    console.log('Ten simulated nodes. Type q and press Enter to close the temporary database.');
+  }
+  await stopped;
+} finally {
+  terminal?.close();
+  await simulation?.stop();
+  if (server?.listening) await new Promise(resolve => server.close(resolve));
+  if (reader) await reader.end();
+  if (database) {
+    await database.pool.end();
+    await database.stop();
+  }
+  await rm(dir, { recursive: true, force: true, maxRetries: 12, retryDelay: 150 });
+}

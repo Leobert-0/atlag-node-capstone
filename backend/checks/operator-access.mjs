@@ -1,0 +1,364 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import https from 'node:https';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import express from 'express';
+import { Pool } from 'pg';
+import { chromium, request } from 'playwright-core';
+import { provisionAccount, roles } from '../operator-auth.mjs';
+import { createApp } from '../app.mjs';
+import atlag from '../../contracts/fixtures/atlag.json' with { type: 'json' };
+
+async function replaySettings(directory, initial, configured) {
+  const adapter = join(directory, 'settings-replay.exe');
+  const run = promisify(execFile);
+  await run(process.env.ATLAG_ZIG, ['c++','-std=c++17','core/monitor.cpp','checks/replay_main.cpp','-o',adapter], {
+    cwd: fileURLToPath(new URL('../../edge/firmware/', import.meta.url)), windowsHide:true,
+  });
+  for (const [s, expected] of [[initial,'WARNING'],[configured,'NORMAL']]) {
+    const replay = run(adapter, [s.warning_pct,s.critical_pct,s.warning_rise_cm,s.critical_rise_cm,s.reference_cm].map(String),
+      { windowsHide:true });
+    replay.child.stdin.end('0 30 CLEAR 4 0\n900 30 CLEAR 4 0\n');
+    const { stdout } = await replay;
+    assert.equal(stdout.trim().split('\n')[1].split(' ')[0], expected);
+  }
+}
+
+export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, directory, addNode, observe, records }) {
+  await pool.query(`CREATE ROLE test_operator;
+    GRANT SELECT ON demo_deployments,demo_observations,demo_alert_transitions,demo_evidence,
+      operator_accounts,operator_simulated_images TO test_operator;
+    GRANT SELECT,INSERT,DELETE ON operator_sessions TO test_operator;
+    GRANT UPDATE(salt,scrypt_v1,version) ON operator_accounts TO test_operator;
+    GRANT INSERT ON operator_accounts,simulation_nodes,site_thresholds TO test_operator;
+    GRANT SELECT,UPDATE(role,enabled,version) ON managed_accounts TO test_operator;
+    GRANT SELECT,INSERT,UPDATE(end_at) ON simulation_sites TO test_operator;
+    GRANT SELECT ON simulation_settings TO test_operator;
+    GRANT SELECT,INSERT ON officer_actions,administration_events TO test_operator`);
+  const webPool = new Pool({ ...pool.options, password: pool.options.password, options: '-c role=test_operator' });
+  t.after(() => webPool.end());
+  const passwords = new Map();
+  for (const role of roles) {
+    const password = randomBytes(24).toString('hex');
+    await provisionAccount(pool, role.toLowerCase(), role, password);
+    passwords.set(role, password);
+  }
+  let now = new Date('2026-11-03T10:30:00+08:00');
+  const app = createApp(ingestPool, { operatorPool: webPool, clock: () => now });
+  const webDir = join(directory, 'operator-dashboard');
+  app.use(express.static(webDir));
+  const server = https.createServer(tls, app);
+  const port = await listen(server);
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const origin = 'https://127.0.0.1:' + port;
+  // Each context has its own cookie jar. Only the disposable test certificate is self-signed.
+  const context = await request.newContext({ baseURL: origin, ignoreHTTPSErrors: true, extraHTTPHeaders: { Origin: origin } });
+  t.after(() => context.dispose());
+  const api = '/v1/operator';
+  const login = (role, password = passwords.get(role)) => context.post(api + '/session', {
+    data: { username: role.toLowerCase(), password },
+  });
+  const { rows: [image] } = await pool.query("SELECT evidence_ref,captured_at FROM demo_evidence WHERE node_id='PHOTO'");
+  const imagePath = '/evidence/' + image.evidence_ref;
+  await t.test('protected reads, real sessions and per-role data scope', async () => {
+    assert.equal((await context.get('/v1/demo/history')).status(), 404);
+    for (const path of ['/overview','/maintenance','/history','/history.csv','/administration/deployments',imagePath]) {
+      assert.equal((await context.get(api + path)).status(), 401);
+    }
+    assert.equal((await login('Officer','incorrect')).status(), 401);
+    const routes = ['/overview','/maintenance','/history','/deployments/PHOTO/DEMO-A',
+      '/administration/deployments','/history.csv',imagePath];
+    const access = {
+      Officer: [200,200,200,200,403,403,200], Maintenance: [403,200,403,200,403,403,200],
+      Viewer: [200,403,200,403,403,403,403], Administrator: [403,403,403,403,200,403,403],
+    };
+    for (const role of roles) {
+      const reply = await login(role);
+      assert.equal(reply.status(), 200);
+      const header = reply.headers()['set-cookie'];
+      for (const part of ['__Host-atlag_session=','HttpOnly','Secure','SameSite=Strict','Path=/']) assert.ok(header.includes(part));
+      assert.equal((await (await context.get(api + '/session')).json()).role, role);
+      for (const [i, path] of routes.entries()) {
+        assert.equal((await context.get(api + path)).status(), access[role][i], role + ' ' + path);
+      }
+      if (role === 'Officer') {
+        assert.equal((await context.get(api + '/deployments/PRIVATE/DEMO-A')).status(), 404);
+        now = new Date(image.captured_at.getTime() + 720 * 3600_000);
+        assert.equal((await context.get(api + imagePath)).status(), 404);
+        now = new Date('2026-11-03T10:30:00+08:00');
+      }
+      if (role === 'Viewer') {
+        const page = await (await context.get(api + '/history?limit=2')).json();
+        assert.equal(page.observations.length, 2);
+        assert.ok(page.next_cursor);
+        const next = await (await context.get(api + '/history?limit=2&cursor=' + page.next_cursor)).json();
+        assert.ok([...page.observations, ...next.observations].every(r => r.alert === 'CRITICAL'));
+        const view = await (await context.get(api + '/overview')).json();
+        assert.ok(view.deployments.length > 0 && view.deployments.every(d => d.held_alert === 'CRITICAL'));
+        assert.ok(view.deployments.every(d => d.evidence.status === 'UNAVAILABLE'));
+        assert.equal(view.counts.registered, view.deployments.length);
+        assert.deepEqual((await (await context.get(api + '/history?node=PAGES')).json()).observations, []);
+        assert.deepEqual((await (await context.get(api + '/history?node=LOAD-2')).json()).observations, []);
+        assert.ok(!(await (await context.get(api + '/deployments')).json()).deployments.some(d => d.node_id === 'PAGES'));
+      }
+      assert.equal((await context.delete(api + '/session', { headers: { Origin: 'https://different.invalid' } })).status(), 403);
+      const oldCookie = header.split(';')[0];
+      assert.equal((await context.delete(api + '/session')).status(), 204);
+      assert.equal((await context.get(api + '/session', { headers: { Cookie: oldCookie } })).status(), 401);
+    }
+    assert.equal((await login('Officer')).status(), 200);
+    await pool.query("UPDATE operator_sessions SET expires_at=now() WHERE username='officer'");
+    assert.equal((await context.get(api + imagePath)).status(), 401);
+    assert.equal((await login('Officer')).status(), 200);
+    await pool.query("UPDATE operator_accounts SET enabled=false WHERE username='officer'");
+    assert.equal((await context.get(api + '/overview')).status(), 401);
+    await pool.query("UPDATE operator_accounts SET enabled=true WHERE username='officer'");
+    assert.equal((await context.get(api + '/overview')).status(), 401);
+    await assert.rejects(webPool.query('SELECT jpeg FROM event_evidence'), { code: '42501' });
+    await assert.rejects(webPool.query("UPDATE operator_accounts SET role='Officer'"), { code: '42501' });
+  });
+  await t.test('officer actions are scoped, durable and idempotent under competing writes', async () => {
+    const path = api + '/deployments/LOAD-3/DEMO-A';
+    const submit = data => context.post(path + '/actions', { data });
+    const action = { request_id: randomUUID(), transition_id: '000004', record_id: '000004',
+      acknowledged: true, note: 'Inspection requested' };
+    assert.equal((await submit(action)).status(), 401);
+    for (const role of ['Maintenance','Viewer','Administrator','Officer']) {
+      assert.equal((await login(role)).status(), 200);
+      if (role !== 'Officer') assert.equal((await submit(action)).status(), 403);
+      if (role !== 'Administrator') {
+        for (const route of ['accounts','deployments','deployments/PHOTO/DEMO-A/thresholds']) {
+          assert.equal((await context.post(api + '/administration/' + route, { data: {} })).status(), 403);
+        }
+      }
+    }
+    assert.equal((await submit({ ...action, actor: 'other' })).status(), 400);
+    assert.equal((await context.post(path + '/actions', { data:action, headers:{Origin:'https://different.invalid'} })).status(), 403);
+    assert.equal((await submit({ ...action, record_id: 'older' })).status(), 409);
+    assert.equal((await context.post(api + '/deployments/PRIVATE/DEMO-A/actions', { data:action })).status(), 404);
+    const replies = await Promise.all([submit(action),submit(action)]);
+    assert.deepEqual(replies.map(r => r.status()), [200,200]);
+    assert.deepEqual(await replies[0].json(), await replies[1].json());
+    assert.equal((await submit({ ...action, note: 'Conflict' })).status(), 409);
+    assert.equal((await submit({ ...action, request_id:randomUUID() })).status(), 409);
+    assert.equal((await submit({ ...action, request_id:randomUUID(), acknowledged:false, note:'Follow up' })).status(), 200);
+    const detail = await (await context.get(path)).json();
+    assert.equal(detail.actions.length, 2);
+    assert.equal(detail.actions[0].actor, 'officer');
+    assert.equal(detail.deployment.held_alert, 'CRITICAL');
+    const timeline = await (await context.get(api + '/history?node=LOAD-3')).json();
+    assert.equal(timeline.observations[0].actions[1].note, 'Follow up');
+    await addNode('REVIEW');
+    const review = api + '/deployments/REVIEW/DEMO-A';
+    const acknowledge = id => context.post(review + '/actions', {
+      data: { ...action, request_id:randomUUID(), record_id:id, transition_id:id },
+    });
+    await observe('REVIEW', records[2]);
+    assert.equal((await acknowledge(records[2].id)).status(), 200);
+    await observe('REVIEW', records[3]);
+    assert.equal((await acknowledge(records[2].id)).status(), 409);
+    assert.equal((await acknowledge(records[3].id)).status(), 200);
+    const escalated = await (await context.get(review)).json();
+    assert.deepEqual(escalated.actions.map(a => a.severity), ['CRITICAL','WARNING']);
+    assert.equal((await login('Maintenance')).status(), 200);
+    const maintenance = await (await context.get(path)).json();
+    assert.equal(maintenance.actions, undefined);
+    assert.equal(maintenance.settings.warning_pct, 50);
+    await assert.rejects(webPool.query('DELETE FROM officer_actions'), { code: '42501' });
+  });
+  await t.test('administrator versions, account revocation, simulated relocation and device settings', async () => {
+    assert.equal((await login('Administrator')).status(), 200);
+    const post = (route,data) => context.post(api + '/administration/' + route, { data });
+    const password = randomBytes(24).toString('hex');
+    const account = { username:'reviewer', role:'Officer', enabled:true, version:0, password };
+    assert.equal((await post('accounts',account)).status(), 200);
+    const user = await request.newContext({ baseURL:origin, ignoreHTTPSErrors:true, extraHTTPHeaders:{Origin:origin} });
+    try {
+      assert.equal((await user.post(api + '/session',{data:{username:account.username,password}})).status(), 200);
+      const edit = { username:'reviewer', role:'Viewer', enabled:false, version:1 };
+      assert.equal((await post('accounts',edit)).status(), 200);
+      assert.equal((await user.get(api + '/session')).status(), 401);
+      assert.equal((await post('accounts',edit)).status(), 409);
+      assert.equal((await post('accounts',{ ...edit, username:'administrator' })).status(), 400);
+    } finally { await user.dispose(); }
+    const site = { node_id:'TEST13', dep:'FIRST', previous_dep:null, site:'Mock crossing', lat:14.85, lon:120.81,
+      mount_cm:80, reference_cm:50, roi_reference:'roi-1', datum_reference:'datum-1' };
+    const created = await post('deployments',site);
+    assert.equal(created.status(), 200);
+    const { device_token } = await created.json();
+    const settings = '/v1/nodes/TEST13/deployments/FIRST/settings';
+    const device = { headers:{Authorization:'Bearer ' + device_token} };
+    assert.equal((await context.get(settings)).status(), 401);
+    assert.equal((await context.get(settings.replace('TEST13','PHOTO'),device)).status(), 401);
+    const initial = await (await context.get(settings,device)).json();
+    assert.equal(initial.warning_pct, 50);
+    const change = { version:0, warning_pct:65, critical_pct:80, warning_rise_cm:1, critical_rise_cm:2 };
+    const route = 'deployments/TEST13/FIRST/thresholds';
+    assert.equal((await post(route,{...change,critical_pct:40})).status(), 400);
+    assert.equal((await post('deployments/PRIVATE/DEMO-A/thresholds',change)).status(), 404);
+    const attempts = await Promise.all([post(route,change),post(route,change)]);
+    assert.deepEqual(attempts.map(r => r.status()).sort(), [200,409]);
+    const configured = await (await context.get(settings,device)).json();
+    assert.deepEqual([configured.version, configured.warning_pct], [1,65]);
+    if (process.env.ATLAG_ZIG) await replaySettings(directory, initial, configured);
+    now = new Date(now.getTime()+1000);
+    assert.equal((await post('deployments',{ ...site, previous_dep:'FIRST' })).status(), 409);
+    assert.equal((await context.get(settings,device)).status(), 200);
+    assert.equal((await post('deployments',{ ...site, previous_dep:'FIRST',dep:'SECOND' })).status(), 200);
+    assert.equal((await context.get(settings,device)).status(), 404);
+    assert.equal((await (await context.get(settings.replace('FIRST','SECOND'),device)).json()).version, 0);
+    const registry = await (await context.get(api + '/administration/deployments')).json();
+    assert.equal(registry.events.length, 5);
+    assert.ok(registry.events.every(e => e.actor === 'administrator' && e.recorded_at));
+    assert.ok(!JSON.stringify(registry).includes(password) && !JSON.stringify(registry).includes(device_token));
+    await assert.rejects(webPool.query('DELETE FROM administration_events'), { code:'42501' });
+  });
+  if (process.env.ATLAG_BROWSER_CHECK !== '1') return;
+  await t.test('signed-in desktop and phone workflows for the four roles', async () => {
+    const dashboard = fileURLToPath(new URL('../../dashboard/', import.meta.url));
+    await promisify(execFile)(process.execPath, ['node_modules/vite/bin/vite.js','build','--outDir',webDir], {
+      cwd: dashboard, env: { ...process.env, VITE_OPERATOR_SESSION: '1' }, windowsHide: true,
+    });
+    assert.equal((await context.get('/evidence-demo.jpg')).status(), 404);
+    const browser = await chromium.launch({ channel: 'msedge', headless: true });
+    try {
+      const browserContext = await browser.newContext({ ignoreHTTPSErrors: true });
+      await browserContext.route('https://tile.openstreetmap.org/**', route => route.abort());
+      const page = await browserContext.newPage();
+      page.setDefaultTimeout(7000);
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      for (const [i, role] of roles.entries()) {
+        await page.setViewportSize({ width: i % 2 === 0 ? 1440 : 390, height: 900 });
+        await page.goto(origin + '/#overview');
+        await page.getByLabel('Username').fill(role.toLowerCase());
+        if (i === 0) {
+          await page.getByLabel('Password', { exact: true }).fill('incorrect');
+          await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+          await page.getByRole('alert').filter({ hasText: 'Check your username and password.' }).waitFor();
+        }
+        await page.getByLabel('Password', { exact: true }).fill(passwords.get(role));
+        await page.getByRole('button', { name:'Sign in', exact:true }).click();
+        const heading = { Officer:'Monitoring overview', Maintenance:'Maintenance list', Viewer:'Monitoring overview', Administrator:'Administration' }[role];
+        await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+        await page.reload();
+        await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+        assert.equal(await page.getByLabel('Preview role').count(), 0);
+        const change = page.getByRole('button', { name:/Change password for/ });
+        await change.click();
+        const dialog = page.getByRole('dialog', { name:'Change password' });
+        await dialog.waitFor();
+        assert.ok(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth));
+        if (role === 'Maintenance') {
+          const updated = randomBytes(24).toString('hex');
+          await dialog.getByLabel('Current password').fill(passwords.get(role));
+          await dialog.getByLabel('New password', {exact:true}).fill(updated);
+          await dialog.getByLabel('Confirm new password').fill(updated + 'x');
+          await dialog.getByRole('button',{name:'Save password'}).click();
+          await dialog.getByText('The new passwords do not match.').waitFor();
+          await dialog.getByLabel('Confirm new password').fill(updated);
+          const saved = page.waitForResponse(r => r.url().endsWith('/v1/operator/password'));
+          await dialog.getByRole('button',{name:'Save password'}).click();
+          assert.equal((await saved).status(),204);
+          await page.getByRole('button',{name:'Sign in',exact:true}).waitFor();
+          assert.equal(await page.getByRole('alert').innerText(), 'Password changed. Sign in with your new password.');
+          passwords.set(role, updated);
+          await page.getByLabel('Username').fill('maintenance');
+          await page.getByLabel('Password',{exact:true}).fill(updated);
+          await page.getByRole('button',{name:'Sign in',exact:true}).click();
+          await page.getByRole('heading',{name:heading,exact:true}).waitFor();
+        } else {
+          await page.keyboard.press('Escape');
+          await dialog.waitFor({state:'hidden'});
+        }
+        if (role === 'Officer' || role === 'Maintenance') {
+          await page.evaluate(() => { location.hash = 'detail/PHOTO/DEMO-A/evidence'; });
+          const frame = page.locator('#evidence img');
+          await frame.waitFor();
+          assert.ok(await frame.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
+          if (role === 'Officer') {
+            await page.getByText(/Current guides .*Warning 50%/).waitFor();
+            await page.getByLabel('Officer note').fill('Initial review');
+            await page.getByRole('button', { name:'Acknowledge alert' }).click();
+            await page.getByText('officer acknowledged', {exact:true}).waitFor();
+            await page.getByLabel('Officer note').fill('Review completed');
+            await page.getByRole('button', { name:'Save note' }).click();
+            await page.getByText('Review completed',{exact:true}).waitFor();
+            await page.reload();
+            await page.getByText('Review completed',{exact:true}).waitFor();
+            assert.equal(await page.getByRole('button',{name:'Acknowledge alert'}).count(),0);
+            await page.getByRole('navigation').getByText('History').click();
+            await page.getByRole('combobox',{name:'Node',exact:true}).selectOption('PHOTO');
+            await page.getByText('Initial review',{exact:true}).waitFor();
+          } else {
+            assert.equal(await page.getByLabel('Officer note').count(), 0);
+            assert.equal(await page.getByText('Review completed',{exact:true}).count(),0);
+          }
+        }
+        if (role === 'Viewer') {
+          await page.locator('tbody a').first().click();
+          await page.getByRole('heading', { name: 'Observation history' }).waitFor();
+          await page.locator('tbody tr').first().waitFor();
+          assert.equal(await page.getByText('Export demo CSV').count(), 0);
+        }
+        if (role === 'Administrator') {
+          await page.getByLabel('Active installation').selectOption('PHOTO');
+          await page.getByLabel('Warning level (%)').fill('57');
+          await page.getByRole('button',{name:'Save thresholds'}).click();
+          await page.getByRole('status').filter({hasText:'Changed thresholds'}).waitFor();
+          await page.reload();
+          await page.getByLabel('Active installation').selectOption('PHOTO');
+          assert.equal(await page.getByLabel('Warning level (%)').inputValue(),'57');
+          await page.getByLabel('New username').fill('new.viewer');
+          await page.getByLabel('Initial password').fill(randomBytes(24).toString('hex'));
+          await page.getByRole('button',{name:'Create account'}).click();
+          await page.getByRole('status').filter({hasText:'Saved account'}).waitFor();
+          await page.getByLabel('Active installation').selectOption('');
+          const fields = { 'Node ID':'SIM-13','Deployment ID':'NEW-13','Site name':'New crossing',
+            Latitude:'14.81',Longitude:'120.8','Mount height (cm)':'80','Reference height (cm)':'50',
+            'Camera ROI reference':'cam-1','Datum reference':'ref-1' };
+          for (const [label,value] of Object.entries(fields)) await page.getByLabel(label,{exact:true}).fill(value);
+          const picker = page.getByLabel('Choose simulated site');
+          await page.getByText(/Map incomplete/).waitFor();
+          await picker.locator('.leaflet-overlay-pane path').waitFor({state:'attached'});
+          await page.getByRole('button',{name:'Atlag', exact:true}).click();
+          await picker.click({position:{x:145,y:115}});
+          const chosen = await Promise.all(['Latitude','Longitude'].map(async label =>
+            Number(await page.getByLabel(label,{exact:true}).inputValue())));
+          assert.ok(chosen.every((value,i) => Math.abs(value-atlag.center[i]) < .005));
+          await page.getByRole('button',{name:'Register node'}).click();
+          await page.getByRole('status').filter({hasText:'Registered node'}).waitFor();
+          await page.getByRole('button',{name:'Save thresholds'}).waitFor();
+          const saved = await pool.query("SELECT lat,lon FROM deployments WHERE node_id='SIM-13' AND dep='NEW-13'");
+          assert.deepEqual([saved.rows[0].lat, saved.rows[0].lon].map(Number), chosen);
+          await page.getByText('Registered location · ' + chosen.join(', ')).waitFor();
+          await page.setViewportSize({ width:1440, height:900 });
+          await page.getByText('Relocate this node').click();
+          await picker.click({position:{x:360,y:170}});
+          assert.ok(await page.getByLabel('Latitude',{exact:true}).inputValue());
+          await page.setViewportSize({ width:390, height:900 });
+        }
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), role + ' page overflow');
+        if (role === 'Administrator') {
+          await pool.query("UPDATE operator_sessions SET expires_at=now()+interval '10 seconds' WHERE username='administrator'");
+          await page.clock.install();
+          await page.reload();
+          await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+          await page.clock.fastForward(11_000);
+        } else if (role === 'Officer') {
+          const second = await browserContext.newPage();
+          await second.goto(origin);
+          await second.getByRole('heading', { name: heading, exact: true }).waitFor();
+          await page.getByRole('button', { name:'Sign out', exact:true }).click();
+          await second.getByRole('button', { name:'Sign in', exact:true }).waitFor();
+          await second.close();
+        } else await page.getByRole('button', { name: 'Sign out', exact:true }).click();
+        await page.getByRole('button', { name:'Sign in', exact:true }).waitFor();
+      }
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+}

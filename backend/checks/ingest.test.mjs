@@ -1,0 +1,181 @@
+import { before, after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import https from 'node:https';
+import { listenLoopback as listen, startPostgres } from '../workstation-postgres.mjs';
+import { Pool } from 'pg';
+import { createApp } from '../app.mjs';
+import { migrate } from '../migrate.mjs';
+import { registerDemo } from '../demo-registry.mjs';
+import { checkDemoReads } from './demo-reads.mjs';
+import records from '../../contracts/fixtures/observations.json' with { type: 'json' };
+
+const exec = promisify(execFile);
+const tokens = Object.fromEntries(['SIM-01', 'QUEUE'].map(n => [n, randomBytes(32).toString('base64url')]));
+const jpeg = await readFile(new URL('../../dashboard/public/evidence-demo.jpg', import.meta.url));
+let dir, pool, ingestPool, api, ca, stopDatabase;
+
+before(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'atlag-ingest-'));
+  ({ pool, stop: stopDatabase } = await startPostgres(dir));
+  await migrate(pool);
+  await migrate(pool);
+  for (const [node, token] of Object.entries(tokens)) {
+    await registerDemo(pool, node, token);
+  }
+  await pool.query(`CREATE ROLE fixture_ingest;
+    GRANT SELECT, UPDATE(last_contact_at) ON nodes TO fixture_ingest;
+    GRANT SELECT, UPDATE(site) ON deployments TO fixture_ingest;
+    GRANT SELECT, INSERT ON observations TO fixture_ingest;
+    GRANT SELECT ON simulation_settings TO fixture_ingest;
+    GRANT SELECT(node_id,dep,id,captured_at,reason,digest), INSERT ON event_evidence TO fixture_ingest`);
+  ingestPool = new Pool({ ...pool.options, password: pool.options.password,
+    options: '-c role=fixture_ingest' });
+  const openssl = process.env.OPENSSL_BIN || 'openssl';
+  await exec(openssl, ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
+    '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1',
+    '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem')]);
+  ca = await readFile(join(dir, 'cert.pem'));
+  api = https.createServer({ cert: ca, key: await readFile(join(dir, 'key.pem')), minVersion: 'TLSv1.2' }, createApp(ingestPool));
+  await listen(api);
+});
+
+after(async () => {
+  if (api) await new Promise(resolve => api.close(resolve));
+  if (ingestPool) await ingestPool.end();
+  if (pool) await pool.end();
+  if (stopDatabase) await stopDatabase();
+  if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 12, retryDelay: 150 });
+});
+
+function put(record, options = {}) {
+  const { node_id, dep, id } = record;
+  const { part = 'telemetry', body = JSON.stringify(record), token = tokens[node_id], headers = {} } = options;
+  const path = `/v1/nodes/${node_id}/deployments/${dep}/records/${id}/${part}`;
+  return new Promise((resolve, reject) => {
+    const req = https.request({ host: '127.0.0.1', port: api.address().port, method: 'PUT', path, ca,
+      agent: false, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...headers } }, res => {
+      let data = '';
+      res.on('data', chunk => { data += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(data) }));
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
+test('authentication, schema, wire-byte limit, deployment and envelope fail before storage', async () => {
+  const r = records[0];
+  for (const [record, options, status] of [
+    [r, { token: tokens.QUEUE }, 401], [r, { token: 'unknown', body: 'x'.repeat(900) }, 401],
+    [r, { body: ' '.repeat(513) }, 413], [r, { body: '{' }, 400],
+    [r, { headers: { 'Content-Type': 'text/plain' } }, 415],
+    [{ ...r, level_cm: null }, {}, 400], [{ ...r, lon: 0 }, {}, 400],
+    [{ ...r, dep: 'UNKNOWN' }, {}, 400], [{ ...r, ts: '2025-10-01T00:00:00Z' }, {}, 400],
+    [r, { body: JSON.stringify(records[1]) }, 400],
+  ]) assert.equal((await put(record, options)).status, status);
+  assert.equal((await pool.query('SELECT * FROM observations')).rowCount, 0);
+  assert.equal((await pool.query('SELECT * FROM nodes WHERE last_contact_at IS NOT NULL')).rowCount, 0);
+});
+
+test('concurrent retries, a late Warning and an uncertain clock preserve the Critical timeline', async () => {
+  const critical = records[3];
+  const replies = await Promise.all([put(critical), put(critical)]);
+  assert.equal(replies[0].status, 200);
+  assert.deepEqual(replies[0], replies[1]);
+  assert.equal((await put({ ...critical, batt_v: 3.6 })).status, 409);
+  assert.equal((await put(records[2])).status, 200);
+  assert.equal((await put({ ...records[1], id: 'unsynced', q: ['CLOCK_UNCERTAIN'], ts: '2000-01-01T00:00:00Z' })).status, 200);
+  const result = await pool.query('SELECT id, prior_alert, alert FROM alert_transitions ORDER BY measured_at');
+  assert.deepEqual(result.rows, [{ id: '000003', prior_alert: null, alert: 'WARNING' },
+    { id: '000004', prior_alert: 'WARNING', alert: 'CRITICAL' }]);
+  assert.equal((await pool.query('SELECT * FROM observations')).rowCount, 3);
+});
+
+test('failure during contact update rolls back telemetry before ACK', async () => {
+  await pool.query(`CREATE FUNCTION fail_contact() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN RAISE EXCEPTION 'simulated storage failure'; END $$;
+    CREATE TRIGGER stop_commit BEFORE UPDATE ON nodes FOR EACH ROW EXECUTE FUNCTION fail_contact()`);
+  try {
+    assert.equal((await put(records[0])).status, 503);
+    assert.equal((await pool.query('SELECT * FROM observations WHERE id=$1', [records[0].id])).rowCount, 0);
+  } finally {
+    await pool.query('DROP TRIGGER stop_commit ON nodes');
+  }
+  assert.equal((await put(records[0])).status, 200);
+});
+
+test('evidence requires a committed eligible parent, valid framing, bounded size and stable metadata', async () => {
+  const r = { ...records[2], id: 'event', q: [], blockage: 'PARTIAL', conf: 0.91 };
+  const headers = { 'Content-Type': 'image/jpeg', 'X-Captured-At': r.ts, 'X-Event-Reason': 'NEW_ALERT' };
+  const image = { part: 'evidence', body: jpeg, headers };
+  assert.equal((await put(r, image)).status, 424);
+  assert.equal((await put(r)).status, 200);
+  assert.equal((await put(r, { ...image, body: 'no image' })).status, 400);
+  assert.equal((await put(r, { ...image, body: Buffer.alloc(40001) })).status, 413);
+  assert.equal((await put(records[2], image)).status, 400);
+  const saved = await put(r, image);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await put(r, image), saved);
+  assert.equal((await put(r, { ...image, headers: { ...headers, 'X-Captured-At': records[0].ts } })).status, 409);
+  const stored = await pool.query('SELECT jpeg FROM event_evidence WHERE id=$1', [r.id]);
+  assert.equal(stored.rowCount, 1);
+  assert.deepEqual(stored.rows[0].jpeg, jpeg);
+});
+
+test('workstation queue reopens in a new process and recovers dropped telemetry and JPEG ACKs over TLS', async () => {
+  const script = fileURLToPath(new URL('./queue_client.py', import.meta.url));
+  for (const stage of ['outage', 'reconnect']) {
+    await exec(process.env.PYTHON || 'python', [script, stage, dir, String(api.address().port)], {
+      env: { ...process.env, TEST_DEVICE_TOKEN: tokens.QUEUE },
+    });
+  }
+  const stored = await pool.query("SELECT payload FROM observations WHERE node_id='QUEUE' ORDER BY id");
+  assert.equal(stored.rowCount, 7);
+  assert.deepEqual(stored.rows.slice(0, 6).map(row => row.payload), records.map(r => ({ ...r, node_id: 'QUEUE' })));
+  const images = await pool.query("SELECT jpeg,captured_at,reason FROM event_evidence WHERE node_id='QUEUE'");
+  assert.equal(images.rowCount, 1);
+  assert.deepEqual(images.rows[0].jpeg, jpeg);
+  assert.equal(images.rows[0].reason, 'LOW_CONF');
+  assert.equal(images.rows[0].captured_at.toISOString(), '2026-11-03T02:34:59.000Z');
+  const events = await pool.query("SELECT alert FROM alert_transitions WHERE node_id='QUEUE' ORDER BY measured_at");
+  assert.deepEqual(events.rows.map(row => row.alert), ['WARNING', 'CRITICAL']);
+});
+
+test('ten simulated identities and a relocation isolate late records and alert transitions', async () => {
+  const start = '2026-11-03T10:00:00+08:00';
+  const nodes = Array.from({ length: 10 }, (_, i) => 'LOAD-' + i);
+  await Promise.all(nodes.map(async (node, i) => {
+    tokens[node] = randomBytes(32).toString('base64url');
+    await registerDemo(pool, node, tokens[node]);
+    assert.equal((await put({ ...records[i % records.length], node_id: node })).status, 200);
+  }));
+  const node = nodes[0];
+  await pool.query('UPDATE deployments SET end_at=$1 WHERE node_id=$2', [start, node]);
+  await pool.query(`INSERT INTO deployments
+    (node_id,dep,site,lat,lon,config_revision,roi_reference,datum_reference,mount_cm,reference_cm,start_at)
+    VALUES ($1,'DEMO-B','Relocated fixture',14.86,120.81,'demo-2','roi-b','datum-b',85,60,$2)`, [node, start]);
+  const moved = { ...records[1], id: records[0].id, node_id: node, dep: 'DEMO-B', lat: 14.86, level_pct: 20 };
+  assert.equal((await put(moved)).status, 200);
+  assert.equal((await put({ ...records[1], node_id: node })).status, 400);
+  const late = { ...records[3], node_id: node, ts: '2026-11-03T09:50:00+08:00' };
+  assert.equal((await put(late)).status, 200);
+  const counts = await pool.query('SELECT count(*)::int AS n FROM deployments WHERE node_id=ANY($1) AND end_at IS NULL', [nodes]);
+  assert.equal(counts.rows[0].n, 10);
+  const copies = await pool.query('SELECT dep FROM observations WHERE node_id=$1 AND id=$2 ORDER BY dep', [node, moved.id]);
+  assert.deepEqual(copies.rows.map(row => row.dep), ['DEMO-A', 'DEMO-B']);
+  const events = await pool.query('SELECT dep,alert FROM alert_transitions WHERE node_id=$1', [node]);
+  assert.deepEqual(events.rows, [{ dep: 'DEMO-A', alert: 'CRITICAL' }]);
+});
+
+test('synthetic read service on the ingested database', async t => {
+  await checkDemoReads(t, { pool, put, tokens, listen, ingestPool, ingestServer: api, directory: dir,
+    tls: { cert: ca, key: await readFile(join(dir, 'key.pem')), minVersion: 'TLSv1.2' } });
+});

@@ -1,0 +1,116 @@
+import { readFileSync } from 'node:fs';
+
+const statusSql = readFileSync(new URL('./queries/demo-status.sql', import.meta.url), 'utf8');
+const severity = ['CRITICAL', 'WARNING', 'MAINTENANCE_ALERT'];
+
+function project(row, now) {
+  const { evidence_ref, captured_at, expires_at, evidence_record_id, evidence_reason, evidence_blockage, evidence_conf, ...site } = row;
+  const age = date => date === null ? null : Math.max(0, (now - date) / 1000);
+  const silence = age(site.last_contact_at);
+  const ageSeconds = age(site.measured_at);
+  const interval = site.expected_interval_min * 60;
+  let contact = 'UNKNOWN';
+  if (silence === null) contact = 'NEVER_SEEN';
+  else if (interval > 0) contact = silence >= 6 * interval ? 'OFFLINE' : silence >= 2.5 * interval ? 'STALE' : 'ONLINE';
+  const reading = ageSeconds === null ? 'UNAVAILABLE' : ageSeconds >= 2.5 * interval ? 'STALE' : 'FRESH';
+  const current = reading === 'FRESH' && contact === 'ONLINE' ? site.latest.state : null;
+  const evidence = evidence_ref ? {
+    status: expires_at <= now ? 'EXPIRED' : 'AVAILABLE',
+    ref: expires_at <= now ? null : evidence_ref,
+    record_id: evidence_record_id, captured_at, expires_at, reason: evidence_reason,
+    blockage: evidence_blockage, conf: evidence_conf,
+  } : { status: 'UNAVAILABLE' };
+  return { ...site, age_seconds: ageSeconds, contact, reading, current_condition: current,
+    held_alert: site.latest?.alert ?? null, open_seconds: age(site.opened_at), evidence };
+}
+
+export async function overview(db, now = new Date(), escalatedOnly = false) {
+  const { rows } = await db.query(statusSql, [now, null, null]);
+  const deployments = rows.filter(row => !escalatedOnly || row.latest?.alert === 'CRITICAL')
+    .map(row => {
+      const site = project(row, now);
+      if (escalatedOnly) {
+        // An earlier image or last valid state may come from outside this alert.
+        site.evidence = { status: 'UNAVAILABLE' };
+        site.last_valid_state = null;
+        site.last_valid_at = null;
+      }
+      return site;
+    });
+  const priority = deployments.filter(site => site.held_alert).sort((a, b) =>
+    severity.indexOf(a.held_alert) - severity.indexOf(b.held_alert) || a.opened_at - b.opened_at);
+  const key = ({ node_id, dep }) => ({ node_id, dep });
+  const health = deployments.filter(site => site.contact !== 'ONLINE' || site.reading !== 'FRESH' ||
+    site.latest?.degraded || site.latest?.q.length || site.last_received_flags?.length);
+  return { source: 'SIMULATED', evaluated_at: now, deployments, priority: priority.map(key), health: health.map(key),
+    counts: { registered: deployments.length, online: deployments.filter(s => s.contact === 'ONLINE').length,
+      open_alerts: priority.length, stale_or_offline: deployments.filter(s => ['STALE','OFFLINE'].includes(s.contact)).length } };
+}
+
+// Fetch status, trusted chart samples and alert events in the same database snapshot.
+export async function deploymentDetail(db, node, dep, now) {
+  const { rows } = await db.query(`
+    SELECT s.*, (SELECT min(measured_at) FROM (
+      SELECT o.measured_at, count(*) FILTER (WHERE o.payload->>'state' <> s.latest->>'state')
+        OVER (ORDER BY o.measured_at DESC,o.id DESC ROWS UNBOUNDED PRECEDING) AS changes
+      FROM demo_observations o WHERE (o.node_id,o.dep)=($2,$3) AND o.clock_trusted
+        AND o.measured_at <= $1 AND o.received_at <= $1
+    ) run WHERE changes=0) AS state_since,
+      ARRAY(SELECT o.payload FROM demo_observations o
+      WHERE (o.node_id,o.dep)=($2,$3) AND o.clock_trusted AND o.measured_at <= $1 AND o.received_at <= $1
+      ORDER BY o.measured_at DESC,o.id DESC LIMIT 50) AS samples,
+      ARRAY(SELECT jsonb_build_object('id',t.id,'ts',t.measured_at,'alert',t.alert)
+      FROM demo_alert_transitions t WHERE (t.node_id,t.dep)=($2,$3) AND t.measured_at <= $1 AND t.received_at <= $1
+      ORDER BY t.measured_at DESC,t.id DESC LIMIT 50) AS transitions
+    FROM (${statusSql}) s`, [now, node, dep]);
+  if (!rows.length) return null;
+  const { samples, transitions, ...site } = rows[0];
+  return { source: 'SIMULATED', evaluated_at: now, deployment: project(site, now),
+    samples: samples.reverse(), transitions: transitions.reverse() };
+}
+
+const historySql = `
+  SELECT o.payload, o.measured_at, o.received_at, o.clock_trusted, d.site, d.end_at,
+         t.id IS NOT NULL AS alert_changed, t.prior_alert,
+         e.captured_at, e.reason AS evidence_reason, e.expires_at,
+         CASE WHEN e.expires_at > $5 THEN e.evidence_ref END AS evidence_ref
+  FROM demo_observations o JOIN demo_deployments d USING (node_id,dep)
+  LEFT JOIN demo_alert_transitions t USING (node_id,dep,id)
+  LEFT JOIN demo_evidence e ON (e.node_id,e.dep,e.id)=(o.node_id,o.dep,o.id) AND NOT $11::boolean
+  WHERE ($1::text IS NULL OR o.node_id=$1) AND ($2::text IS NULL OR o.dep=$2)
+    AND ($3::timestamptz IS NULL OR o.measured_at >= $3)
+    AND ($4::timestamptz IS NULL OR o.measured_at < $4)
+    AND ($6::timestamptz IS NULL OR (o.measured_at,o.node_id,o.dep,o.id) < ($6,$7,$8,$9))
+    AND (NOT $11::boolean OR (o.clock_trusted AND o.received_at <= $5 AND o.measured_at <= $5
+      AND o.payload->>'alert' = 'CRITICAL'))
+  ORDER BY o.measured_at DESC,o.node_id DESC,o.dep DESC,o.id DESC LIMIT $10`;
+
+export async function history(db, { node, dep, from, until, cursor, limit }, now = new Date(), escalatedOnly = false) {
+  const result = await db.query(historySql, [node, dep, from, until, now,
+    ...(cursor ?? [null,null,null,null]), limit + 1, escalatedOnly]);
+  const rows = result.rows.slice(0, limit).map(({ payload, end_at, ...extra }) => ({
+    ...payload, ...extra, closed: end_at !== null && end_at <= now,
+  }));
+  const last = rows.at(-1);
+  const next = result.rowCount > limit ? [last.ts, last.node_id, last.dep, last.id] : null;
+  return { rows, next };
+}
+
+const columns = ['node_id','dep','site','closed','id','v','ts','measured_at','received_at','clock_trusted',
+  'lat','lon','level_cm','level_pct','rate_cm15','blockage','conf','state','alert','alert_changed','prior_alert',
+  'q','batt_v','charging','e_cycle_j','next_min','comm','degraded','captured_at','evidence_reason','expires_at','evidence_ref'];
+
+export function historyCsv(rows, header = true) {
+  function cell(value) {
+    if (value === null || value === undefined) return '';
+    if (value instanceof Date) return value.toISOString();
+    if (Array.isArray(value)) return value.join('|');
+    if (typeof value !== 'string') return String(value);
+    // Keep registry strings and legally hyphen-prefixed IDs literal in spreadsheet programs.
+    const safe = /^[\s]*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  }
+  const lines = rows.map(r => columns.map(k => cell(r[k])).join(','));
+  if (header) lines.unshift(columns.join(','));
+  return lines.join('\r\n') + '\r\n';
+}

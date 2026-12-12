@@ -1,0 +1,60 @@
+# Workstation model development
+
+Item 06 starts with site authorization, an agreed retention policy and independently labeled original images. Follow the [edge AI specification](../../docs/edge-ai-spec.md) for session-level splits and INT8 export. Keep dataset bytes and identifying manifests in private storage.
+
+## Prepare a split
+
+The manifest and decision scoring tools use the standard library. Keep one CSV row per reviewed, deduplicated original in an access-controlled directory. Use this header:
+
+```csv
+image_id,sha256,site,deployment,session,captured_at,camera,lighting,weather,water_context,roi_version,authorization_ref,annotator_a,label_a,annotator_b,label_b,adjudicator,final_label
+```
+
+Use opaque IDs for sites, permissions, annotators and frames. Record the SHA-256 of the original bytes and an ISO capture time with UTC offset. Use `CLEAR`, `PARTIAL`, `SEVERE` or `UNASSESSABLE` for each independent label. Leave the last two columns empty for agreement. On disagreement, record a third reviewer's ID and the adjudicated label. A person must verify collection permission, ROI and near-duplicate removal before freezing the release. The tool checks the supplied metadata and repeated content hashes.
+
+```powershell
+python edge/ml/prepare_manifest.py private/originals.csv private/split-v1.json --group-by session --seed 1
+```
+
+Each site/deployment/session stays together. Choose `--group-by site` for a whole-site holdout. Use distinct session IDs for separate capture runs. The tool targets 70/15/15 by class, requires three independent assessable groups, and reports actual counts, missing classes, reviewer agreement and a digest of the canonical original rows. It creates a new release file. Review gaps before selecting a model. Assign derived crops and augmentations using their original's split. Use assessable training originals for the three-class head and representative INT8 calibration. Reserve unassessable frames for evaluating rejection.
+
+## Train and export
+
+From the repository root, use Python 3.12 and an isolated environment. The synthetic check creates 40 artificial color patches in ten sessions. It removes test images and unassessable training images before training. The temporary run is discarded after verifying the model, input vector, calibration count, changed-file rejection and split integrity.
+
+```powershell
+python -m venv edge/ml/.venv
+$py = 'edge/ml/.venv/Scripts/python.exe'
+& $py -m pip install -r edge/ml/requirements.txt
+& $py edge/ml/check_training.py
+& $py edge/ml/check_training.py --model mobilenet-v1
+& $py edge/ml/check_training.py --model mobilenet-v2
+& $py edge/ml/check_training.py --model mobilenet-v2 --imagenet
+```
+
+For an authorized dataset, place each original in a private directory under its lowercase SHA-256 filename without extension. Keep the original bytes intact. Supply a JSON object mapping **globally unique ROI version IDs** to pixel boxes on the EXIF-oriented frame. For example, `{"demo-roi-1":[8,4,120,96]}` uses left and top inclusive and right and bottom exclusive. The trainer checks the frozen assignment, class coverage, bytes and crop bounds. It needs all three classes in train and validation.
+
+```powershell
+& $py edge/ml/train.py private/split-v1.json private/images private/rois.json edge/ml/runs/v2-96-001 --model mobilenet-v2 --imagenet --size 96
+```
+
+Use a new output directory for each run. Choose `cnn`, `mobilenet-v1` (width 0.25) or `mobilenet-v2` (width 0.35), and 96 or 128 pixels. The optional `--imagenet` downloads Keras weights for MobileNet, freezes the base for head training and fine-tunes the last 20 layers at a lower learning rate. Without it the network starts from random weights. Only training crops receive augmentation. Validation macro-F1 before abstention selects the best epoch. Both final validation reports apply the same **Provisional** confidence cutoff, initially 0.60. Unassessable validation frames remain in the report. The image quality gate remains Open.
+
+Each private run produces `candidate.keras`, `candidate.tflite`, `ramp.int8` and `report.json`. The report records source and model hashes, settings, split identity, class order, environment, tensor details, operators, float and INT8 validation metrics and a review flag for accuracy loss over two percentage points. Calibration uses every unaugmented assessable training crop. The parity input is an artificial repeating 0–255 RGB byte ramp, normalized and quantized with round-to-nearest-even and INT8 saturation. Compare the board output with the report's expected values after agreeing tolerances. The held-out split stays unused until the release candidate is frozen.
+
+## Evaluate model decisions
+
+After running the released preprocessing, quality gate and model on every original in the selected split, save one CSV row per frame with columns `image_id,decision`. A decision is a class code, `QUALITY_REJECT` or `LOW_CONF`. Record the evaluated model checksum and keep predictions and reports private.
+
+```powershell
+$modelHash = (Get-FileHash private/model.tflite -Algorithm SHA256).Hash
+python edge/ml/evaluate_predictions.py private/split-v1.json private/validation.csv --split validation --model-sha256 $modelHash
+```
+
+Tune on validation, then use `--split test` with the frozen model and its held-out predictions. The report identifies the model and split manifest and gives a confusion matrix, per-class support, precision, recall, F1, macro-F1 and rejection counts/rates. It includes severe abstentions in severe recall, gives accuracy over all assessable inputs and over accepted assessable inputs, and reports unassessable frames separately. A missing denominator is JSON null. Results are also grouped by site, camera, lighting and water context.
+
+```powershell
+python -m unittest discover -s edge/ml -v
+```
+
+These checks create synthetic metadata and predictions in a temporary directory. They exercise both commands without image bytes or a trained model.

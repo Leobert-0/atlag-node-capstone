@@ -1,0 +1,155 @@
+# Telemetry Contract
+
+**Status — proposed wire format.** Chapter 1 `1.3, Tables 1.1 and 2.20–2.22, and FR-01–17 govern the meanings below. Table 2.20 supplies compact field names. The extra identifiers, validity fields, interval and delivery conventions below make the Chapter 1 requirements explicit. Freeze a version using shared fixtures before implementing producers and consumers.
+
+---
+
+## Message from the device
+
+### Implemented fixture profile
+
+Build-plan item 02 uses [a JSON Schema](../contracts/telemetry-v1.schema.json), [compact encoder](../contracts/fixture-wire.mjs) and [golden records](../contracts/fixtures/observations.json). These bounds are **Provisional** for device integration. Node and deployment identifiers allow 1–8 ASCII letters, digits, underscores or hyphens. Record IDs allow 1–12 of the same characters. Timestamps have whole seconds and an explicit offset or Z. Numeric tokens are limited to 11 ASCII characters after compact serialization. Unsupported precision fails validation. Choose sensor precision explicitly at acquisition. The fixture fault list is closed and each code occurs at most once per record.
+
+The 512-byte limit applies to each compact wire object. The fixture files use whitespace for readability. Delivery metadata stays outside the wire object in [independent delivery scenarios](../contracts/fixtures/delivery.json). Observation IDs in each receipt are scoped by the scenario's node and deployment. The 15-minute startup interval and 5-minute interval during an Undetermined reading with a held Critical are synthetic test inputs. Production cadence in these cases remains **Open**.
+
+One record describes one scheduled observation at one deployment. Send compact UTF-8 JSON over HTTPS with a credential unique to the node. JPEG bytes travel separately and link to the same record. The limit is **512 bytes per serialized telemetry payload**, including keys, timestamps, nulls and flags. Test the longest supported identifiers and fault combinations.
+
+| Field | Type / unit | Meaning and validation |
+|---|---|---|
+| `v`, `node_id`, `dep`, `id` | Version integer, node string, deployment string, record string | Proposed v1. Allocate a stable record ID before enqueue. The tuple `(node_id, dep, id)` survives retry and reboot. Credential must match the registered node and the deployment at measurement time. |
+| `ts` | ISO 8601 timestamp with offset | Measurement time. Device examples use Philippine time (+08:00). Store as an instant. Preserve acquisition time during backlog upload. |
+| `lat`, `lon` | Decimal degrees | Registered deployment coordinates, latitude −90…90, longitude −180…180. Illustrative fixture locations carry no claim of a surveyed site. |
+| `blockage`, `conf` | `CLEAR`, `PARTIAL`, `SEVERE` or null, score 0…1 or null | Only report a usable class for fusion. A low score can be retained with null class and a quality flag. An unassessable frame has no valid class. “Fully/Severely Blocked” is the paper's longer name for `SEVERE`. |
+| `level_cm`, `level_pct` | Numbers or null, cm and % | Height above the deployment datum and percent of the selected reference height. Both null for an invalid level. Permit legitimately above-reference values. |
+| `rate_cm15` | Number or null, cm per fixed 15-minute window | Signed change. Zero is a measured value. Null indicates missing/invalid history or current sample. |
+| `state` | Condition code | `CRITICAL`, `WARNING`, `MAINTENANCE_ALERT`, `NORMAL` or `UNDETERMINED`. The last code means insufficient valid inputs. A device fault is recorded separately. |
+| `alert` | Severity code or null | Proposed device-held drainage alert after applying the recovery hold. May remain open during a lower or undetermined sample. Null means no active drainage alert. |
+| `q` | Array of quality/fault codes | Empty means no reported fault. Proposed codes include `IMG_DARK`, `LOW_CONF`, `CAM_FAULT`, `PROBE_INVALID`, `NO_HISTORY` and `CLOCK_UNCERTAIN`. Multiple causes may coexist. |
+| `batt_v`, `e_cycle_j` | Numbers or null, V and J | Battery measurement and energy estimate for the identified cycle. Mark missing measurements explicitly. Document measurement point and integration boundary before using energy totals. |
+| `comm` | Device-reported link status | Proposed `OK`, `NO_LINK` or `UNKNOWN`, as observed by the device. Server last contact is tracked independently. |
+| `next_min`, `degraded` | Positive number, minutes, and boolean | Actual expected start-to-start monitoring interval and whether power policy has curtailed operation. |
+| `charging` | Boolean or null | Only report when charging is independently measurable. System-load current alone does not establish charging. |
+
+**Illustrative v1 record.** Water at 62% is sufficient for Warning. The single-line body below is 319 UTF-8 bytes without a trailing newline. Any event image travels as a separate part.
+
+```json
+{"v":1,"node_id":"A-01","dep":"D-01","id":"000042","ts":"2026-11-03T10:15:00+08:00","lat":14.85,"lon":120.81,"blockage":"PARTIAL","conf":0.91,"level_cm":31,"level_pct":62,"rate_cm15":1.4,"state":"WARNING","alert":"WARNING","q":[],"batt_v":3.92,"e_cycle_j":23.1,"comm":"OK","next_min":5,"degraded":false,"charging":null}
+```
+
+**Incomplete observation.** With the same envelope, use `blockage:null`, `conf:null`, `q:["CAM_FAULT","NO_HISTORY"]` and `rate_cm15:null` for a failed camera on startup. At a valid 83% the node still reports `CRITICAL`. At 24%, without a valid class or change, it reports `UNDETERMINED`. The Table 2.20 example allows `FAULT` in the state column. This contract follows Chapter 1 and `2.7.1 by carrying fault information alongside the condition.
+
+## Measurement and rule ownership
+
+1. Measure `H_mount` from the fixed site datum to the probe's acoustic reference, and positive `H_canal` from that datum to a documented bank, crown or equivalent reference feature. Recheck after relocation. Store the method, geometry and valid range per deployment.
+2. Take five readings and require at least three valid echoes before taking their median (provisional). Check the purchased revision's range and blind zone. The paper's candidate is 25–450 cm. Compare against a staff gauge/physical reference. Foam or floating debris can produce plausible echoes.
+3. `level_cm = H_mount − median_distance_cm`. `level_pct = 100 × level_cm / H_canal`. `rate_cm15 = H(t) − H(t−15 min)` uses valid timestamped history from the same deployment. A 5- or 2-minute cycle still uses a 15-minute window. **Open:** timestamp tolerance, interpolation, allowable gap and clock recovery. Until set, exact-window fixtures are valid and unsupported windows return null.
+4. Use only observations with assessable images and scores at or above the configured confidence cutoff for class-dependent rules. Run the following rules **on the ESP32-S3**, in order. If a branch lacks an input, evaluate the next eligible branch.
+
+| Priority | Condition using provisional thresholds | Current state |
+|---|---|---|
+| 1 | Valid level ≥80%, independently of image and change | `CRITICAL` |
+| 2 | Level ≥50% and valid severe blockage at qualifying observations, with rises ≥2 cm in each of two adjacent, non-overlapping 15-minute windows. Requires three valid water observations spanning 30 minutes. | `CRITICAL` |
+| 3 | Valid level ≥50% or valid 15-minute change ≥1 cm | `WARNING` |
+| 4 | Valid level <50%, valid change <1 cm and valid partial or severe blockage | `MAINTENANCE_ALERT` |
+| 5 | Valid level <50%, valid change <1 cm and valid Clear classification | `NORMAL` |
+| Fallback | No rule established by valid observations | `UNDETERMINED` |
+
+Chapter 1 requires elevated level and severe blockage at the valid observations used for the sustained assessment. Use this in persistence fixtures and confirm the precise observation policy when calibrating the site. Never treat overlapping five-minute samples as two qualifying windows. The 30% line mentioned in the chart description is a visual reference only.
+
+The [interactive workstation simulator](../dashboard/README.md#device-simulator) runs the same C++ monitor on synthetic inputs with a 50 cm reference. Its clock measures minutes from the start of the experiment. Its local delivery count assumes success on a connected, permitted send. No wire records, acknowledgements or database events are produced by this mode.
+
+## Scheduling and alert lifecycle
+
+All values in this section are **provisional** (Table 2.21). Start to start, Normal is 15 minutes, Maintenance Alert and Warning are 5, and Critical is 2. An open Maintenance Alert during unassessable imagery may return to 15 minutes. A valid higher water-based condition still takes precedence. Define the standalone Undetermined cadence before field release.
+
+Escalate when an eligible rule is satisfied. Current observations change immediately. A held alert moves down only after a 30-minute hold with the lower condition present at each valid observation (at least two). Undetermined observations neither confirm nor reset the hold. Keep the historical last valid state and time distinct from current evidence. Server alert records follow device-confirmed transitions. An officer's acknowledgement changes the audit history, never the observation or recovery timer.
+
+Below a proposed 3.70 V resting threshold, flag degraded monitoring, batch Normal transmissions every second cycle, limit sampling to intervals of at least 5 minutes and send escalations promptly when transmission is permitted. Below 3.60 V, sense and buffer only. Base final thresholds on the measured discharge curve. Preserve observed severity under both policies.
+
+## Transport, evidence and replay
+
+**Item 07 workstation profile.** The [portable rule core](../edge/firmware/core/monitor.hpp) applies the provisional scheduling values above. For an Undetermined sample, the test configuration uses the held alert cadence when available, the maintenance dark-scene exception where applicable, and otherwise 15 minutes. A change between distinct lower conditions restarts the candidate recovery hold. Missing resting voltage returns a host-side unknown power decision. This requires an adapter policy before conversion to the v1 boolean power flag. These fixture choices and thresholds remain **Provisional**.
+
+| Case | Proposed behavior |
+|---|---|
+| Routine cycle | Queue durable JSON. Send in measurement order over LTE when policy permits. Use three attempts with backoff and a 60-second session cap as initial candidates. |
+| New alert, escalation or new usable image requiring review | Link one compressed event JPEG (≤40 KB) by record identity with its own capture time and event reason. Repeated unchanged conditions do not automatically send another image. **Open:** deduplication cooldown, quotas and exact byte convention. Test size conservatively at ≤40,000 bytes pending agreement. |
+| Accepted | Return HTTP 200 identifying the durably accepted record/part. Remove only acknowledged parts from nonvolatile storage. On partial image failure retain the image and association for retry. An observation can be shown with evidence pending. |
+| Lost ACK or reboot | Resend the same identity. Identical content returns the original success without duplicating observations, images or alert events. Conflicting content under the same identity is rejected and logged. |
+| Rejection | Unknown node credential → 401. Invalid schema, geometry or values → 400 with a reason. Reject mismatched identity before storage. Separate permanent rejections from retryable outages so a bad message cannot block all later data. |
+| Historical upload | Keep original measurement/capture times and deployment. Append to history and reconcile historical events in observation order. Older measurements cannot drive latest values, close a newer alert or reopen an old one as live. |
+
+### Item 08–09 workstation delivery profile
+
+**Provisional.** PUT each part to `/v1/nodes/{node_id}/deployments/{dep}/records/{id}/{part}` over TLS 1.2 or newer with the registered device's Bearer token. Use `telemetry` and `application/json` for the original compact UTF-8 body (≤512 bytes). Use `evidence` and `image/jpeg` for the original JPEG (≤40,000 bytes), with `X-Captured-At` in the same timestamp format and `X-Event-Reason` set to `NEW_ALERT`, `ESCALATION` or `LOW_CONF`. Commit telemetry first. The queue stores serialized bytes once and retries those exact bytes.
+
+A 200 reply contains `node_id`, `dep`, `id`, `part` and `sha256` (lowercase hexadecimal SHA-256 of the part body). Match all five values before deleting that part. Repeating identical bytes and evidence metadata returns the same acknowledgement. Conflicting reuse returns 409. A missing evidence parent returns 424. Malformed data, an unsupported media type and an excessive body return 400, 415 and 413 respectively. Invalid node credentials return 401. A failed database write returns 503. Closed deployments accept trusted observations from their original half-open installation interval. Uncertain-clock records require matching registered identity and coordinates, establish contact and are excluded from time-dependent alert projections.
+
+The host queue allocates a persistent decimal sequence across the node's deployments. It sends telemetry in measurement order before pending images, with up to three attempts per part per session, 1 s then 2 s backoff and a shared 60 s deadline. Permanent content errors quarantine the affected part and its dependent image. A usable low-confidence frame starts one review event at the beginning of a low-confidence run. A new held alert or escalation takes precedence if both apply. A bad, missing or oversized image leaves telemetry deliverable.
+
+**Open before production.** Confirm this envelope, field bounds, sequence provisioning after storage replacement, handling of quarantined data, upload cadence under batching, time sync, flash capacity/overflow and local retention. Demonstrate recovery after physical loss of power and an LTE outage within measured capacity.
+
+## Backend read model and dashboard mapping
+
+| Backend projection | Dashboard meaning |
+|---|---|
+| Registered node and active deployment, site, latest eligible observation, `measured_at` | Map location, latest class/confidence, level, fixed-window change, **current** condition and data age. Closed deployments appear in history. |
+| `received_at` for each record, `last_contact_at`, expected interval | Distinguish delayed records, last successful transmission and missed contact. A fresh contact carrying old data leaves the measurement visibly old. Times display in Asia/Manila. |
+| Contact status, reading freshness, reported faults and degraded flag | Indicators for online/stale/offline, age, power, camera/probe faults and last valid state with time. Never-seen devices show “Awaiting first reading.” |
+| Open alert severity, start time, duration, reason and acknowledgements | Rank Critical, Warning, Maintenance Alert, longest open first within each severity. Keep a visible device-health entry for stale/offline units. Their rank relative to drainage alerts is open. |
+| Linked evidence with capture time, availability and expiry | Display protected image or explicit pending/unavailable/expired state. The image may predate the current measurement. |
+| Time-filtered observations and events | Historical charts and CSV retain node, deployment, timestamps, units, nulls and fault/quality labels. |
+
+Every minute, compare time since contact with the expected interval. Provisional stale and offline multipliers are 2.5× and 6× (37.5 and 90 minutes for 15-minute reporting, plus up to one scheduler minute). **Proposed equality rule:** transition at the boundary. Independently age the latest observation and suppress any fresh-Normal presentation when stale or offline. **Open:** how to communicate the next expected *upload* during low-battery batching and intentional transmission suspension. Record both monitoring cadence and any derived upload expectation before judging missed transmissions.
+
+A device with an uncertain clock can still report its fault and establish contact. Quarantine its time-dependent projections until measurement order is trustworthy. Do not use an uncertain timestamp to advance the 15-minute rule, close an alert or replace a newer observation. **Open:** define the recovery and reconciliation procedure.
+
+Keep model, rule and calibration revisions traceable by deployment and effective time. A proposed revision key can be added to v1 if those versions change within a deployment. Verify the maximum byte budget after each schema change.
+
+### Synthetic read API
+
+The opt-in loopback `/v1/demo` routes read simulated nodes from PostgreSQL. JSON envelopes identify the source as `SIMULATED`. Field-user authorization, image downloads and officer actions belong to later milestones.
+
+| GET route | Result |
+|---|---|
+| `/overview` | Active simulated deployments, counts, ordered priority keys and device-health keys. Each key contains both node ID and deployment. The latest trusted observation, its age, last valid state and time, last received flags, physical node contact and held alert are independent fields. |
+| `/deployments` | Registry entries for the filters, including previously closed installations and installations awaiting a first observation. |
+| `/deployments/:node/:dep` | Active simulated installation in one database snapshot. Returns `evaluated_at`, the deployment projection with measured-condition `state_since`, and up to 50 trusted samples and 50 alert changes, each oldest first. Evidence includes the originating frame's class and confidence when known. Uncertain-clock arrivals remain visible in last-received flags and History. Unknown, field and closed installations return 404. |
+| `/history` | Observations with original wire fields, receipt and measurement instants, clock validity, alert transition and evidence metadata. Optional filters are `node`, `dep`, `from` (inclusive) and `until` (exclusive). Timestamps use whole seconds with an offset. Order is descending by measurement instant, node, deployment and record ID. Follow `next_cursor` with the same filters. The default page has 250 rows, maximum 1,000. |
+| `/history.csv` | The same filters, order and transitions over the entire result in one database snapshot. Nulls become empty cells, quality codes use a vertical bar and dates retain explicit time zones. Text that spreadsheets could interpret as a formula receives a leading apostrophe. |
+
+The projected `current_condition` is available for a fresh trusted reading with online contact. Stale readings retain their measured state and original time. A new uncertain-clock record can establish contact and report faults while awaiting a trusted measurement. `opened_at` marks the first held alert of the current episode and survives escalation until a device-confirmed closure. An evidence UUID and capture time identify a separate image. The reference expires at 720 hours from capture under the provisional 30-day rule. Missing evidence is reported as unavailable because v1 has no pending-image manifest. The [synthetic retention procedure](../backend/README.md#exercise-retention-in-a-synthetic-database) clears expired, unheld JPEG bytes. The original digest, record association and disposition survive. An identical retry returns its original durable receipt and cannot recreate the purged JPEG. Incident holds preserve private bytes while the normal reference still expires.
+
+The one-minute scheduler records observed changes in the pair of contact and freshness statuses. Online/stale/offline comparisons use the latest trusted record's monitoring interval, falling back to the last received record's interval when only its clock is uncertain. Expected upload cadence under intentional power batching remains **Open**.
+
+### Signed-in operator API
+
+The signed-in simulation mounts `/v1/operator` on a separate service configuration from the public fixture API. `POST /session` accepts JSON username and password, sets a Secure, HttpOnly, SameSite=Strict host cookie, and returns username, role and absolute expiry. `GET /session` restores the session and `DELETE /session` revokes it. Sign-in and logout require the same Origin as the service. Session expiry uses wall time independently of the simulation clock. Protected reads require a valid enabled account. An absent or expired session returns 401, and a disallowed role returns 403.
+
+| Role | Permitted GET routes below `/v1/operator` | Scope in the simulation |
+|---|---|---|
+| Officer | `/overview`, `/maintenance`, `/deployments`, `/deployments/:node/:dep`, `/history`, `/evidence/:ref` | Simulated installations and their available event images |
+| Maintenance | `/maintenance`, `/deployments/:node/:dep`, `/evidence/:ref` | Inspection priority, active installation detail and available event images |
+| Viewer | `/overview`, `/deployments`, `/history` | Active held Critical alerts and trusted Critical-alert observations, including historical installations. Counts, filter options and pagination follow the same scope. |
+| Administrator | `/administration/deployments` | Simulated registry including closed installations, current settings, account IDs, roles, access, versions and last 50 administrative events |
+
+The image route checks the simulation boundary, disposal state and capture-based deadline before sending JPEG bytes. The protected frontend build excludes the public fixture JPEG. Authenticated CSV requests return 403 for every role pending a decision on exports. The Viewer scope uses held Critical as a provisional simulation proxy for Table 2.24's escalated Critical alert. Actual escalation authority and notification delivery require separate evidence.
+
+An authenticated user of any role can `POST /v1/operator/password` with only `current_password` and `new_password`. Require the same origin and a different new password of at least 12 characters and at most 512 bytes. The session determines the account. Invalid fields return 400, an expired session returns 401 and an incorrect current password returns 403. The provisional limit is five password submissions per account per minute in one server process. Excess attempts return 429. A successful 204 clears the cookie, rotates the account session epoch, increments its revision and records a password event without credentials. All devices must sign in again. Forgotten-password recovery is Open.
+
+### Signed-in actions and settings
+
+The Administrator map proposes six-decimal coordinates for a new installation. Manual entry remains available. Only explicit submission calls the existing deployment endpoint. All selected locations are simulated.
+
+These JSON POST routes are relative to `/v1/operator`. They require a same-origin request and an enabled account in the indicated role. The server derives the actor from the session. Each change and its audit record commit together. Audit timestamps use database wall time. Deployment and threshold effective times follow the simulation clock. Invalid input returns 400, unavailable installations return 404 and conflicting versions or duplicate changes return 409. Refresh and review conflicts before submitting again.
+
+| Role | POST route | Body and result |
+|---|---|---|
+| Officer | `/deployments/:node/:dep/actions` | Send a UUID `request_id`, latest held-alert change ID `transition_id`, latest trusted observation ID `record_id`, Boolean `acknowledged` and string `note` up to 300 characters. Require an open alert and either an acknowledgement or a nonblank note. Returns the stored action with severity, actor, deployment and time. |
+| Administrator | `/administration/accounts` | Send `username`, `role`, `enabled` and `version`. Creation uses version 0, enabled access and an initial `password`. Editing another account requires its current version. Role or access changes invalidate prior sessions. |
+| Administrator | `/administration/deployments` | Send `node_id`, new `dep`, `site`, `lat`, `lon`, `roi_reference`, `datum_reference`, `mount_cm`, `reference_cm` and `previous_dep`. A null previous deployment registers a simulated node and returns its random token once. An existing active ID closes that deployment and opens the new one atomically. Prior observations stay under their original identity. |
+| Administrator | `/administration/deployments/:node/:dep/thresholds` | Send current `version`, `warning_pct`, `critical_pct`, `warning_rise_cm` and `critical_rise_cm`. Require 0 < Warning level < Critical level ≤ 100 and 0 < Warning rise ≤ Critical rise over 15 minutes. Save a new revision on the active deployment. |
+
+An identical Officer retry returns its saved action while the deployment remains active. Each transition permits one acknowledgement and additional notes. Escalation requires a fresh acknowledgement. Actions are visible to Officers in detail and beside the reviewed observation in History. They leave device-reported severity, episode duration, priority and closure unchanged. Administrative events include the subject, resulting version, applicable deployment and changed configuration. Credentials are excluded.
+
+On the HTTPS ingest service, `GET /v1/nodes/:node/deployments/:dep/settings` requires that node's Bearer token and an active simulated deployment. The response includes the installation reference height, configuration ID, threshold version, effective time and four limits. Version 0 starts with **Provisional** 50% and 80% levels and 1 and 2 cm rises. Officer and Maintenance detail also include the current settings for chart guides. Values describe configured limits. Telemetry v1 does not confirm a device applied the revision. Device synchronization and field calibration remain **Open**.

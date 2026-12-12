@@ -1,0 +1,64 @@
+import { execFile, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { readFile, mkdir, writeFile, stat } from 'node:fs/promises';
+import net from 'node:net';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import EmbeddedPostgres from 'embedded-postgres';
+import { Pool } from 'pg';
+
+const exec = promisify(execFile);
+
+export async function listenLoopback(server) {
+  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  return server.address().port;
+}
+
+// Only the opt-in workstation simulation reopens a cluster. Never initialize
+// over an unknown data directory or replace a missing cluster credential.
+export async function startPostgres(directory, { persistent = false } = {}) {
+  const databaseDir = join(directory, 'pg');
+  let password = randomBytes(32).toString('hex');
+  let initialize = true;
+  if (persistent) {
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    const secret = join(directory, 'cluster.key');
+    const exists = async path => stat(path).then(() => true, error => {
+      if (error.code === 'ENOENT') return false;
+      throw error;
+    });
+    if (await exists(databaseDir)) {
+      if ((await readFile(join(databaseDir, 'PG_VERSION'), 'utf8')).trim() !== '18') {
+        throw Error('The simulation requires its original PostgreSQL 18 cluster');
+      }
+      password = await readFile(secret, 'utf8');
+      if (!/^[a-f0-9]{64}$/.test(password)) throw Error('Invalid simulation cluster key');
+      initialize = false;
+    } else {
+      await writeFile(secret, password, { flag: 'wx', mode: 0o600 });
+    }
+  }
+  const reservation = net.createServer();
+  const port = await listenLoopback(reservation);
+  await new Promise(resolve => reservation.close(resolve));
+  const db = new EmbeddedPostgres({ databaseDir, port, password, authMethod: 'scram-sha-256',
+    initdbFlags: ['--encoding=UTF8'], postgresFlags: ['-h', '127.0.0.1'], onLog() {} });
+  if (initialize) await db.initialise();
+  let stop;
+  if (process.platform === 'win32') {
+    // Let pg_ctl join the Windows I/O workers on shutdown.
+    const { pg_ctl } = await import('@embedded-postgres/windows-x64');
+    const cluster = ['-D', databaseDir, '-w'];
+    const launcher = spawn(pg_ctl, [...cluster, '-l', join(directory, 'postgres.log'),
+      '-o', `-h 127.0.0.1 -p ${port}`, 'start'], { stdio: 'ignore', windowsHide: true });
+    const [code] = await once(launcher, 'exit');
+    if (code !== 0) throw new Error('Workstation PostgreSQL failed to start');
+    stop = () => exec(pg_ctl, [...cluster, '-m', 'fast', 'stop']);
+  } else {
+    await db.start();
+    stop = () => db.stop();
+  }
+  const pool = new Pool({ host: '127.0.0.1', port, database: 'postgres', user: 'postgres', password });
+  return { pool, stop };
+}

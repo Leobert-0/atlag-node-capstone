@@ -1,0 +1,96 @@
+# Backend
+
+The item 09 service accepts telemetry and event JPEGs for registered nodes over HTTPS. The [migration](migrations/001_ingest.sql) records installation dates and geometry, measurement and receipt times, and a distinct per-node contact time. Its alert transition view follows device-held alert changes in trusted measurement order, including backfill.
+
+## Run the synthetic integration checks
+
+From the repository root, use Node 24, Python 3.12 on PATH and OpenSSL on PATH or set `OPENSSL_BIN` to the executable. On the tested Windows workstation:
+
+```powershell
+$env:OPENSSL_BIN = 'C:/Program Files/Git/usr/bin/openssl.exe'
+npm.cmd --prefix backend ci
+npm.cmd --prefix backend test
+```
+
+The suite creates a temporary PostgreSQL cluster and loopback TLS server on available ports, registers simulated devices, generates one-day test credentials and removes its temporary files on exit. It uses the shared six observations and the dashboard's generated JPEG. It exercises real commits, rollback, competing retries, relocation and cross-process queue recovery. Set `PYTHON` to select a different Python executable if needed.
+
+## Continuous workstation simulation
+
+Run `npm.cmd --prefix backend run demo:live` after the root README installs. The [launcher](workstation-demo.mjs) serves a signed-in dashboard on loopback HTTP and uses a separate loopback HTTPS device listener. The local simulator pins the temporary certificate generated at startup. Use `OPENSSL_BIN` if OpenSSL is outside PATH and the standard Git for Windows installation. Relaunch before the 30-day development certificate expires.
+
+The first run prompts for two different passwords, each at least 12 characters and at most 512 bytes. The two accounts and the initial registry are created in one transaction. Subsequent starts reuse them. Choose the account name to change your own password. The [password route](../docs/telemetry-contract.md#signed-in-operator-api) rechecks the current password and invalidates prior sessions. Use demo-only credentials and synthetic notes. The sign-in cookie uses the loopback host, so use separate browser profiles if comparing signed-in demos on different ports.
+
+The cluster lives in `$HOME/.atlag-capstone/simulation` outside the repository. Treat the entire directory as private. It includes `pg`, the cluster key and a PostgreSQL log. Keep them together. Stop with `q` before moving or backing up the directory. Only one process can own this database. A missing key or incompatible cluster stops startup. The dashboard build and temporary TLS files are removed after shutdown. The database and simulation progress remain. Sessions expire on wall time. This mode is for the local workstation only.
+
+The [feed](simulation-feed.mjs) uses the shared six records and a [recovery sequence](../contracts/fixtures/replay-tail.json). Three sites replay changing levels and faults. Seven repeat steady clear readings. SIM-02 and SIM-03 have usable event imagery during escalation. A pass every five seconds sends due records in order, up to 24 per node. The next timestamp advances by the recorded 2, 5 or 15 minutes. After a stop, missed simulated cycles arrive as backlog with the original scheduled times. The cursor advances after matching telemetry and any required image receipt. A failed delivery retries on a later pass with the same identity. This exercises deterministic replay separately from the [edge queue](../edge/firmware/README.md#workstation-outbox).
+
+Only the original active simulated installations at version 0 and the 50 cm fixture reference receive this trace. Changing thresholds or relocating stops the stream for that installation. Newly registered nodes await their own source. The host C++ check verifies the recorded decisions. The simulator does not run inference or adopt new settings. While running, the launcher checks health and sweeps eligible simulated JPEGs every minute. History and audit rows persist, so monitor disk space on long runs.
+
+## Run the local ingest service
+
+Supply `DATABASE_URL` for a dedicated PostgreSQL database, plus `TLS_CERT_FILE` and `TLS_KEY_FILE` for a certificate and its private key. Run `npm.cmd --prefix backend run migrate` with a database role able to install `btree_gist`. Use a separate role for the listener. The [integration test](checks/ingest.test.mjs) contains the exercised grants, including a column-level update grant for the deployment row lock and metadata-only reads on the evidence table. Keep the database, SSL key and plaintext credentials private.
+
+For a fresh fixture database, set `DEMO_DEVICE_TOKEN` to a random 32-byte base64url token and run `npm.cmd --prefix backend run register:demo` once. The command registers SIM-01 / DEMO-A, stores the token digest and rejects an existing registration. Run `npm.cmd --prefix backend start`. The HTTPS listener binds to 127.0.0.1 on port 8443, overridable with `PORT`. Send the device token as a Bearer credential. The exact paths, headers and acknowledgement fields are in the [telemetry contract](../docs/telemetry-contract.md).
+
+**Provisional storage choice.** For bounded synthetic JPEGs, a private PostgreSQL `bytea` column keeps bytes and metadata in one durable write. Field-image retention, incident exceptions, protected operator access and the eventual deployment storage choice remain open.
+
+## Exercise retention in a synthetic database
+
+The integration suite exercises expiry, overlapping incident holds, the last release and replay after purge in a disposable database. For a dedicated simulation database, migration 003 adds a deletion timestamp and private retention audit. The maintenance CLI takes a separately supplied `DEMO_RETENTION_DATABASE_URL`. The demo web reader has no maintenance grants.
+
+```powershell
+npm.cmd --prefix backend run retention:demo -- hold <evidence-uuid> <opaque-incident-id>
+npm.cmd --prefix backend run retention:demo -- release <evidence-uuid> <opaque-incident-id>
+npm.cmd --prefix backend run retention:demo -- purge
+```
+
+The brackets denote arguments to replace. Put holds on simulated images before their 720-hour capture deadline. Multiple incidents may be open. Purge clears eligible simulated JPEG bytes and records the time and database actor. Releasing the last hold on an expired image clears its bytes in the same transaction. Zero changed rows means no eligible record changed. A hold preserves private bytes for review while normal read references still expire. The maintenance command runs once per invocation. Production scheduling, backup expiry, incident authorization and private review access remain Open.
+
+## Enable synthetic reads
+
+### Signed-in operator service
+
+For the disposable local demonstration run `npm.cmd --prefix backend run demo:signin`. It starts a loopback server and a temporary PostgreSQL database with simulated records, prompts for the selected account's password and discards the account on normal shutdown. The separate HTTPS service supports the same operator API with a persistent database.
+
+1. Apply migrations with the database owner. Use `npm.cmd --prefix backend run provision:operator -- officer Officer` with the provisioning connection in `DATABASE_URL`. The CLI prompts for a password with input hidden. For unattended tests it accepts `ATLAG_NEW_PASSWORD` from the environment. An existing username causes the insert to fail.
+2. For the HTTP service, set `DATABASE_URL` to the device-ingest connection and `OPERATOR_DATABASE_URL` to a separate restricted login for the same database. Omit `DEMO_READ_DATABASE_URL`. Grant the operator login the following privileges, replacing `operator_web` with its database role:
+
+   ```sql
+   GRANT SELECT ON demo_deployments, demo_observations, demo_alert_transitions,
+       demo_evidence, operator_simulated_images, operator_accounts TO operator_web;
+   GRANT SELECT, INSERT, DELETE ON operator_sessions TO operator_web;
+   GRANT UPDATE(salt, scrypt_v1, version) ON operator_accounts TO operator_web;
+   GRANT INSERT ON operator_accounts, simulation_nodes, site_thresholds TO operator_web;
+   GRANT SELECT, UPDATE(role, enabled, version) ON managed_accounts TO operator_web;
+   GRANT SELECT, INSERT, UPDATE(end_at) ON simulation_sites TO operator_web;
+   GRANT SELECT ON simulation_settings TO operator_web;
+   GRANT SELECT, INSERT ON officer_actions, administration_events TO operator_web;
+   ```
+
+3. Grant the device-ingest login `SELECT ON simulation_settings` in addition to the ingest grants. Build the dashboard with `VITE_OPERATOR_SESSION=1` and `npm.cmd --prefix dashboard run build`. Set `OPERATOR_DASHBOARD_DIR` to the absolute path of the resulting `dashboard/dist`. Supply the existing TLS key/certificate settings and run `npm.cmd --prefix backend start`. Load the dashboard from that HTTPS origin. Use a dedicated simulation database for these accounts and deployments.
+
+Passwords use salted scrypt with N=32768, r=8 and p=3. The service stores session-token digests in PostgreSQL. A password, role or enabled-status change invalidates prior sessions. The provisional lifetime is eight hours. Each sign-in attempt counts toward a single-process limit of 20 per source address per minute, with at most four concurrent password checks. Field provisioning, account recovery, external deployment and the final session policy remain Open. [OWASP password-storage parameters](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt) · [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+
+### Public fixture service
+
+The [workstation demo](../README.md#run-the-ten-node-demo-without-a-device) starts a temporary database and a read-only loopback dashboard with ten synthetic installations. The steps below apply to an existing backend database.
+
+Run the migrations, then set `DEMO_READ_DATABASE_URL` to a separate login for the same database before starting the service. Without that setting the listener serves device ingest only. Give the demo login the following grants (replace `demo_reader` with its name):
+
+```sql
+GRANT SELECT ON demo_deployments, demo_observations, demo_alert_transitions, demo_evidence TO demo_reader;
+GRANT SELECT, INSERT ON demo_health_events TO demo_reader;
+```
+
+The read views select registered simulations and evidence metadata. The browser supplies no device token. Read routes cover overview, registry, active deployment detail and history/CSV. The backend calculates contact and freshness on request. A scheduler also records changes at startup and every minute. See the [read contract](../docs/telemetry-contract.md#synthetic-read-api) for route names, filters, ordering, alert duration and expiry.
+
+To exercise the full queue-to-screen path on Windows with Microsoft Edge installed, run the following from the repository root. The test starts Vite and PostgreSQL on temporary ports and uses the pinned Playwright CLI:
+
+```powershell
+npm.cmd --prefix dashboard ci
+$env:OPENSSL_BIN = 'C:/Program Files/Git/usr/bin/openssl.exe'
+$env:ATLAG_BROWSER_CHECK = '1'
+npm.cmd --prefix backend test
+```
+
+For the optional configuration replay, also set `$env:ATLAG_ZIG` to the full path of Zig 0.14.1's executable before running the tests. The [operator checks](checks/operator-access.mjs) compile the host C++ adapter once and run the same 60% trace with two versions fetched over the device API. An omitted variable skips this C++ comparison. All device and account credentials belong to the temporary test database.

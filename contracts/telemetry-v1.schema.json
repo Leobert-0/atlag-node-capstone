@@ -1,0 +1,280 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Atlag v1 synthetic telemetry profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "node_id",
+    "dep",
+    "id",
+    "ts",
+    "lat",
+    "lon",
+    "blockage",
+    "conf",
+    "level_cm",
+    "level_pct",
+    "rate_cm15",
+    "state",
+    "alert",
+    "q",
+    "batt_v",
+    "e_cycle_j",
+    "comm",
+    "next_min",
+    "degraded",
+    "charging"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "node_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "dep": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 12,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(Z|[+-]\\d\\d:\\d\\d)$"
+    },
+    "lat": {
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+    },
+    "lon": {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+    },
+    "blockage": {
+      "enum": [
+        "CLEAR",
+        "PARTIAL",
+        "SEVERE",
+        null
+      ]
+    },
+    "conf": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "level_cm": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "level_pct": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "rate_cm15": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "state": {
+      "enum": [
+        "MAINTENANCE_ALERT",
+        "WARNING",
+        "CRITICAL",
+        "NORMAL",
+        "UNDETERMINED"
+      ]
+    },
+    "alert": {
+      "enum": [
+        "MAINTENANCE_ALERT",
+        "WARNING",
+        "CRITICAL",
+        null
+      ]
+    },
+    "q": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "IMG_DARK",
+          "LOW_CONF",
+          "CAM_FAULT",
+          "PROBE_INVALID",
+          "NO_HISTORY",
+          "CLOCK_UNCERTAIN"
+        ]
+      }
+    },
+    "batt_v": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "e_cycle_j": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "comm": {
+      "enum": [
+        "OK",
+        "NO_LINK",
+        "UNKNOWN"
+      ]
+    },
+    "next_min": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "degraded": {
+      "type": "boolean"
+    },
+    "charging": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "level_cm": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "level_pct": {
+            "type": "null"
+          },
+          "rate_cm15": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "level_pct": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "level_cm": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "blockage": {
+            "type": "string"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "conf": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "q": {
+            "contains": {
+              "enum": [
+                "IMG_DARK",
+                "LOW_CONF",
+                "CAM_FAULT"
+              ]
+            },
+            "type": "array"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blockage": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "q": {
+            "contains": {
+              "const": "PROBE_INVALID"
+            },
+            "type": "array"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "level_cm": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "q": {
+            "contains": {
+              "const": "NO_HISTORY"
+            },
+            "type": "array"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rate_cm15": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

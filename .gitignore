@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.venv/
+__pycache__/
+.env
+.env.*
+!.env.example
+edge/ml/datasets/
+edge/ml/runs/
+edge/firmware/sdkconfig
+private/
+.playwright-cli/
+# Local copies of the group's manuscript
+/docs/GROUP5_Chapter123 (1).docx
+/docs/GROUP5_Chapter123 (1).pdf

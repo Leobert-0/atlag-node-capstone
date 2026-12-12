@@ -1,0 +1,65 @@
+import { createHash } from 'node:crypto';
+
+export const sha256 = bytes => createHash('sha256').update(bytes).digest();
+
+export class IngestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// Lock the installation while checking its effective dates, including closed deployments.
+async function storeTelemetry(client, key, record, digest) {
+  const valid = await client.query(
+    `SELECT 1 FROM deployments WHERE node_id=$1 AND dep=$2 AND lat=$3 AND lon=$4
+       AND ($6 OR (start_at <= $5 AND (end_at IS NULL OR $5 < end_at))) FOR SHARE`,
+    [key[0], key[1], record.lat, record.lon, record.ts, record.q.includes('CLOCK_UNCERTAIN')]);
+  if (!valid.rowCount) throw new IngestError(400, 'Unknown deployment, coordinates or measurement period');
+  const inserted = await client.query(
+    `INSERT INTO observations (node_id, dep, id, measured_at, payload, digest)
+       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, [...key, record.ts, record, digest]);
+  if (!inserted.rowCount) {
+    const same = await client.query(
+      'SELECT 1 FROM observations WHERE node_id=$1 AND dep=$2 AND id=$3 AND digest=$4',
+      [...key, digest]);
+    if (!same.rowCount) throw new IngestError(409, 'Record identity already has different content');
+  }
+}
+
+async function storeImage(client, key, image, digest) {
+  const parent = await client.query('SELECT payload FROM observations WHERE node_id=$1 AND dep=$2 AND id=$3', key);
+  if (!parent.rowCount) throw new IngestError(424, 'Telemetry acknowledgement required first');
+  const { q, alert } = parent.rows[0].payload;
+  if (q.includes('CAM_FAULT') || q.includes('IMG_DARK') ||
+      (image.reason === 'LOW_CONF' ? !q.includes('LOW_CONF') : !alert)) {
+    throw new IngestError(400, 'Image reason is inconsistent with the observation');
+  }
+  const values = [...key, image.capturedAt, image.reason, digest];
+  const inserted = await client.query(
+    `INSERT INTO event_evidence (node_id,dep,id,captured_at,reason,digest,jpeg)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`, [...values, image.bytes]);
+  if (!inserted.rowCount) {
+    const same = await client.query(
+      `SELECT 1 FROM event_evidence WHERE node_id=$1 AND dep=$2 AND id=$3
+         AND captured_at=$4 AND reason=$5 AND digest=$6`, values);
+    if (!same.rowCount) throw new IngestError(409, 'Evidence identity already has different content');
+  }
+}
+
+export async function commitPart(pool, key, part, value, digest) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    if (part === 'telemetry') await storeTelemetry(client, key, value, digest);
+    else await storeImage(client, key, value, digest);
+    await client.query('UPDATE nodes SET last_contact_at=greatest(last_contact_at,clock_timestamp()) WHERE node_id=$1', [key[0]]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.status === 409) console.warn('Conflicting ingest replay', ...key, part);
+    throw error;
+  } finally {
+    client.release();
+  }
+}

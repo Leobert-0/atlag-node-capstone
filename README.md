@@ -1,0 +1,81 @@
+# Barangay Atlag drainage monitoring
+
+One relocatable ESP32-S3 prototype is planned to report visible blockage and water level to a dashboard for barangay personnel. The [dashboard preview](dashboard/README.md) runs locally with synthetic observations. The shared telemetry fixture suite can be run independently.
+
+## Run the ten-node demo without a device
+
+From the repository root on the tested Windows workstation, run:
+
+```powershell
+npm.cmd --prefix contracts ci
+npm.cmd --prefix dashboard ci
+npm.cmd --prefix backend ci
+npm.cmd --prefix backend run demo
+```
+
+Open the localhost URL printed in the terminal. On later runs only the last command is needed. The launcher builds the dashboard and starts a temporary PostgreSQL database. Open the first inspection task to see how a held Critical alert appears after a probe failure. West crossing has an earlier evidence reference, Meadow culvert has recent contact with an old reading, and History includes a former installation. Times and coordinates belong to the simulation. To close the demo, type `q` in its terminal and press Enter.
+
+The [street map](dashboard/README.md#atlag-street-map) opens on Barangay Atlag. Select **All sites** to include saved deployments outside the initial view. Demo pins are illustrative. Street tiles require an internet connection, and the monitored sites list remains available without them.
+
+## Run the persistent simulation
+
+After the three package installs above, use the following command to keep accounts, officer actions and observations between runs. This mode uses Node 24, embedded PostgreSQL 18 and OpenSSL. On Windows it checks the Git OpenSSL installation. See the [workstation guide](backend/README.md#continuous-workstation-simulation) for storage and setup.
+
+```powershell
+npm.cmd --prefix backend run demo:live
+```
+
+On first launch choose separate passwords of at least 12 characters for `officer` and `administrator`. Open the printed local URL and sign in as `officer`. The simulator sends ten synthetic streams on the workstation clock. Overview and detail refresh every minute. Watch **West crossing** for a Warning escalating to Critical about 30 seconds into the first run. **Canal inlet** initially holds a Critical through a probe failure.
+
+Select the account name in the header to change its password. This signs the account out everywhere. Type `q` and press Enter in the terminal to stop the server. Run the same command again to continue with the saved accounts and a newly printed URL. The temporary demos use separate databases.
+
+The automatic streams use recorded decisions at the original settings. Changing thresholds or relocating a simulated node stops that stream. For disposable administration experiments use the walkthrough below.
+
+## Try the signed-in dashboard
+
+To try account sign-in on the same ten simulated nodes, run the following from the repository root after installing the packages above:
+
+```powershell
+npm.cmd --prefix backend run demo:signin
+```
+
+Choose a temporary password of at least 12 characters at the terminal prompt, open the printed URL and sign in as `officer`. Open **Canal inlet → Review officer actions**, enter a note and click **Acknowledge alert**. Refresh the page, then filter History by **SIM-01**. The acknowledgement and note should remain beside the original observation. The held Critical alert stays open.
+
+To try both roles in the same database, start the demo with `npm.cmd --prefix backend run demo:signin -- Administrator` instead.
+
+1. Sign in as `administrator`. In **Accounts**, create an `officer` account with the **Officer** role and a temporary password.
+2. Select **SIM-01** under **Active installation**, change the Warning level to 65% and save. Check **Recent changes** for the actor, time and revision.
+3. Sign out, sign in as `officer` and open Canal inlet. Look for the updated chart guides. The simulation preserves all earlier readings.
+
+Use synthetic notes and credentials. Type `q` and press Enter in the terminal to close the demo and discard the temporary database, including all changes. The [operator access contract](docs/telemetry-contract.md#signed-in-operator-api) lists permissions for all four roles.
+
+## Compare Design 3 and rehearse the first-use trial
+
+After installing the contract dependencies, run these commands from the repository root.
+
+```powershell
+node contracts/evaluation/compare.mjs
+node contracts/evaluation/compare.mjs --input contracts/evaluation/example.json
+node contracts/evaluation/compare.mjs --costs contracts/evaluation/costs.json
+```
+
+The [Chapter 3 comparison](docs/chapter-3-comparison.md) reproduces the design ranking and ten sensitivity runs, projects data use from the compact fixtures and identifies missing measurements. The example exercises changed costs, power and timing with simulated values. The [cost worksheet](contracts/evaluation/README.md#cost-one-installation) keeps monthly fees separate from the prototype. The [facilitator guide](contracts/evaluation/README.md#time-the-first-use-task) explains how to time the Officer priority task on desktop or phone and retain anonymous results locally.
+
+## Run the foundation checks
+
+From the repository root, using Node.js 24.11.1 and npm 11.6.2 on Windows:
+
+```powershell
+npm.cmd --prefix contracts ci
+npm.cmd --prefix contracts test
+```
+
+The suite checks the compact v1 payload, synthetic fixed-window observations and expected delivery outcomes. Every record in [the fixture set](contracts/fixtures/) belongs to a simulated installation. Its reference height is 50 cm. Each delivery scenario starts independently and specifies its own receipt timeline and review time.
+
+See the [progress tracker](context/progress-tracker.md) for verified work and the [build plan](context/build-plan.md) for the next milestone.
+
+The [edge software checks](edge/firmware/README.md) replay raw ultrasonic echoes and power intervals, then exercise the portable device decision rules against the shared dashboard fixtures.
+
+The [local ingest checks](backend/README.md) run the persistent workstation queue against Express and PostgreSQL over HTTPS. They cover dropped acknowledgements, partial image delivery, concurrent duplicates and replay after relocation using synthetic data.
+
+The [connected dashboard](dashboard/README.md#open-database-backed-history) displays simulated records from PostgreSQL. Its [end-to-end check](backend/README.md#enable-synthetic-reads) exercises queue replay, priority, dated evidence and contact recovery on desktop and phone. Try the [device simulator and map registration](dashboard/README.md#device-simulator) or run the [workstation training and INT8 export checks](edge/ml/README.md#train-and-export).

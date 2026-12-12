@@ -1,0 +1,21 @@
+{
+  "source": "cost-record",
+  "unit": {
+    "processor": null,
+    "camera": null,
+    "probe_and_marker": null,
+    "modem_and_antenna": null,
+    "solar_panel": null,
+    "charger": null,
+    "protected_battery": null,
+    "regulators_switches_and_wiring": null,
+    "power_monitor": null,
+    "storage": null,
+    "enclosure_and_fittings": null,
+    "mounts_and_shield": null
+  },
+  "monthly": {
+    "mobile_data": null,
+    "hosting": null
+  }
+}

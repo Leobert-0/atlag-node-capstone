@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="390" viewBox="0 0 850 390">
+<defs>
+  <pattern id="blocks" width="111" height="72" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)">
+    <rect width="111" height="72" fill="#e9e8de"/>
+    <path d="M0 2 H111 M2 0 V72" stroke="#faf9f1" stroke-width="8"/>
+    <path d="M50 8 V64 M7 37 H108" stroke="#f7f5ec" stroke-width="3"/>
+    <g fill="#d8d8cb" stroke="#cfcfc2" stroke-width=".8"><path d="M10 11h17v11H10z M32 10h13v18H32z M57 12h24v12H57z M87 10h15v17H87z M11 45h23v13H11z M37 43h8v19h-8z M56 43h17v17H56z M79 44h23v10H79z"/></g>
+  </pattern>
+  <path id="road" d="M-45 302 C123 280 195 214 306 193 S514 166 583 102 S711 37 875 -10"/>
+  <path id="cross" d="M154 -30 Q225 84 260 176 T381 410 M510 -20 Q491 105 548 224 T693 411 M-34 107 Q85 127 189 94 T450 63 M293 338 Q457 284 573 295 T893 242"/>
+  <path id="canal" d="M-35 -40 C21 54 123 42 184 89 S247 145 338 149 S415 130 465 173 S495 244 597 257 S680 234 743 281 S824 327 894 309"/>
+</defs>
+<rect width="850" height="390" fill="url(#blocks)"/>
+<g fill="#d1dec6" stroke="#c5d3bb"><path d="M-9 286l63-14 54 40-11 89H0z M603 0h143l-12 38-56 14-44 40-52-13z M344 41l62-15 27 46-67 14z M684 323l83-21 47 91H705z"/></g>
+<use href="#cross" fill="none" stroke="#d8d4c6" stroke-width="12"/><use href="#cross" fill="none" stroke="#fffdf5" stroke-width="9"/>
+<use href="#canal" fill="none" stroke="#c6d6c0" stroke-width="34"/><use href="#canal" fill="none" stroke="#a8ccce" stroke-width="25"/><use href="#canal" fill="none" stroke="#bcdbda" stroke-width="18"/>
+<use href="#road" fill="none" stroke="#ccbfa5" stroke-width="18"/><use href="#road" fill="none" stroke="#faf2d8" stroke-width="14"/>
+<g font-family="Arial,sans-serif" fill="#596253" text-anchor="middle" font-size="11" letter-spacing="1"><text x="113" y="163" transform="rotate(-16 113 163)">WEST CROSSING</text><text x="657" y="358">MEADOW DISTRICT</text><text x="453" y="37">NORTH BANK</text><text x="765" y="155">EAST BANK</text></g>
+<text x="216" y="219" fill="#71664e" font-size="10" font-family="Arial" transform="rotate(-22 216 219)">Service road</text>
+<text x="510" y="243" fill="#396466" font-size="12" font-style="italic" font-family="Georgia" transform="rotate(22 510 243)">Drainage canal</text>
+</svg>

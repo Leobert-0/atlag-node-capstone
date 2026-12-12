@@ -1,0 +1,100 @@
+[
+  {
+    "name": "Fresh Normal",
+    "receipts": [
+      {
+        "id": "000002",
+        "received_at": "2026-11-03T10:00:00+08:00"
+      }
+    ],
+    "as_of": "2026-11-03T10:01:00+08:00",
+    "expected": {
+      "latest_id": "000002",
+      "last_contact_at": "2026-11-03T10:00:00+08:00",
+      "contact": "ONLINE",
+      "reading": "FRESH"
+    },
+    "node_id": "SIM-01",
+    "dep": "DEMO-A"
+  },
+  {
+    "name": "Lost contact after Normal",
+    "receipts": [
+      {
+        "id": "000002",
+        "received_at": "2026-11-03T10:00:00+08:00"
+      }
+    ],
+    "as_of": "2026-11-03T11:30:00+08:00",
+    "expected": {
+      "latest_id": "000002",
+      "last_contact_at": "2026-11-03T10:00:00+08:00",
+      "contact": "OFFLINE",
+      "reading": "STALE"
+    },
+    "node_id": "SIM-01",
+    "dep": "DEMO-A"
+  },
+  {
+    "name": "Backlog restores contact with old measurements",
+    "receipts": [
+      {
+        "id": "000001",
+        "received_at": "2026-11-03T11:49:00+08:00"
+      },
+      {
+        "id": "000002",
+        "received_at": "2026-11-03T11:50:00+08:00"
+      }
+    ],
+    "as_of": "2026-11-03T11:51:00+08:00",
+    "expected": {
+      "latest_id": "000002",
+      "last_contact_at": "2026-11-03T11:50:00+08:00",
+      "contact": "ONLINE",
+      "reading": "STALE"
+    },
+    "node_id": "SIM-01",
+    "dep": "DEMO-A"
+  },
+  {
+    "name": "Delayed earlier Warning after Critical",
+    "receipts": [
+      {
+        "id": "000004",
+        "received_at": "2026-11-03T10:20:00+08:00"
+      },
+      {
+        "id": "000003",
+        "received_at": "2026-11-03T10:21:00+08:00"
+      }
+    ],
+    "as_of": "2026-11-03T10:21:00+08:00",
+    "expected": {
+      "latest_id": "000004",
+      "last_contact_at": "2026-11-03T10:21:00+08:00",
+      "contact": "ONLINE",
+      "reading": "FRESH"
+    },
+    "node_id": "SIM-01",
+    "dep": "DEMO-A"
+  },
+  {
+    "name": "Stale contact at the provisional boundary",
+    "receipts": [
+      {
+        "id": "000002",
+        "received_at": "2026-11-03T10:00:00+08:00"
+      }
+    ],
+    "as_of": "2026-11-03T10:37:30+08:00",
+    "expected": {
+      "latest_id": "000002",
+      "last_contact_at": "2026-11-03T10:00:00+08:00",
+      "contact": "STALE",
+      "reading": "STALE"
+    },
+    "node_id": "SIM-01",
+    "dep": "DEMO-A"
+  }
+]
