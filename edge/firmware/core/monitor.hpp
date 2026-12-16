@@ -11,6 +11,17 @@ enum class Blockage { unavailable, clear, partial, severe };
 enum class Condition { undetermined, normal, maintenance, warning, critical };
 enum class Delivery { send, buffer, power_unknown };
 
+inline const char* name(Condition state) {
+    switch (state) {
+    case Condition::undetermined: return "UNDETERMINED";
+    case Condition::normal: return "NORMAL";
+    case Condition::maintenance: return "MAINTENANCE_ALERT";
+    case Condition::warning: return "WARNING";
+    case Condition::critical: return "CRITICAL";
+    }
+    return "INVALID";
+}
+
 // Initial thresholds are provisional. Timing values are start-to-start minutes.
 struct Settings {
     double reference_cm;

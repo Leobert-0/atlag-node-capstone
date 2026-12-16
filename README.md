@@ -2,6 +2,17 @@
 
 One relocatable ESP32-S3 prototype is planned to report visible blockage and water level to a dashboard for barangay personnel. The [dashboard preview](dashboard/README.md) runs locally with synthetic observations. The shared telemetry fixture suite can be run independently.
 
+## Try the physical ESP32-S3
+
+With [bench firmware 0.2.0](edge/firmware/README.md#esp32-s3-bench-firmware) and USB-UART connected, use the development PC's PowerShell from the repository root. Adjust COM5 if Windows reassigns it. Aim at a non-sensitive test target.
+
+```powershell
+$env:PYTHON = 'D:\atlag-idf-bench\idf-env\Scripts\python.exe'
+& $env:PYTHON edge/firmware/tools/preview.py COM5
+```
+
+Close the preview to release the port. In the same terminal run `npm.cmd --prefix backend run demo:board -- COM5`. Open the printed local URL. The [USB demonstration](backend/README.md#esp32-s3-usb-replay) shows one simulated installation with six decisions calculated on the ESP32. The preview stays local and separate. Press `q` then Enter to stop the demo.
+
 ## Run the ten-node demo without a device
 
 From the repository root on the tested Windows workstation, run:

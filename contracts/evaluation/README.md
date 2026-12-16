@@ -1,6 +1,6 @@
 # Workstation evaluation
 
-These item 15 tools use Node 24 and the [contract dependencies](../package-lock.json). Run commands from the repository root after `npm.cmd --prefix contracts ci`. The [validation plan](../../docs/validation-plan.md) defines the trials and [tracker](../../context/progress-tracker.md#requirement-coverage-before-the-device-arrives--2026-12-12) records their status.
+These item 15 tools use Node 24 and the [contract dependencies](../package-lock.json). Run commands from the repository root after `npm.cmd --prefix contracts ci`. The [validation plan](../../docs/validation-plan.md) defines the trials and [tracker](../../context/progress-tracker.md#requirement-coverage) records their status.
 
 ## Reproduce the comparison
 

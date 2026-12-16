@@ -6,17 +6,6 @@
 
 using namespace atlag;
 
-static const char* name(Condition value) {
-    switch (value) {
-    case Condition::undetermined: return "UNDETERMINED";
-    case Condition::normal: return "NORMAL";
-    case Condition::maintenance: return "MAINTENANCE_ALERT";
-    case Condition::warning: return "WARNING";
-    case Condition::critical: return "CRITICAL";
-    }
-    return "INVALID";
-}
-
 int main(int argc, char** argv) {
     Settings config{50};
     if (argc == 2 || argc == 6) config.warning_pct = std::atof(argv[1]);
