@@ -6,13 +6,40 @@ import os
 from pathlib import Path
 import ssl
 import sys
+import time
 
-from bench_usb import command, connect
+from bench_usb import command, connect, read_reply
 
 
 def require(ok, reason):
     if not ok:
         raise RuntimeError(reason)
+
+
+def check_watchdog(device):
+    """Deliberately stop the bench task once and wait without sending a reset."""
+    require(command(device, "RESET") == "SYNTHETIC RESET", "Cannot start watchdog trace")
+    low = "12 CLEAR 3.92 0 0.91"
+    unknown = "SYNTHETIC UNDETERMINED - - 15 no send"
+    normal = "SYNTHETIC NORMAL - 0 15 no send"
+    require(command(device, f"SAMPLE 0 {low}") == unknown, "Unexpected initial history")
+    require(command(device, f"SAMPLE 900 {low}") == normal, "Missing pre-stall baseline")
+    start = time.monotonic()
+    require(command(device, "STALL WATCHDOG") == "STALL WATCHDOG", "Stall rejected")
+    boot = read_reply(device, timeout=22)
+    elapsed = time.monotonic() - start
+    require(boot.startswith("BENCH version=0.7.0-bench ") and
+            "reset=task_wdt wdt_ms=8000 wake=other replay_at_boot=fresh" in boot,
+            "Expected automatic task watchdog recovery with fresh history")
+    require(command(device, "STATUS") == boot, "Reset cause changed after boot")
+    require(command(device, f"SAMPLE 1800 {low}") == unknown, "Stale baseline after watchdog")
+    require(command(device, f"SAMPLE 2700 {low}") == normal, "Could not rebuild history")
+    require(command(device, "SAMPLE 3000 40 - 4 1") == "SYNTHETIC CRITICAL CRITICAL - 2 no send",
+            "High level alone did not establish Critical")
+    require(command(device, "SAMPLE 3120 - - 4 1") == "SYNTHETIC UNDETERMINED CRITICAL - 2 no send",
+            "Missing inputs must leave the condition unknown and retain the alert")
+    require(command(device, "RESET") == "SYNTHETIC RESET", "Cannot clear watchdog trace")
+    print(f"Watchdog reset=task_wdt, USB command to boot {elapsed:.3f} s, fresh history confirmed.")
 
 
 def relay(name, port, certificate):
@@ -22,6 +49,7 @@ def relay(name, port, certificate):
     headers = {"Authorization": "Bearer " + os.environ["ATLAG_BENCH_TOKEN"],
                "Content-Type": "application/json"}
     exercise = os.environ.get("ATLAG_BOARD_RECOVERY") == "1"
+    watchdog = exercise and os.environ.get("ATLAG_BOARD_WATCHDOG") == "1"
 
     def put(body, row):
         conn = HTTPSConnection("127.0.0.1", port, context=context, timeout=5)
@@ -39,6 +67,9 @@ def relay(name, port, certificate):
         return "ACK {node_id} {dep} {id} {part} {sha256}".format(**receipt)
 
     with connect(name) as device:
+        if watchdog:
+            require(command(device, "STATUS").startswith("BENCH version=0.7.0-bench "),
+                    "Watchdog check requires 0.7.0-bench")
         # A prior process may have stopped mid-batch. Drain that suffix first.
         # A fresh complete replay then fills the new, empty database idempotently.
         for attempt in range(2):
@@ -64,6 +95,12 @@ def relay(name, port, certificate):
                     require(command(device, "PEEK") == line, "Queue changed at restart")
                     require(put(body, row) == ack, "Duplicate receipt changed")
                     print("Confirmed reset, rejected bad receipts and recovered lost acknowledgement.")
+                if watchdog and complete and row == expected[3]:
+                    # Lose the Critical receipt after commit, with three records still in NVS.
+                    check_watchdog(device)
+                    require(command(device, "PEEK") == line, "Pending bytes changed at watchdog reset")
+                    require(put(body, row) == ack, "Critical retry receipt changed")
+                    print("Confirmed unchanged Critical record and matching retry receipt.")
                 remaining -= 1
                 require(command(device, ack) == f"QUEUE {remaining}", "Receipt did not advance the queue")
                 print("Synthetic", row["id"], row["state"], "held", row["alert"] or "-", len(body), "bytes")

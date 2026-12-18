@@ -29,10 +29,10 @@ def decisions(times):
 
 def measure(port, full, passive):
     period, settle = (900, 60) if full else (8, 5)
-    boot = "BENCH version=0.6.0-bench "
+    boot = ("BENCH version=0.6.0-bench ", "BENCH version=0.7.0-bench ")
     restart = command(port, "RESTART", timeout=8)
     require(restart.startswith(boot) and "wake=other replay_at_boot=fresh" in restart,
-            "Expected 0.6.0-bench with fresh history")
+            "Expected 0.6.0-bench or 0.7.0-bench with fresh history")
     arm = command(port, "AUTO FULL" if full else "AUTO QUICK")
     require(arm == f"AUTO settle_s={settle} inputs=synthetic", "Trial did not start")
     print(datetime.now().astimezone().isoformat(timespec="milliseconds"), arm, flush=True)

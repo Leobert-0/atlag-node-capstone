@@ -7,6 +7,7 @@
 #include "esp_psram.h"
 #include "esp_sleep.h"
 #include "esp_system.h"
+#include "esp_task_wdt.h"
 #include "esp_timer.h"
 #include "driver/uart.h"
 #include <type_traits>
@@ -22,6 +23,21 @@ namespace {
 using namespace atlag;
 constexpr Geometry fixture{80, 50, 25, 450};
 Monitor replay(Settings{fixture.reference_cm});
+
+// Allow time for camera setup and a bounded UART frame transfer on the bench.
+constexpr unsigned watchdog_ms = 8000;
+
+const char* reset_reason() {
+    switch (esp_reset_reason()) {
+        case ESP_RST_TASK_WDT: return "task_wdt";
+        case ESP_RST_SW: return "software";
+        case ESP_RST_DEEPSLEEP: return "deep_sleep";
+        case ESP_RST_POWERON: return "power_on";
+        case ESP_RST_BROWNOUT: return "brownout";
+        case ESP_RST_PANIC: return "panic";
+        default: return "other";
+    }
+}
 
 // Each sleep arms exactly one timer restore. Never resume on an ordinary reset.
 static_assert(std::is_trivially_copyable_v<Monitor>);
@@ -108,11 +124,12 @@ bool resume_trial() {
 static void status() {
     uint32_t flash = 0;
     const auto result = esp_flash_get_physical_size(nullptr, &flash);
-    std::printf("ATLAG BENCH version=%s flash_bytes=%lu psram_bytes=%u wake=%s "
+    std::printf("ATLAG BENCH version=%s flash_bytes=%lu psram_bytes=%u reset=%s wdt_ms=%u wake=%s "
                 "replay_at_boot=%s probe=disabled model=none network=off\n",
                 esp_app_get_description()->version,
                 result == ESP_OK ? static_cast<unsigned long>(flash) : 0UL,
                 static_cast<unsigned>(esp_psram_get_size()),
+                reset_reason(), watchdog_ms,
                 esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER ? "timer" : "other",
                 restored ? "restored" : "fresh");
 }
@@ -185,6 +202,12 @@ bool dispatch(char* line) {
     } else if (count == 1 && !std::strcmp(cmd, "RESTART")) {
         std::fflush(stdout);
         esp_restart();
+    } else if (count == 2 && !std::strcmp(cmd, "STALL") && !std::strcmp(fields[1], "WATCHDOG")) {
+        // One-shot bench fault. Both idle tasks can run, but this task stops feeding.
+        std::puts("ATLAG STALL WATCHDOG");
+        std::fflush(stdout);
+        vTaskDelay(pdMS_TO_TICKS(2 * watchdog_ms + 1000));
+        std::puts("ATLAG WATCHDOG FAIL");
     } else if (count == 1 && (!std::strcmp(cmd, "CAMERA") || !std::strcmp(cmd, "FRAME"))) {
         camera_check(!std::strcmp(cmd, "FRAME"));
     } else if (count == 1 && !std::strcmp(cmd, "SLEEP")) {
@@ -241,9 +264,16 @@ bool dispatch(char* line) {
 } // namespace
 
 extern "C" void app_main() {
+    const esp_task_wdt_config_t watchdog{
+        .timeout_ms = watchdog_ms,
+        .idle_core_mask = (1U << CONFIG_FREERTOS_NUMBER_OF_CORES) - 1,
+        .trigger_panic = true,
+    };
+    ESP_ERROR_CHECK(esp_task_wdt_reconfigure(&watchdog));
+    ESP_ERROR_CHECK(esp_task_wdt_add(nullptr));
     ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0, 1024, 0, 0, nullptr, 0));
-    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER && pending &&
-        snapshot_crc() == checksum) {
+    if (esp_reset_reason() == ESP_RST_DEEPSLEEP && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER &&
+        pending && snapshot_crc() == checksum) {
         std::memcpy(&replay, snapshot.monitor, sizeof replay);
         restored = true;
     }
@@ -257,8 +287,9 @@ extern "C" void app_main() {
     size_t used = 0;
     bool invalid = false;
     for (;;) {
+        ESP_ERROR_CHECK(esp_task_wdt_reset());
         char c;
-        if (uart_read_bytes(UART_NUM_0, &c, 1, portMAX_DELAY) != 1) continue;
+        if (uart_read_bytes(UART_NUM_0, &c, 1, pdMS_TO_TICKS(250)) != 1) continue;
         if (c == '\r' || c == '\n') {
             if (!used && !invalid) continue;
             line[used] = '\0';

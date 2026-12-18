@@ -24,11 +24,17 @@ With the bench firmware installed, close other serial monitors. From the reposit
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_board.py COM5
 ```
 
-Use 0.6.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. The timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Power loss and ordinary resets discard it. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold.
+Use 0.7.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. A timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Other resets start fresh. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold. A final software restart and nine seconds of UART silence check that an idle board stays responsive.
+
+### Test watchdog recovery
+
+The ESP-IDF task watchdog monitors both idle tasks and the main bench task. The main loop services it between commands and polls the UART every 250 ms while idle. The **Provisional** eight-second timeout allows for camera setup and serial transfer. Keep the ESP-IDF startup watchdog and automatic panic reboot enabled as in [sdkconfig.defaults](sdkconfig.defaults).
+
+Use the [opt-in USB replay test](../../backend/README.md#esp32-s3-usb-replay) to stall the main task with three synthetic records pending. Expect an ESP-IDF watchdog panic and automatic reboot. The relay waits for the boot message without requesting a restart. It checks the reset cause, the loss and rebuilding of the synthetic baseline, and the unchanged pending Critical record before retrying delivery. The reported elapsed time includes boot and USB transport. This test leaves power connected throughout.
 
 ### Measure start-to-start timing
 
-Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test supports 0.4.0-bench through 0.6.0-bench.
+Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test supports 0.4.0-bench through 0.7.0-bench.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_cadence.py COM5
@@ -48,7 +54,7 @@ Only a timer wake with a valid RTC checksum resumes the run. The board clears th
 
 ### Compare synchronized camera timestamps
 
-Use 0.5.0-bench or 0.6.0-bench and keep the PC awake. From the root run the [USB clock check](checks/check_sync.py) first at eight-second intervals, then at two real 15-minute intervals. The PC sets fixed deadlines for this experiment even if the synthetic condition calls for a shorter interval.
+Use 0.5.0-bench through 0.7.0-bench and keep the PC awake. From the root run the [USB clock check](checks/check_sync.py) first at eight-second intervals, then at two real 15-minute intervals. The PC sets fixed deadlines for this experiment even if the synthetic condition calls for a shorter interval.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe -m unittest discover -s edge/firmware/checks -v
@@ -64,7 +70,7 @@ The script adds both frame radii to the absolute interval error before checking 
 
 ### Measure autonomous camera timing
 
-On 0.6.0-bench, run the [autonomous check](checks/check_autonomous.py) from the root. Keep the board powered and the PC awake for logging. The two short controls take about 25 seconds each. The full run takes about 31 minutes.
+On 0.6.0-bench or 0.7.0-bench, run the [autonomous check](checks/check_autonomous.py) from the root. Keep the board powered and the PC awake for logging. The two short controls take about 25 seconds each. The full run takes about 31 minutes.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_autonomous.py COM5 --passive
@@ -91,7 +97,7 @@ To install on the intended bench board, use `idf.py -p COM5 flash` or `python D:
 
 ### USB commands
 
-Send ASCII lines ending in LF or CR. Use `STATUS` to check memory, wake cause and whether replay state was restored. Commands operate on bench data only.
+Send ASCII lines ending in LF or CR. Use `STATUS` to check memory, reset reason, watchdog timeout, wake cause and whether replay state was restored. Commands operate on bench data only.
 
 | Command | Behavior |
 |---|---|
@@ -102,6 +108,7 @@ Send ASCII lines ending in LF or CR. Use `STATUS` to check memory, wake cause an
 | `PEEK` | Return the first pending compact JSON body or `QUEUE 0`. |
 | `ACK` | Used by the [relay](tools/board_relay.py) after a verified HTTPS receipt. Advance only for a matching node, deployment, record ID, part and SHA-256. |
 | `RESTART` | Software restart. The fixture queue survives, and the volatile SAMPLE trace starts fresh. |
+| `STALL WATCHDOG` | Deliberately suspend the main task once. Expect automatic reboot with `reset=task_wdt` and fresh replay history. A return to the same task reports `WATCHDOG FAIL`. |
 | `RESET` | Clear synthetic history and restore exact matching and the 50 cm reference. An optional number overrides the warning percentage for a test. |
 | `RESET DRIFT` | Start a new SAMPLE trace with **Provisional** ±6 s matching. Timer sleep preserves the setting. RESET, RESTART and CADENCE restore exact matching. |
 | `ECHO 68 67.8 68.2 - 20` | Reduce five synthetic distances using the fixture geometry. A dash denotes a timeout. Returns median distance, height and percent, or `PROBE_INVALID`. |

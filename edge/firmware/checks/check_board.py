@@ -46,6 +46,15 @@ class BoardChecks(check_rules.RuleReplay):
             self.assertTrue(result.startswith("CAMERA PASS sensor=OV2640 pid=0x26"), result)
             self.assertIn("decoded_qvga=1", result)
 
+    def test_watchdog_allows_idle_uart(self):
+        boot = self.reply("RESTART", timeout=8)
+        self.assertIn("reset=software wdt_ms=8000 wake=other replay_at_boot=fresh", boot)
+        before = int(self.reply("CLOCK").removeprefix("CLOCK boot_us="))
+        time.sleep(9)
+        after = int(self.reply("CLOCK").removeprefix("CLOCK boot_us="))
+        self.assertGreater(after - before, 8_000_000)
+        self.assertEqual(self.reply("STATUS"), boot)
+
     def test_echoes(self):
         session = json.loads((check_rules.FIRMWARE / "fixtures/calibration-demo.json").read_text())
         golden = json.loads(check_rules.GOLDEN.read_text())
@@ -68,7 +77,7 @@ class BoardChecks(check_rules.RuleReplay):
     def test_invalid_lines(self):
         self.replay(["0 12 CLEAR 4 0"])
         for bad in ("RESET -1", "CADENCE", "CADENCE 0", "CADENCE FULL EXTRA",
-                    "AUTO", "AUTO 0", "AUTO FULL EXTRA",
+                    "AUTO", "AUTO 0", "AUTO FULL EXTRA", "STALL", "STALL WATCHDOG EXTRA", "STALL 1",
                     "SLEEP SYNC EXTRA", "STAMP 1", "CLOCK 1", "SAMPLE_US 1.2 12 CLEAR 4 0",
                     "ECHO - -", "SAMPLE 900 nan CLEAR 4 0",
                     "SAMPLE 900 40 FAKE 4 0", " " * 170 + "RESET"):
@@ -95,7 +104,7 @@ class BoardChecks(check_rules.RuleReplay):
             start = time.monotonic()
             self.assertIn("SLEEP timer_s=5", self.reply("SLEEP"))
             wake = self.reply(timeout=12)
-            self.assertIn("wake=timer replay_at_boot=restored", wake)
+            self.assertIn("reset=deep_sleep wdt_ms=8000 wake=timer replay_at_boot=restored", wake)
             result = self.reply("SAMPLE " + sample)
             print(f"USB round trip {time.monotonic() - start:.3f}s, {result}", flush=True)
             self.assertEqual(result, "SYNTHETIC " + expected)

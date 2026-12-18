@@ -99,6 +99,8 @@ Items 08 and 11 use the [unchanged six example records](../contracts/fixtures/ob
 
 The device retains compact bodies in internal flash. A trusted USB-UART relay forwards the oldest unchanged bytes to the existing loopback HTTPS endpoint and validates the full receipt before passing its five fields to the device. A missing or mismatched receipt leaves the record pending. The device confirms the identifiers, part and SHA-256 before advancing. Reset replay tests cover telemetry only. The USB channel has no device authentication, and the workstation owns the temporary HTTPS credential. Keep it separate from field provisioning and LTE evaluation.
 
+The [watchdog trial](../edge/firmware/README.md#test-watchdog-recovery) withholds the receipt for Critical record `000004` after the server commits it. The device reports `reset=task_wdt` over USB and must offer the identical pending bytes again. The relay verifies the retry receipt before sending the acknowledgement. The separate volatile SAMPLE history starts fresh. Reset diagnostics stay on USB and do not change the v1 observation or trigger an alert transition.
+
 ## Backend read model and dashboard mapping
 
 | Backend projection | Dashboard meaning |

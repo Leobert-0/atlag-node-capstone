@@ -33,6 +33,7 @@ def connect(name):
                                                    "BENCH version=0.3.0-bench ",
                                                    "BENCH version=0.4.0-bench ",
                                                    "BENCH version=0.5.0-bench ",
-                                                   "BENCH version=0.6.0-bench ")):
+                                                   "BENCH version=0.6.0-bench ",
+                                                   "BENCH version=0.7.0-bench ")):
             raise RuntimeError("Check the USB-UART port and install the matching Atlag bench firmware")
         yield port
