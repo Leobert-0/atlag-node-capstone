@@ -8,7 +8,8 @@ using namespace atlag;
 
 int main(int argc, char** argv) {
     Settings config{50};
-    if (argc == 2 || argc == 6) config.warning_pct = std::atof(argv[1]);
+    if (argc == 2 && !std::strcmp(argv[1], "DRIFT")) config.bench_drift = true;
+    else if (argc == 2 || argc == 6) config.warning_pct = std::atof(argv[1]);
     if (argc == 6) {
         config.critical_pct = std::atof(argv[2]);
         config.warning_rise_cm = std::atof(argv[3]);

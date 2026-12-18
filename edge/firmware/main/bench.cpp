@@ -7,12 +7,14 @@
 #include "esp_psram.h"
 #include "esp_sleep.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "driver/uart.h"
 #include <type_traits>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <cerrno>
+#include <iterator>
 
 void camera_check(bool preview);
 bool queue_command(char** fields, size_t count);
@@ -22,13 +24,67 @@ using namespace atlag;
 constexpr Geometry fixture{80, 50, 25, 450};
 Monitor replay(Settings{fixture.reference_cm});
 
-// Same firmware, one controlled timer wake only. Never interpret RTC memory
-// after an external reset, a new flash or a power cycle.
+// Each sleep arms exactly one timer restore. Never resume on an ordinary reset.
 static_assert(std::is_trivially_copyable_v<Monitor>);
-RTC_DATA_ATTR uint8_t snapshot[sizeof(Monitor)];
+enum class Mode : uint8_t { quick, full, adaptive };
+struct Snapshot {
+    uint8_t monitor[sizeof(Monitor)];
+    uint8_t cycle; // Zero for the interactive SLEEP command.
+    Mode mode;
+};
+RTC_DATA_ATTR Snapshot snapshot;
 RTC_DATA_ATTR uint32_t checksum;
 RTC_DATA_ATTR bool pending;
 bool restored = false;
+
+uint32_t snapshot_crc() {
+    return esp_crc32_le(0, reinterpret_cast<const uint8_t*>(&snapshot), sizeof snapshot);
+}
+
+bool sleep_for(int64_t us, uint8_t cycle, Mode mode) {
+    if (us <= 0 || esp_sleep_enable_timer_wakeup(us) != ESP_OK) return false;
+    std::memcpy(snapshot.monitor, &replay, sizeof replay);
+    snapshot.cycle = cycle;
+    snapshot.mode = mode;
+    checksum = snapshot_crc();
+    pending = true;
+    if (!cycle) std::puts("ATLAG SLEEP timer_s=5 replay=synthetic");
+    std::fflush(stdout);
+    uart_wait_tx_done(UART_NUM_0, pdMS_TO_TICKS(500));
+    esp_deep_sleep_start();
+}
+
+// The PC measures real intervals independently of the synthetic rule clock.
+struct Step { unsigned second; double distance_cm; };
+constexpr Step adaptive[] = {{0, 68}, {900, 55}, {1200, 54}, {1500, 53}, {1800, 40}, {1920, 68}};
+
+bool cadence(unsigned cycle, Mode mode) {
+    const auto last = mode == Mode::adaptive ? std::size(adaptive) : 4;
+    if (!cycle || cycle > last) return false;
+    const auto start = esp_timer_get_time();
+    const char* label = mode == Mode::adaptive ? "adaptive" : mode == Mode::quick ? "quick" : "full";
+    std::printf("ATLAG START cycle=%u mode=%s inputs=synthetic\n", cycle, label);
+    std::fflush(stdout);
+    camera_check(false);
+    const auto [second, cm] = mode == Mode::adaptive ? adaptive[cycle - 1] : Step{(cycle - 1) * 900U, 68};
+    const auto level = reduce_echoes({cm, cm - 0.2, cm + 0.2, std::nullopt, 20}, fixture);
+    if (!level) return false;
+    const auto out = replay.observe({second, level->level_cm, Blockage::clear, 0.91, 3.92});
+    if (!out) return false;
+    const unsigned period_s = mode == Mode::quick ? 8 : out->next_min * 60;
+    const auto active_us = esp_timer_get_time() - start;
+    std::printf("ATLAG END cycle=%u state=%s next_min=%u active_us=%lld target_s=%u\n",
+                cycle, name(out->state), out->next_min, active_us, cycle < last ? period_s : 0);
+    if (cycle == last) {
+        replay = Monitor(Settings{fixture.reference_cm});
+        std::puts("ATLAG CADENCE DONE");
+        std::fflush(stdout);
+        return true;
+    }
+    // Provisional allowance for deep-sleep boot and UART markers on this board.
+    constexpr int64_t restart_us = 640000;
+    return sleep_for(period_s * 1000000LL - active_us - restart_us, cycle + 1, mode);
+}
 
 static void status() {
     uint32_t flash = 0;
@@ -105,18 +161,21 @@ bool dispatch(char* line) {
     } else if (count == 1 && (!std::strcmp(cmd, "CAMERA") || !std::strcmp(cmd, "FRAME"))) {
         camera_check(!std::strcmp(cmd, "FRAME"));
     } else if (count == 1 && !std::strcmp(cmd, "SLEEP")) {
-        if (esp_sleep_enable_timer_wakeup(5000000) != ESP_OK) return false;
-        std::memcpy(snapshot, &replay, sizeof replay);
-        checksum = esp_crc32_le(0, snapshot, sizeof snapshot);
-        pending = true;
-        std::puts("ATLAG SLEEP timer_s=5 replay=synthetic");
-        std::fflush(stdout);
-        uart_wait_tx_done(UART_NUM_0, pdMS_TO_TICKS(500));
-        esp_deep_sleep_start();
+        return sleep_for(5000000, 0, Mode::full);
+    } else if (count == 2 && !std::strcmp(cmd, "CADENCE")) {
+        Mode mode;
+        if (!std::strcmp(fields[1], "QUICK")) mode = Mode::quick;
+        else if (!std::strcmp(fields[1], "FULL")) mode = Mode::full;
+        else if (!std::strcmp(fields[1], "ADAPTIVE")) mode = Mode::adaptive;
+        else return false;
+        replay = Monitor(Settings{fixture.reference_cm});
+        return cadence(1, mode);
     } else if (count <= 2 && !std::strcmp(cmd, "RESET")) {
         Settings cfg{fixture.reference_cm};
         std::optional<double> warning;
-        if (count == 2) {
+        if (count == 2 && !std::strcmp(fields[1], "DRIFT")) {
+            cfg.bench_drift = true;
+        } else if (count == 2) {
             if (!numeric(fields[1], warning) || !warning || *warning <= 0) return false;
             cfg.warning_pct = *warning;
         }
@@ -142,12 +201,16 @@ bool dispatch(char* line) {
 extern "C" void app_main() {
     ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0, 1024, 0, 0, nullptr, 0));
     if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER && pending &&
-        esp_crc32_le(0, snapshot, sizeof snapshot) == checksum) {
-        std::memcpy(&replay, snapshot, sizeof replay);
+        snapshot_crc() == checksum) {
+        std::memcpy(&replay, snapshot.monitor, sizeof replay);
         restored = true;
     }
     pending = false;
     status();
+    if (restored && snapshot.cycle >= 2 && !cadence(snapshot.cycle, snapshot.mode)) {
+        std::puts("ATLAG CADENCE FAIL");
+        std::fflush(stdout);
+    }
     char line[160];
     size_t used = 0;
     bool invalid = false;

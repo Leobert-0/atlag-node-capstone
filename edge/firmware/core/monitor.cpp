@@ -16,12 +16,26 @@ bool Settings::valid() const {
            unknown_min && curtailed_min;
 }
 
-const Monitor::Point* Monitor::earlier(std::uint64_t ts, unsigned seconds) const {
-    if (ts < seconds) return nullptr;
+// Six seconds is a provisional bench bound derived from the first USB wake trial.
+static constexpr unsigned drift_s = 6;
+
+const Monitor::Point* Monitor::baseline(std::uint64_t ts) const {
+    const Point* match = nullptr;
+    unsigned best = (cfg.bench_drift ? drift_s : 0) + 1;
     for (const auto& point : history) {
-        if (point.ts && *point.ts == ts - seconds) return &point;
+        if (!point.ts || *point.ts >= ts) continue;
+        const auto age = ts - *point.ts;
+        const auto error = age > 900 ? age - 900 : 900 - age;
+        // Match by time before checking level validity. Never skip a probe fault
+        // in favor of another reading or break a tie by ring-buffer order.
+        if (error < best) {
+            match = &point;
+            best = static_cast<unsigned>(error);
+        } else if (error == best) {
+            match = nullptr;
+        }
     }
-    return nullptr;
+    return match;
 }
 
 void Monitor::update_alert(Condition state, std::optional<std::uint64_t> ts) {
@@ -52,8 +66,12 @@ std::optional<Decision> Monitor::observe(const Sample& sample) {
     const bool usable_image = !sample.unassessable_image && sample.confidence &&
                               *sample.confidence >= cfg.confidence_cutoff && *sample.confidence <= 1;
     const auto blockage = usable_image ? sample.blockage : Blockage::unavailable;
-    const auto previous = ts ? earlier(*ts, 900) : nullptr;
-    const auto first = ts ? earlier(*ts, 1800) : nullptr;
+    const auto previous = ts ? baseline(*ts) : nullptr;
+    const Point* first = previous ? baseline(*previous->ts) : nullptr;
+    // Both windows share their middle observation. Bound the total drift too.
+    if (first && (*ts - *first->ts < 1800 - drift_s || *ts - *first->ts > 1800 + drift_s)) {
+        first = nullptr;
+    }
     std::optional<double> rate;
     if (previous && previous->level && level) rate = *level - *previous->level;
     const auto elevated = [&](double cm) { return 100 * cm / cfg.reference_cm >= cfg.warning_pct; };

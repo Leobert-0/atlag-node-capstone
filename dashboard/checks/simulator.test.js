@@ -20,6 +20,18 @@ test("compiled firmware matches the shared trace", () => {
   }
 });
 
+test("simulator keeps exact windows when the bench tests clock drift", () => {
+  core.reset();
+  const input = { level_cm: 12, blockage: "CLEAR", conf: .91, batt_v: 3.92, connected: true };
+  const start = sample(core, null, input, 0);
+  const early = sample(core, start, input, 895 / 60);
+  assert.equal(early.rate_cm15, null);
+  assert.equal(early.state, "UNDETERMINED");
+  const exact = sample(core, early, input, 5 / 60);
+  assert.equal(exact.rate_cm15, 0);
+  assert.equal(exact.state, "NORMAL");
+});
+
 test("power and LTE independently buffer data, then flush on permitted send", () => {
   core.reset();
   const input = { level_cm: 40, blockage: "CLEAR", conf: .45, batt_v: 3.55, connected: true };

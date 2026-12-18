@@ -67,7 +67,8 @@ class BoardChecks(check_rules.RuleReplay):
 
     def test_invalid_lines(self):
         self.replay(["0 12 CLEAR 4 0"])
-        for bad in ("RESET -1", "ECHO - -", "SAMPLE 900 nan CLEAR 4 0",
+        for bad in ("RESET -1", "CADENCE", "CADENCE 0", "CADENCE FULL EXTRA",
+                    "ECHO - -", "SAMPLE 900 nan CLEAR 4 0",
                     "SAMPLE 900 40 FAKE 4 0", " " * 170 + "RESET"):
             self.assertEqual(self.reply(bad), "REJECT")
         self.assertEqual(self.reply("SAMPLE 900 12 CLEAR 4 0"), "SYNTHETIC NORMAL - 0 15 no send")
@@ -86,6 +87,14 @@ class BoardChecks(check_rules.RuleReplay):
             result = self.reply("SAMPLE " + sample)
             print(f"USB round trip {time.monotonic() - start:.3f}s, {result}", flush=True)
             self.assertEqual(result, "SYNTHETIC " + expected)
+
+    def test_drift_mode_sleep_and_reset(self):
+        self.replay(["0 12 CLEAR 4 0"], "DRIFT")
+        self.assertIn("SLEEP timer_s=5", self.reply("SLEEP"))
+        self.assertIn("wake=timer replay_at_boot=restored", self.reply(timeout=12))
+        self.assertEqual(self.reply("SAMPLE 895 12 CLEAR 4 0"), "SYNTHETIC NORMAL - 0 15 no send")
+        self.assertEqual(self.replay(["0 12 CLEAR 4 0", "895 12 CLEAR 4 0"])[1][:3],
+                         ["UNDETERMINED", "-", "-"])
 
 
 if __name__ == "__main__":

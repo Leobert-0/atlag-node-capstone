@@ -32,6 +32,7 @@ struct Settings {
     unsigned recovery_s = 1800;
     unsigned normal_min = 15, maintenance_min = 5, warning_min = 5, critical_min = 2;
     unsigned unknown_min = 15, curtailed_min = 5;
+    bool bench_drift = false; // Opt-in USB/host replay only. Keep field and wire fixtures exact.
     bool valid() const;
 };
 
@@ -76,7 +77,7 @@ private:
     Condition held = Condition::normal, lower_target = Condition::normal;
     bool normal_waiting = false;
 
-    const Point* earlier(std::uint64_t ts, unsigned seconds) const;
+    const Point* baseline(std::uint64_t ts) const;
     void update_alert(Condition state, std::optional<std::uint64_t> ts);
 };
 } // namespace atlag

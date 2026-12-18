@@ -7,6 +7,10 @@ import serial
 
 def command(port, line, timeout=4):
     port.write((line + "\n").encode("ascii"))
+    return read_reply(port, timeout)
+
+
+def read_reply(port, timeout=4):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         data = port.read_until(b"\n", size=600)
@@ -25,6 +29,8 @@ def connect(name):
             port.set_buffer_size(rx_size=65536, tx_size=4096)
         time.sleep(0.9)
         port.reset_input_buffer()
-        if not command(port, "STATUS").startswith("BENCH version=0.2.0-bench "):
+        if not command(port, "STATUS").startswith(("BENCH version=0.2.0-bench ",
+                                                   "BENCH version=0.3.0-bench ",
+                                                   "BENCH version=0.4.0-bench ")):
             raise RuntimeError("Check the USB-UART port and install the matching Atlag bench firmware")
         yield port

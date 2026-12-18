@@ -56,6 +56,8 @@ One record describes one scheduled observation at one deployment. Send compact U
 
 Chapter 1 requires elevated level and severe blockage at the valid observations used for the sustained assessment. Use this in persistence fixtures and confirm the precise observation policy when calibrating the site. Never treat overlapping five-minute samples as two qualifying windows. The 30% line mentioned in the chart description is a visual reference only.
 
+**Provisional USB and host drift test (FR-05).** The [first timer run](../context/progress-tracker.md#device-qa-log) showed up to 5.449 s of error. Only the explicit `RESET DRIFT` replay (host argument `DRIFT`) tests a ±6 s allowance. Select the unique closest timestamp to 900 s earlier within 894–906 s inclusive. A tie, missing level at the chosen timestamp, invalid current level or uncertain time leaves the change unavailable. Preserve the original times and subtract the two levels directly. For sustained rise, match each adjacent window from its own endpoint and require the full span to be within 1794–1806 s too. The 1800 s recovery hold is unchanged. Default replay, the browser and wire fixtures retain exact matching. Field tolerance remains **Open**.
+
 The [interactive workstation simulator](../dashboard/README.md#device-simulator) runs the same C++ monitor on synthetic inputs with a 50 cm reference. Its clock measures minutes from the start of the experiment. Its local delivery count assumes success on a connected, permitted send. No wire records, acknowledgements or database events are produced by this mode.
 
 ## Scheduling and alert lifecycle

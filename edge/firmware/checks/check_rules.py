@@ -20,6 +20,63 @@ class RuleReplay(unittest.TestCase):
         self.assertEqual(len(lines), len(rows))
         return rows
 
+    def test_measured_wake_offsets(self):
+        # 2026-12-18 FR-01 USB starts rounded from elapsed seconds in the QA log.
+        measured = (0, 895, 1793, 2692)
+        ideal = (0, 900, 1800, 2700)
+        missing = ["UNDETERMINED", "-", "-"]
+        normal = ["NORMAL", "-", "0"]
+        for offsets in (measured, ideal):
+            lines = [f"{ts} 12 CLEAR 3.92 0 0.91" for ts in offsets]
+            expected = missing if offsets == measured else normal
+            self.assertEqual([r[:3] for r in self.replay(lines)], [missing] + [expected] * 3)
+            self.assertEqual([r[:3] for r in self.replay(lines, "DRIFT")], [missing] + [normal] * 3)
+
+    def test_drift_timestamp_precision(self):
+        # First 0.4.0-bench interval. A whole-second timestamp can hide a boundary
+        # crossing. Compare two encodings with a synthetic +1 cm rise below 50%.
+        elapsed = 893.615
+        for ts, expected in [(int(elapsed), ["UNDETERMINED", "-", "-"]),
+                             (round(elapsed), ["WARNING", "WARNING", "1"])]:
+            rows = self.replay(["0 12 CLEAR 4 0", f"{ts} 13 CLEAR 4 0"], "DRIFT")
+            self.assertEqual(rows[-1][:3], expected)
+
+    def test_drift_limits_and_validity(self):
+        for gap, delta in [(893, "-"), (894, "-2"), (906, "-2"), (907, "-"), (1800, "-")]:
+            with self.subTest(gap=gap):
+                result = self.replay(["0 14 CLEAR 4 0", f"{gap} 12 CLEAR 4 0"], "DRIFT")
+                self.assertEqual(result[-1][2], delta)
+        for history, delta in [
+            ([(8, 9), (11, 12)], "1"),   # Closest to second 10 wins.
+            ([(9, 9), (11, 12)], "-"),   # Equidistant.
+            ([(9, 9), (10, 14), (11, 12)], "-1"),
+            ([(9, 9), (10, "-")], "-"),  # Exact probe fault takes priority.
+            ([(8, 9), (11, "-")], "-"),
+            ([(-1, 10)], "-"),
+        ]:
+            lines = [f"{ts} {cm} CLEAR 4 0" for ts, cm in history]
+            row = self.replay(lines + ["910 13 CLEAR 4 0"], "DRIFT")[-1]
+            self.assertEqual(row[2], delta)
+            if delta == "-":
+                self.assertEqual(row[0], "UNDETERMINED")
+        self.assertEqual(self.replay(["0 10 CLEAR 4 0", "895 - CLEAR 4 0"], "DRIFT")[-1][2], "-")
+        self.assertEqual(self.replay(["0 10 CLEAR 4 0", "907 40 - 4 1"], "DRIFT")[-1][:3],
+                         ["CRITICAL", "CRITICAL", "-"])
+
+    def test_drift_adjacent_windows_and_hold(self):
+        for middle, end, expected in [
+            (894, 1800, "CRITICAL"), (906, 1806, "CRITICAL"),
+            (893, 1794, "WARNING"), (894, 1801, "WARNING"),
+            (894, 1788, "WARNING"), (906, 1812, "WARNING"),
+        ]:
+            with self.subTest(middle=middle, end=end):
+                lines = ["0 25 SEVERE 4 0", f"{middle} 27 SEVERE 4 0", f"{end} 29 SEVERE 4 0"]
+                self.assertEqual(self.replay(lines, "DRIFT")[-1][0], expected)
+        # Accepting a near baseline must never shorten the actual recovery hold.
+        for end, held in [(2693, "CRITICAL"), (2694, "-")]:
+            lines = ["0 40 - 4 1", "894 12 CLEAR 4 0", "1794 12 CLEAR 4 0", f"{end} 12 CLEAR 4 0"]
+            self.assertEqual(self.replay(lines, "DRIFT")[-1][:3], ["NORMAL", held, "0"])
+
     def test_shared_wire_observations(self):
         records = json.loads(GOLDEN.read_text())
         inputs = []

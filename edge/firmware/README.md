@@ -1,6 +1,6 @@
 # Node firmware
 
-Items 05, 07, 08 and 11 target one ESP32-S3. The [bench application](main/bench.cpp) runs on the dual-USB camera board. It waits for USB commands. It does not use the probe, model, radio or SD card. Camera previews are separate from synthetic replay. Attach the deployment's surveyed datum and camera ROI before interpreting readings.
+Items 05, 07, 08 and 11 target one ESP32-S3. The [bench application](main/bench.cpp) runs on the dual-USB camera board. It waits for USB commands, including a bounded test of autonomous wake timing. It does not use the probe, model, radio or SD card. Camera previews are separate from synthetic replay. Attach the deployment's surveyed datum and camera ROI before interpreting readings.
 
 ## ESP32-S3 bench firmware
 
@@ -24,7 +24,27 @@ With the bench firmware installed, close other serial monitors. From the reposit
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_board.py COM5
 ```
 
-On another host the [board checks](checks/check_board.py) need Python 3.12 and pyserial 3.5. They run the same seven [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, request three camera checks and exercise three five-second deep sleeps. The timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Power loss and ordinary resets discard it. The five-second sleep tests use injected timestamps for the 15-minute windows and 30-minute hold.
+Use 0.4.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, request three camera checks and exercise four five-second deep sleeps. The timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Power loss and ordinary resets discard it. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold.
+
+### Measure start-to-start timing
+
+Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test requires 0.4.0-bench.
+
+```powershell
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_cadence.py COM5
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_cadence.py COM5 --full
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_cadence.py COM5 --adaptive
+```
+
+The script requests a software restart and checks for fresh history. Each cycle decodes an OV2640 color-bar JPEG and evaluates five synthetic echoes with Clear, score 0.91 and 3.92 V. The camera pattern tests capture and decode only. No image or telemetry enters the queue.
+
+Quick and full modes repeat the first [synthetic echo set](fixtures/calibration-demo.json) at four exact synthetic 900 s steps starting at second zero. Expect Undetermined on the first cycle, then Normal on the next three.
+
+Adaptive mode uses six synthetic levels of 12, 25, 26, 27, 40 and 12 cm at minutes 0, 15, 20, 25, 30 and 32. The monitor selects the real sleep schedule. Expect startup, three Warnings, Critical, then Undetermined with Critical held because the final reading lacks a baseline. After the run the PC replays the same levels twice on the device using measured elapsed seconds rounded from the first start. Compare exact matching with the [provisional drift test](../../docs/telemetry-contract.md#measurement-and-rule-ownership). A match at cycles 2 or 5 yields +13 or +15 cm respectively. All other cycles lack a 15-minute pair. The script resets the monitor when finished.
+
+`target_s` is the planned interval from the current start to the next start, with zero marking the final cycle. Full mode uses the monitor's 15-minute decision. Quick mode overrides the timer to eight seconds. The board subtracts measured active time and a **Provisional** 640 ms boot and serial allowance before sleeping. The PC uses a monotonic performance counter at receipt of each START marker. Report all intervals and signed errors, which include USB and host scheduling jitter. The script flags deviations over 5% or one second, whichever is larger, as a bench diagnostic. Field tolerance remains **Open**.
+
+Only a timer wake with a valid RTC checksum resumes the run. The board clears the test history and returns to command mode after the final cycle. Closing the serial client stops logging. To interrupt the board's run early, use the board reset button.
 
 ### Build and install
 
@@ -49,10 +69,13 @@ Send ASCII lines ending in LF or CR. Use `STATUS` to check memory, wake cause an
 | `PEEK` | Return the first pending compact JSON body or `QUEUE 0`. |
 | `ACK` | Used by the [relay](tools/board_relay.py) after a verified HTTPS receipt. Advance only for a matching node, deployment, record ID, part and SHA-256. |
 | `RESTART` | Software restart. The fixture queue survives, and the volatile SAMPLE trace starts fresh. |
-| `RESET` | Clear synthetic history and restore the 50 cm reference. An optional number overrides the warning percentage for a test. |
+| `RESET` | Clear synthetic history and restore exact matching and the 50 cm reference. An optional number overrides the warning percentage for a test. |
+| `RESET DRIFT` | Start a new SAMPLE trace with **Provisional** ±6 s matching. Timer sleep preserves the setting. RESET, RESTART and CADENCE restore exact matching. |
 | `ECHO 68 67.8 68.2 - 20` | Reduce five synthetic distances using the fixture geometry. A dash denotes a timeout. Returns median distance, height and percent, or `PROBE_INVALID`. |
 | `SAMPLE 0 12 CLEAR 3.92 0 0.91` | Supply synthetic seconds, height in cm, class, resting volts, unassessable flag and optional score. Use -1 for unknown time and a dash for unavailable height, class, voltage or score. |
 | `SLEEP` | Save the replay state and request one five-second timer wake. |
+| `CADENCE QUICK` / `CADENCE FULL` | Reset synthetic history and [measure four cycle starts](#measure-start-to-start-timing) with 8 s or 15 min targets. |
+| `CADENCE ADAPTIVE` | Run six cycles with 15/5/5/5/2-minute sleep targets. Use the timing script above for the subsequent measured-time comparison. |
 
 After `RESET`, the sample above is Undetermined at startup. Repeat at second 900 for Normal. Try `SAMPLE 1200 40 - 3.92 1` for Critical without an image, then `SAMPLE 1320 - - 3.92 1` for Undetermined with a held Critical. Each `ATLAG SYNTHETIC` decision reports condition, held alert, 15-minute change, proposed interval in minutes, degraded power and delivery policy. A dash indicates unavailable or no held alert. The policy word `send` never causes network access in this build.
 
@@ -95,7 +118,7 @@ The optional load log uses contiguous start/end milliseconds from the same monot
 
 Create one `atlag::Monitor` per deployment and effective calibration/configuration revision. Feed each new scheduled observation once. Supply height above datum, optional trusted epoch seconds, top class and confidence, image quality, and optional **resting** battery voltage. Missing inputs use empty optionals. The monitor returns the usable class, measured condition, held drainage alert, fixed-window change, interval and a delivery decision. The compact wire format is owned by the [telemetry contract](../../docs/telemetry-contract.md).
 
-The host core retains 32 samples in memory. An exact 15-minute baseline is required. Two adjacent qualifying windows require valid elevated/severe observations at all three endpoints. A lower condition must persist for the configured hold, with at least two supporting observations. Changing the lower target starts a new candidate hold. Unknown clock order excludes a sample from history and timed recovery. Duplicate/out-of-order trusted timestamps are rejected before mutation. Unknown resting voltage yields an explicit unknown power decision. The adapter must resolve it before transmitting. Short timer wakes restore the bench replay state. Full cadence and sensor/model integration require separate board checks.
+The host core retains 32 samples in memory. An exact 15-minute baseline is required by default. Two adjacent qualifying windows require valid elevated/severe observations at all three endpoints. A lower condition must persist for the configured hold, with at least two supporting observations. Changing the lower target starts a new candidate hold. Unknown clock order excludes a sample from history and timed recovery. Duplicate/out-of-order trusted timestamps are rejected before mutation. Unknown resting voltage yields an explicit unknown power decision. The adapter must resolve it before transmitting. Timer wakes restore the bench replay state. Adaptive timing with physical sensor and model inputs requires separate board checks.
 
 ## Workstation outbox
 
