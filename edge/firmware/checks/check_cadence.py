@@ -28,7 +28,7 @@ def expect(line, pattern):
     return match
 
 
-def replay_adaptive(port, starts):
+def replay_adaptive(port, starts, *, micros):
     # Use the same PC-measured offsets in both modes. No rounding to ideal slots.
     offsets = [round(t - starts[0]) for t in starts]
     print(f"Measured elapsed seconds {offsets}", flush=True)
@@ -39,16 +39,21 @@ def replay_adaptive(port, starts):
         print(f"Cycles {start+1} to {end+1}: USB {raw:.3f} s, replay {encoded} s", flush=True)
         if (abs(raw - 900) <= 6) != (abs(encoded - 900) <= 6):
             print("Rounding changes eligibility at the provisional 6 s boundary", flush=True)
-    for reset, bound in [("RESET", 0), ("RESET DRIFT", 6)]:
-        print(f"Replay tolerance {bound} s", flush=True)
+    trials = [("RESET", 0, 1), ("RESET DRIFT", 6, 1)]
+    if micros:
+        trials.append(("RESET DRIFT", 6, 1_000_000))
+    for reset, bound, scale in trials:
+        timestamps = [round((t - starts[0]) * scale) for t in starts]
+        sample = "SAMPLE_US" if scale > 1 else "SAMPLE"
+        print(f"{sample} elapsed={timestamps} tolerance={bound} s", flush=True)
         expect(command(port, reset), "SYNTHETIC RESET")
-        for i, (ts, step) in enumerate(zip(offsets, ADAPTIVE, strict=True)):
+        for i, (ts, step) in enumerate(zip(timestamps, ADAPTIVE, strict=True)):
             cm, state, alert, minutes = step
             delta = "-"
             j = pairs.get(i)
-            if j is not None and abs(ts - offsets[j] - 900) <= bound:
+            if j is not None and abs(ts - timestamps[j] - 900 * scale) <= bound * scale:
                 delta = str(cm - ADAPTIVE[j][0])
-            expect(command(port, f"SAMPLE {ts} {cm} CLEAR 3.92 0 0.91"),
+            expect(command(port, f"{sample} {ts} {cm} CLEAR 3.92 0 0.91"),
                    f"SYNTHETIC {state} {alert} {delta} {minutes} no send")
 
 
@@ -58,9 +63,10 @@ def measure(port, mode):
     if mode == "adaptive":
         states = [step[1] for step in ADAPTIVE]
         minutes = [step[3] for step in ADAPTIVE]
-    version = "4" if mode == "adaptive" else "[34]"
+    version = "[45]" if mode == "adaptive" else "[345]"
     status = rf"BENCH version=0\.{version}\.0-bench .* wake={{}} replay_at_boot={{}} probe=disabled model=none network=off"
-    expect(command(port, "RESTART", timeout=8), status.format("other", "fresh"))
+    boot = command(port, "RESTART", timeout=8)
+    expect(boot, status.format("other", "fresh"))
     starts = []
     port.write(f"CADENCE {mode.upper()}\n".encode("ascii"))
     for cycle, (state, next_min) in enumerate(zip(states, minutes, strict=True), start=1):
@@ -85,7 +91,7 @@ def measure(port, mode):
     expect(read_reply(port), "CADENCE DONE")
     expect(command(port, "SAMPLE 0 12 CLEAR 3.92 0 0.91"), "SYNTHETIC UNDETERMINED - - 15 no send")
     if mode == "adaptive":
-        replay_adaptive(port, starts)
+        replay_adaptive(port, starts, micros="version=0.5.0-bench " in boot)
     expect(command(port, "RESET"), "SYNTHETIC RESET")
 
 

@@ -16,7 +16,7 @@
 #include <cerrno>
 #include <iterator>
 
-void camera_check(bool preview);
+void camera_check(bool preview, bool stamp = false);
 bool queue_command(char** fields, size_t count);
 
 namespace {
@@ -48,7 +48,7 @@ bool sleep_for(int64_t us, uint8_t cycle, Mode mode) {
     snapshot.mode = mode;
     checksum = snapshot_crc();
     pending = true;
-    if (!cycle) std::puts("ATLAG SLEEP timer_s=5 replay=synthetic");
+    if (!cycle) std::printf("ATLAG SLEEP timer_s=%lld replay=synthetic\n", us / 1000000);
     std::fflush(stdout);
     uart_wait_tx_done(UART_NUM_0, pdMS_TO_TICKS(500));
     esp_deep_sleep_start();
@@ -119,7 +119,11 @@ bool sample(char** fields, size_t count) {
     errno = 0;
     const auto timestamp = std::strtoll(fields[1], &end, 10);
     if (errno || *end || timestamp < -1) return false;
-    if (timestamp >= 0) input.epoch_s = timestamp;
+    if (timestamp >= 0) {
+        const bool micros = !std::strcmp(fields[0], "SAMPLE_US");
+        input.epoch_s = micros ? timestamp / 1000000 : timestamp;
+        if (micros) input.subsecond_us = timestamp % 1000000;
+    }
     if (!numeric(fields[2], input.level_cm) || !numeric(fields[4], input.resting_v)) return false;
     if (!std::strcmp(fields[3], "CLEAR")) input.blockage = Blockage::clear;
     else if (!std::strcmp(fields[3], "PARTIAL")) input.blockage = Blockage::partial;
@@ -155,6 +159,10 @@ bool dispatch(char* line) {
     const auto cmd = fields[0];
     if (count == 1 && !std::strcmp(cmd, "STATUS")) {
         status();
+    } else if (count == 1 && !std::strcmp(cmd, "CLOCK")) {
+        std::printf("ATLAG CLOCK boot_us=%lld\n", esp_timer_get_time());
+    } else if (count == 1 && !std::strcmp(cmd, "STAMP")) {
+        camera_check(false, true);
     } else if (count == 1 && !std::strcmp(cmd, "RESTART")) {
         std::fflush(stdout);
         esp_restart();
@@ -162,6 +170,9 @@ bool dispatch(char* line) {
         camera_check(!std::strcmp(cmd, "FRAME"));
     } else if (count == 1 && !std::strcmp(cmd, "SLEEP")) {
         return sleep_for(5000000, 0, Mode::full);
+    } else if (count == 2 && !std::strcmp(cmd, "SLEEP") && !std::strcmp(fields[1], "SYNC")) {
+        // Leave time for USB clock checks before the host's next 900 s deadline.
+        return sleep_for(880000000, 0, Mode::full);
     } else if (count == 2 && !std::strcmp(cmd, "CADENCE")) {
         Mode mode;
         if (!std::strcmp(fields[1], "QUICK")) mode = Mode::quick;
@@ -191,7 +202,7 @@ bool dispatch(char* line) {
         if (level) std::printf("ATLAG ECHO SYNTHETIC %.9g %.9g %.9g\n",
                                level->distance_cm, level->level_cm, level->level_pct);
         else std::puts("ATLAG ECHO SYNTHETIC PROBE_INVALID");
-    } else if (!std::strcmp(cmd, "SAMPLE")) {
+    } else if (!std::strcmp(cmd, "SAMPLE") || !std::strcmp(cmd, "SAMPLE_US")) {
         return sample(fields, count);
     } else return queue_command(fields, count);
     return true;

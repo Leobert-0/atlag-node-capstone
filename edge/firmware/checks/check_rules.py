@@ -13,7 +13,9 @@ GOLDEN = FIRMWARE.parents[1] / "contracts/fixtures/observations.json"
 
 
 class RuleReplay(unittest.TestCase):
-    def replay(self, lines, *args):
+    def replay(self, lines, *args, micros=False):
+        if micros:
+            args = ("--us", *args)
         completed = subprocess.run([str(self.executable), *args], input="\n".join(lines) + "\n",
                                    capture_output=True, text=True, check=True)
         rows = [row.split() for row in completed.stdout.splitlines()]
@@ -62,6 +64,32 @@ class RuleReplay(unittest.TestCase):
         self.assertEqual(self.replay(["0 10 CLEAR 4 0", "895 - CLEAR 4 0"], "DRIFT")[-1][2], "-")
         self.assertEqual(self.replay(["0 10 CLEAR 4 0", "907 40 - 4 1"], "DRIFT")[-1][:3],
                          ["CRITICAL", "CRITICAL", "-"])
+
+    def test_subsecond_baselines(self):
+        start = 1_800_000_000_987_654
+        for gap in (893_615_000, 893_999_999, 894_000_000, 899_999_999, 900_000_000,
+                    900_000_001, 906_000_000, 906_000_001):
+            lines = [f"{start} 12 CLEAR 4 0", f"{start + gap} 13 CLEAR 4 0"]
+            for settings, tolerance in [((), 0), (("DRIFT",), 6_000_000)]:
+                with self.subTest(gap=gap, tolerance=tolerance):
+                    row = self.replay(lines, *settings, micros=True)[-1]
+                    expected = ["WARNING", "WARNING", "1"] if abs(gap - 900_000_000) <= tolerance else [
+                        "UNDETERMINED", "-", "-"]
+                    self.assertEqual(row[:3], expected)
+
+    def test_subsecond_order_and_recovery(self):
+        rows = self.replay(["0 11 CLEAR 4 0", "1 12 CLEAR 4 0", "1 14 CLEAR 4 0",
+                            "0 11 CLEAR 4 0", "900000001 12 CLEAR 4 0"], "DRIFT", micros=True)
+        self.assertEqual(rows[2:4], [["REJECT"], ["REJECT"]])
+        self.assertEqual(rows[-1][:3], ["NORMAL", "-", "0"])
+        for end, held in [(2_700_000_000, "CRITICAL"), (2_700_000_001, "-")]:
+            lines = ["0 40 - 4 1", "900000001 12 CLEAR 4 0", "1800000001 12 CLEAR 4 0",
+                     f"{end} 12 CLEAR 4 0"]
+            self.assertEqual(self.replay(lines, "DRIFT", micros=True)[-1][:3], ["NORMAL", held, "0"])
+        # Whole seconds that overflow uint64 microseconds must not alter history.
+        rows = self.replay(["0 12 CLEAR 4 0", "18446744073710 12 CLEAR 4 0", "900 12 CLEAR 4 0"])
+        self.assertEqual(rows[1], ["REJECT"])
+        self.assertEqual(rows[2][:3], ["NORMAL", "-", "0"])
 
     def test_drift_adjacent_windows_and_hold(self):
         for middle, end, expected in [

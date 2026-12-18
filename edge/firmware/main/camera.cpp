@@ -56,7 +56,7 @@ bool decode(const camera_fb_t& frame) {
 } // namespace
 
 // CAMERA keeps the pattern in RAM. Only an explicit FRAME requests a scene over USB.
-void camera_check(bool preview) {
+void camera_check(bool preview, bool stamp) {
     const auto start = esp_timer_get_time();
     const auto config = bench_camera();
     const auto err = esp_camera_init(&config);
@@ -70,6 +70,7 @@ void camera_check(bool preview) {
     const bool configured = sensor && sensor->set_colorbar &&
                             sensor->set_colorbar(sensor, preview ? 0 : 1) == 0;
     bool decoded = false;
+    int64_t frame_us = 0;
     size_t bytes = 0;
     uint8_t* jpeg = nullptr;
     if (configured) {
@@ -79,6 +80,7 @@ void camera_check(bool preview) {
             auto* frame = esp_camera_fb_get();
             if (!frame) break;
             if (i == skip) {
+                frame_us = frame->timestamp.tv_sec * 1000000LL + frame->timestamp.tv_usec;
                 bytes = frame->len;
                 decoded = decode(*frame);
                 if (preview && decoded && bytes > 0 && bytes <= 40000) {
@@ -92,6 +94,17 @@ void camera_check(bool preview) {
         if (!preview) sensor->set_colorbar(sensor, 0);
     }
     const auto stopped = esp_camera_deinit();
+    if (stamp) {
+        const auto end = esp_timer_get_time();
+        if (configured && decoded && pid == 0x26 && stopped == ESP_OK &&
+            start <= frame_us && frame_us <= end) {
+            std::printf("ATLAG STAMP pattern=1 start_us=%lld frame_us=%lld end_us=%lld\n",
+                        start, frame_us, end);
+        } else {
+            std::puts("ATLAG STAMP FAIL");
+        }
+        return;
+    }
     if (preview) {
         if (jpeg && stopped == ESP_OK) {
             // Serial stdio rewrites newlines. Send the binary portion directly.

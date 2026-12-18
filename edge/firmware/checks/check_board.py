@@ -22,11 +22,11 @@ class BoardChecks(check_rules.RuleReplay):
                 return line.decode("ascii").strip().removeprefix("ATLAG ")
         self.fail(f"Missing bench reply to {command or 'timer wake'}")
 
-    def replay(self, lines, *args):
+    def replay(self, lines, *args, micros=False):
         self.assertEqual(self.reply(" ".join(("RESET", *args))), "SYNTHETIC RESET")
         rows = []
         for line in lines:
-            result = self.reply("SAMPLE " + line)
+            result = self.reply(("SAMPLE_US " if micros else "SAMPLE ") + line)
             if result != "REJECT":
                 self.assertTrue(result.startswith("SYNTHETIC "), result)
             rows.append(result.removeprefix("SYNTHETIC ").split())
@@ -68,10 +68,21 @@ class BoardChecks(check_rules.RuleReplay):
     def test_invalid_lines(self):
         self.replay(["0 12 CLEAR 4 0"])
         for bad in ("RESET -1", "CADENCE", "CADENCE 0", "CADENCE FULL EXTRA",
+                    "SLEEP SYNC EXTRA", "STAMP 1", "CLOCK 1", "SAMPLE_US 1.2 12 CLEAR 4 0",
                     "ECHO - -", "SAMPLE 900 nan CLEAR 4 0",
                     "SAMPLE 900 40 FAKE 4 0", " " * 170 + "RESET"):
             self.assertEqual(self.reply(bad), "REJECT")
         self.assertEqual(self.reply("SAMPLE 900 12 CLEAR 4 0"), "SYNTHETIC NORMAL - 0 15 no send")
+
+    def test_frame_timestamp(self):
+        before = self.reply("CLOCK")
+        stamp = self.reply("STAMP", timeout=15)
+        after = self.reply("CLOCK")
+        self.assertRegex(stamp, r"^STAMP pattern=1 start_us=\d+ frame_us=\d+ end_us=\d+$")
+        times = [int(before.removeprefix("CLOCK boot_us="))]
+        times.extend(int(field.split("=")[1]) for field in stamp.split()[2:])
+        times.append(int(after.removeprefix("CLOCK boot_us=")))
+        self.assertEqual(times, sorted(set(times)))
 
     def test_sleep_retains_history_and_alert(self):
         self.assertEqual(self.replay(["0 40 - 4 1"])[0][:2], ["CRITICAL", "CRITICAL"])

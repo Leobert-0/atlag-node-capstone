@@ -24,11 +24,11 @@ With the bench firmware installed, close other serial monitors. From the reposit
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_board.py COM5
 ```
 
-Use 0.4.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, request three camera checks and exercise four five-second deep sleeps. The timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Power loss and ordinary resets discard it. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold.
+Use 0.5.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. The timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Power loss and ordinary resets discard it. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold.
 
 ### Measure start-to-start timing
 
-Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test requires 0.4.0-bench.
+Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test requires 0.4.0-bench or 0.5.0-bench.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_cadence.py COM5
@@ -40,11 +40,27 @@ The script requests a software restart and checks for fresh history. Each cycle 
 
 Quick and full modes repeat the first [synthetic echo set](fixtures/calibration-demo.json) at four exact synthetic 900 s steps starting at second zero. Expect Undetermined on the first cycle, then Normal on the next three.
 
-Adaptive mode uses six synthetic levels of 12, 25, 26, 27, 40 and 12 cm at minutes 0, 15, 20, 25, 30 and 32. The monitor selects the real sleep schedule. Expect startup, three Warnings, Critical, then Undetermined with Critical held because the final reading lacks a baseline. After the run the PC replays the same levels twice on the device using measured elapsed seconds rounded from the first start. Compare exact matching with the [provisional drift test](../../docs/telemetry-contract.md#measurement-and-rule-ownership). A match at cycles 2 or 5 yields +13 or +15 cm respectively. All other cycles lack a 15-minute pair. The script resets the monitor when finished.
+Adaptive mode uses six synthetic levels of 12, 25, 26, 27, 40 and 12 cm at minutes 0, 15, 20, 25, 30 and 32. The monitor selects the real sleep schedule. Expect startup, three Warnings, Critical, then Undetermined with Critical held because the final reading lacks a baseline. After the run the PC replays the same levels on the device using measured elapsed seconds rounded from the first start. Compare exact matching with the [provisional drift test](../../docs/telemetry-contract.md#measurement-and-rule-ownership). Version 0.5.0-bench repeats the drift test with elapsed microseconds to expose rounding differences. A match at cycles 2 or 5 yields +13 or +15 cm respectively. All other cycles lack a 15-minute pair. The script resets the monitor when finished.
 
 `target_s` is the planned interval from the current start to the next start, with zero marking the final cycle. Full mode uses the monitor's 15-minute decision. Quick mode overrides the timer to eight seconds. The board subtracts measured active time and a **Provisional** 640 ms boot and serial allowance before sleeping. The PC uses a monotonic performance counter at receipt of each START marker. Report all intervals and signed errors, which include USB and host scheduling jitter. The script flags deviations over 5% or one second, whichever is larger, as a bench diagnostic. Field tolerance remains **Open**.
 
 Only a timer wake with a valid RTC checksum resumes the run. The board clears the test history and returns to command mode after the final cycle. Closing the serial client stops logging. To interrupt the board's run early, use the board reset button.
+
+### Compare synchronized camera timestamps
+
+Use 0.5.0-bench and keep the PC awake. From the root run the [USB clock check](checks/check_sync.py) first at eight-second intervals, then at two real 15-minute intervals. The PC sets fixed deadlines for this experiment even if the synthetic condition calls for a shorter interval.
+
+```powershell
+D:\atlag-idf-bench\idf-env\Scripts\python.exe -m unittest discover -s edge/firmware/checks -v
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_sync.py COM5
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_sync.py COM5 --full
+```
+
+After a software restart the PC requests three color-bar captures. Between them the board sleeps for 5 or 880 s and restores its synthetic history. The remaining time allows the host to request capture on the original schedule. A positive `wake_lead_us` means the PC received the wake message before the next deadline. This experiment includes powered waiting. It does not measure autonomous accuracy, energy, UTC synchronization or physical water level.
+
+For each capture, five CLOCK exchanges before and five after bracket the relationship between the board's new boot timer and the PC performance counter. STAMP reports the camera driver's timestamp for the first DMA buffer of the selected QVGA frame, in microseconds since boot. The script intersects the possible timer offsets, rejects disjoint bounds or a width above 50 ms, and uses the midpoint. The printed USB radius covers transport uncertainty under the assumption that relative clock offset is constant during one capture. It excludes oscillator calibration and sensor exposure uncertainty.
+
+The script adds both frame radii to the absolute interval error before checking the **Provisional** ±6 s limit (±1 s for the short control). It submits elapsed frame microseconds and synthetic levels of 12, 13 and 12 cm to the board. In the full run expect Undetermined, Warning at +1 cm, then Normal at −1 cm with Warning held. The short control has no 15-minute baseline. A successful run restores exact matching. If interrupted, reset the board before continuing.
 
 ### Build and install
 
@@ -64,6 +80,7 @@ Send ASCII lines ending in LF or CR. Use `STATUS` to check memory, wake cause an
 | Command | Behavior |
 |---|---|
 | `CAMERA` | Request the sensor's color bars, discard startup frames, decode one QVGA JPEG into RGB in PSRAM, release buffers and deinitialize. Only diagnostic metadata is printed. |
+| `CLOCK` / `STAMP` | Read microseconds since boot or capture a color-bar frame and return camera start, driver frame and end timestamps. No JPEG leaves the board. |
 | `FRAME` | Request one actual scene. Read `ATLAG FRAME <bytes> <crc32-hex>` through LF, then exactly that many binary bytes, at most 40,000. Use the preview client instead of a text terminal. |
 | `DEMO` | If the synthetic queue is empty, run the [six fixture inputs](tools/bench_inputs.py) through echo reduction and the rule core. Persist the bounded batch in NVS. Report pending count without replacing unacknowledged data. |
 | `PEEK` | Return the first pending compact JSON body or `QUEUE 0`. |
@@ -73,7 +90,9 @@ Send ASCII lines ending in LF or CR. Use `STATUS` to check memory, wake cause an
 | `RESET DRIFT` | Start a new SAMPLE trace with **Provisional** ±6 s matching. Timer sleep preserves the setting. RESET, RESTART and CADENCE restore exact matching. |
 | `ECHO 68 67.8 68.2 - 20` | Reduce five synthetic distances using the fixture geometry. A dash denotes a timeout. Returns median distance, height and percent, or `PROBE_INVALID`. |
 | `SAMPLE 0 12 CLEAR 3.92 0 0.91` | Supply synthetic seconds, height in cm, class, resting volts, unassessable flag and optional score. Use -1 for unknown time and a dash for unavailable height, class, voltage or score. |
+| `SAMPLE_US 893615000 13 CLEAR 3.92 0 0.91` | Same fields with integer microseconds for the first argument. Use one time origin for the whole trace. |
 | `SLEEP` | Save the replay state and request one five-second timer wake. |
+| `SLEEP SYNC` | Save the replay state, request one 880 s sleep and wait for USB commands after waking. |
 | `CADENCE QUICK` / `CADENCE FULL` | Reset synthetic history and [measure four cycle starts](#measure-start-to-start-timing) with 8 s or 15 min targets. |
 | `CADENCE ADAPTIVE` | Run six cycles with 15/5/5/5/2-minute sleep targets. Use the timing script above for the subsequent measured-time comparison. |
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace atlag {
 
@@ -17,20 +18,22 @@ bool Settings::valid() const {
 }
 
 // Six seconds is a provisional bench bound derived from the first USB wake trial.
-static constexpr unsigned drift_s = 6;
+static constexpr std::uint64_t second_us = 1000000;
+static constexpr auto window_us = 900 * second_us;
+static constexpr auto drift_us = 6 * second_us;
 
 const Monitor::Point* Monitor::baseline(std::uint64_t ts) const {
     const Point* match = nullptr;
-    unsigned best = (cfg.bench_drift ? drift_s : 0) + 1;
+    auto best = (cfg.bench_drift ? drift_us : 0) + 1;
     for (const auto& point : history) {
         if (!point.ts || *point.ts >= ts) continue;
         const auto age = ts - *point.ts;
-        const auto error = age > 900 ? age - 900 : 900 - age;
+        const auto error = age > window_us ? age - window_us : window_us - age;
         // Match by time before checking level validity. Never skip a probe fault
         // in favor of another reading or break a tie by ring-buffer order.
         if (error < best) {
             match = &point;
-            best = static_cast<unsigned>(error);
+            best = error;
         } else if (error == best) {
             match = nullptr;
         }
@@ -47,7 +50,7 @@ void Monitor::update_alert(Condition state, std::optional<std::uint64_t> ts) {
         if (!lower_since || lower_target != state) {
             lower_since = ts;
             lower_target = state;
-        } else if (*ts - *lower_since >= cfg.recovery_s) {
+        } else if (*ts - *lower_since >= cfg.recovery_s * second_us) {
             held = state;
             lower_since.reset();
         }
@@ -55,7 +58,14 @@ void Monitor::update_alert(Condition state, std::optional<std::uint64_t> ts) {
 }
 
 std::optional<Decision> Monitor::observe(const Sample& sample) {
-    const auto ts = sample.epoch_s;
+    const auto fraction = sample.subsecond_us;
+    if (fraction >= second_us || (fraction && !sample.epoch_s)) return std::nullopt;
+    std::optional<std::uint64_t> ts;
+    if (sample.epoch_s) {
+        constexpr auto max = std::numeric_limits<std::uint64_t>::max();
+        if (*sample.epoch_s > (max - fraction) / second_us) return std::nullopt;
+        ts = *sample.epoch_s * second_us + fraction;
+    }
     const auto level = sample.level_cm;
     const auto volts = sample.resting_v;
     if (!cfg.valid() || (ts && latest_ts && *ts <= *latest_ts) ||
@@ -69,7 +79,8 @@ std::optional<Decision> Monitor::observe(const Sample& sample) {
     const auto previous = ts ? baseline(*ts) : nullptr;
     const Point* first = previous ? baseline(*previous->ts) : nullptr;
     // Both windows share their middle observation. Bound the total drift too.
-    if (first && (*ts - *first->ts < 1800 - drift_s || *ts - *first->ts > 1800 + drift_s)) {
+    if (first && (*ts - *first->ts < 2 * window_us - drift_us ||
+                  *ts - *first->ts > 2 * window_us + drift_us)) {
         first = nullptr;
     }
     std::optional<double> rate;

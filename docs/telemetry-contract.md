@@ -60,6 +60,8 @@ Chapter 1 requires elevated level and severe blockage at the valid observations 
 
 The [interactive workstation simulator](../dashboard/README.md#device-simulator) runs the same C++ monitor on synthetic inputs with a 50 cm reference. Its clock measures minutes from the start of the experiment. Its local delivery count assumes success on a connected, permitted send. No wire records, acknowledgements or database events are produced by this mode.
 
+**Bench timestamp precision.** Version 0.5.0-bench accepts `SAMPLE_US` on USB and the host replay accepts `--us`. The monitor compares integer microseconds before any display rounding, including for the two adjacent windows and the recovery hold. For example, 893.615 s is outside the provisional 894–906 s range even though it rounds to 894 s. The [synchronized camera test](../edge/firmware/README.md#compare-synchronized-camera-timestamps) uses relative frame times as inputs to synthetic level replay. Those times have no UTC origin. The v1 whole-second wire profile and exact default remain unchanged. Field time synchronization and how to retain subsecond timing for audit remain **Open**.
+
 ## Scheduling and alert lifecycle
 
 All values in this section are **provisional** (Table 2.21). Start to start, Normal is 15 minutes, Maintenance Alert and Warning are 5, and Critical is 2. An open Maintenance Alert during unassessable imagery may return to 15 minutes. A valid higher water-based condition still takes precedence. Define the standalone Undetermined cadence before field release.

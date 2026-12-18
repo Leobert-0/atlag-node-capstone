@@ -43,6 +43,7 @@ struct Sample {
     std::optional<double> confidence;
     std::optional<double> resting_v;
     bool unassessable_image = false;
+    unsigned subsecond_us = 0; // Fraction of epoch_s, never a separate time source.
 };
 
 struct Decision {
@@ -65,6 +66,7 @@ public:
 
 private:
     Settings cfg;
+    // Internal timestamps and differences are in microseconds throughout.
     struct Point {
         std::optional<std::uint64_t> ts;
         std::optional<double> level;

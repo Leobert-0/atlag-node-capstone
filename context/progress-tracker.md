@@ -6,6 +6,10 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 ## Current Status
 
+**Items 05 and 07 · PC-assisted camera timing · 2026-12-18** · Installed [0.5.0-bench](../edge/firmware/README.md#compare-synchronized-camera-timestamps). **Verified** two 15-minute frame intervals of 900.008141 and 899.995134 s with USB scheduling, timer wakes and OV2640 color bars. The [QA log](#device-qa-log) records the timing bounds and synthetic +1/−1 cm results. The microsecond replay rejects the earlier 893.615 s pair under the **Provisional** ±6 s policy. Whole-second rounding had admitted it. Exact matching remains the default.
+
+- **Open** · The PC scheduled each capture after the board woke 21.6–24.8 s early. This timing depends on an external clock and powered waiting. Next, compare autonomous wake and frame timestamps against the same reference across repeat runs and measure waiting energy with a load monitor. Confirm power-cycle behavior, field clock precision, synchronization and timestamp retention before selecting a tolerance. The v1 wire format still uses whole seconds.
+
 **Items 05 and 07 · Adaptive timer trial · 2026-12-18** · Installed [0.4.0-bench](../edge/firmware/README.md#measure-start-to-start-timing). **Verified** five autonomous wakes on USB power at 15/5/5/5/2-minute targets and six OV2640 pattern checks. The [device QA log](#device-qa-log) separates measured intervals from synthetic levels and alert decisions. No field readings or availability claim.
 
 - **Timing discrepancy · FR-01/05/07** · The 15-minute target came 6.385 s early. Rounding to whole seconds put it inside the [Provisional ±6 s replay limit](../docs/telemetry-contract.md#measurement-and-rule-ownership). This can change a rise-based decision. Only explicit drift tests use this setting. Exact matching remains the default. **Next** · Compare synchronized acquisition times at subsecond precision across repeated cold and warm starts and power conditions before setting a field tolerance. Physical calibration, battery policy and full deployment trials remain **Open**.
@@ -180,11 +184,11 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 
 | ID | Workstation or bench evidence | Open check unless marked Verified |
 |---|---|---|
-| FR-01 | [Three 15-minute timer targets and restart log](#device-qa-log) on USB power | Clock accuracy, field inputs and operation across unplanned resets |
-| FR-02 | [OV2640 QVGA test frames](#device-qa-log) | Authorized camera pose, crop and misalignment test |
+| FR-01 | [Autonomous timer runs and PC-assisted frame timing](#device-qa-log) on USB power | Autonomous acquisition accuracy, field inputs and operation across unplanned resets |
+| FR-02 | [OV2640 QVGA test frames with driver timestamps](#device-qa-log) | Authorized camera pose, crop and misalignment test |
 | FR-03 | [Manifest and scoring checks](../edge/ml/test_manifest.py) and [INT8 round trip](../edge/ml/check_training.py) | Frozen INT8 release and disconnected board parity |
 | FR-04 | [Five synthetic echo slots on board](../edge/firmware/core/echo.hpp) with outliers and probe failure | Physical calibration and blind zone |
-| FR-05 | [Exact and provisional ±6 s board replay](../edge/firmware/checks/check_rules.py) with measured wake offsets, ties and missing levels | Trusted time, timestamp precision, field matching tolerance and relocation |
+| FR-05 | [Exact and provisional ±6 s board replay](../edge/firmware/checks/check_rules.py) with microsecond boundaries, measured wake offsets, ties and missing levels | Trusted time, field matching tolerance, timestamp audit and relocation |
 | FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) on host and board | Confirm sustained-rise observations with physical inputs |
 | FR-07 | [15/5/2-minute bench timing](#device-qa-log), night and power limits on synthetic board traces | Measured night and low-power scheduling, physical battery policy |
 | FR-08 | [ESP32 compact telemetry over USB](../edge/firmware/main/demo_queue.cpp) and [host power gating](../edge/firmware/tools/test_outbox.py) | One record per autonomous cycle, batching and LTE |
@@ -215,6 +219,22 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log
+
+**2026-12-18 · Codex · Items 05/07 · FR-01/02/05** · Windows COM5, USB-powered ESP32-S3, OV2640, no deployment, physical sensor input, classifier, radio or backend. Saved and verified the previous application. From `edge/firmware` ran `python D:\atlag-idf-bench\run_idf.py build` with the pinned toolchain. Used esptool 4.14.0 at 460800 baud for `write_flash 0x10000 atlag_bench.bin` and `verify_flash 0x10000 atlag_bench.bin`. App-only readback matched 0.5.0-bench, 374,032 bytes, SHA-256 `8682be6eeff28be822c8806eb7bed55a5d7439b12d7c8dc45165dcb0e8e60938`.
+
+**Verified PC-assisted run** · With the bench Python from the root, ran `python edge/firmware/checks/check_sync.py COM5` and repeated with `--full`. The short control measured 8.002901 and 8.002562 s. Each run began with a software restart, then two timer wakes restored synthetic history. The full run used fixed PC deadlines and two 880 s sleep requests. The [clock check](../edge/firmware/README.md#compare-synchronized-camera-timestamps) mapped driver frame timestamps from each boot to the PC monotonic clock. Local logs are `D:\atlag-idf-bench\sync-quick.log` and `sync-full.log`. Each frame was a QVGA test pattern. No scene was retained.
+
+| Frame | Wake lead (s) | Elapsed frame time (µs) | Interval (s) | Error vs 900 s (ms) | USB interval radius (ms) | Synthetic level and decision |
+|---|---:|---:|---:|---:|---:|---|
+| 1 | — | 0 | — | — | — | 12 cm, Undetermined |
+| 2 | 24.805639 | 900008141 | 900.008141 | +8.141 | 4.680 | 13 cm, +1 cm, Warning |
+| 3 | 21.570597 | 1800003275 | 899.995134 | −4.866 | 4.791 | 12 cm, −1 cm, Normal with Warning held |
+
+The interval radius covers the USB exchange under the short-term constant-offset assumption. It excludes oscillator calibration and exposure timing. Each synthetic sample used Clear, 0.91 and 3.92 V with `RESET DRIFT`. The fixed PC schedule continued through the synthetic Warning. Autonomous scheduling and physical water measurements require separate tests.
+
+The separate autonomous short control, `python edge/firmware/checks/check_cadence.py COM5`, measured USB start intervals of 8.005, 7.994 and 7.992 s. All four color-bar captures passed. The board ended in command mode with an empty queue.
+
+**Regression** · Replayed the previous adaptive log's five measured intervals on COM5 with [replay_adaptive](../edge/firmware/checks/check_cadence.py). The microsecond replay correctly withheld the +13 cm change for 893.615 s and retained +15 cm for 897.828 s. The same trace rounded to seconds gave both changes. `python edge/firmware/checks/check_board.py COM5` passed 20/20. `python edge/firmware/checks/check_rules.py <zig> c++` passed 13/13. `python -m unittest discover -s edge/firmware/checks -v` passed 4/4, `python -m unittest discover -s edge/firmware/tools` 10/10 and `npm.cmd --prefix contracts test` 25/25. Rebuilt with `python edge/firmware/checks/build_browser.py <zig>` (Zig 0.14.1), verified with `--check`, passed `node --test dashboard/checks/simulator.test.js` 3/3 and built with `npm.cmd --prefix dashboard run build`.
 
 **2026-12-18 · Codex · Items 05/07 · Adaptive schedule and FR-01/05/07 replay** · Windows COM5, same ESP32-S3, internal RTC oscillator, USB power, OV2640 color bars, synthetic 50 cm reference, Clear at 0.91 and 3.92 V. No field deployment, model, probe, backend or radio. Saved and verified 0.3.0-bench before building with `python D:\atlag-idf-bench\run_idf.py build` in `edge/firmware`. Used esptool 4.14.0 at 460800 baud for `write_flash 0x10000 atlag_bench.bin` and `verify_flash 0x10000 atlag_bench.bin`. The 373,248-byte 0.4.0-bench application matched, SHA-256 `3071db3bb793a5eb1731204accdd5469f15a95b8e54f3c2e5804f5d0d086cb11`.
 
