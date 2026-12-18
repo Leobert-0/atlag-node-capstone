@@ -24,11 +24,11 @@ With the bench firmware installed, close other serial monitors. From the reposit
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_board.py COM5
 ```
 
-Use 0.5.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. The timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Power loss and ordinary resets discard it. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold.
+Use 0.6.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. The timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Power loss and ordinary resets discard it. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold.
 
 ### Measure start-to-start timing
 
-Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test requires 0.4.0-bench or 0.5.0-bench.
+Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test supports 0.4.0-bench through 0.6.0-bench.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_cadence.py COM5
@@ -48,7 +48,7 @@ Only a timer wake with a valid RTC checksum resumes the run. The board clears th
 
 ### Compare synchronized camera timestamps
 
-Use 0.5.0-bench and keep the PC awake. From the root run the [USB clock check](checks/check_sync.py) first at eight-second intervals, then at two real 15-minute intervals. The PC sets fixed deadlines for this experiment even if the synthetic condition calls for a shorter interval.
+Use 0.5.0-bench or 0.6.0-bench and keep the PC awake. From the root run the [USB clock check](checks/check_sync.py) first at eight-second intervals, then at two real 15-minute intervals. The PC sets fixed deadlines for this experiment even if the synthetic condition calls for a shorter interval.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe -m unittest discover -s edge/firmware/checks -v
@@ -61,6 +61,22 @@ After a software restart the PC requests three color-bar captures. Between them 
 For each capture, five CLOCK exchanges before and five after bracket the relationship between the board's new boot timer and the PC performance counter. STAMP reports the camera driver's timestamp for the first DMA buffer of the selected QVGA frame, in microseconds since boot. The script intersects the possible timer offsets, rejects disjoint bounds or a width above 50 ms, and uses the midpoint. The printed USB radius covers transport uncertainty under the assumption that relative clock offset is constant during one capture. It excludes oscillator calibration and sensor exposure uncertainty.
 
 The script adds both frame radii to the absolute interval error before checking the **Provisional** ±6 s limit (±1 s for the short control). It submits elapsed frame microseconds and synthetic levels of 12, 13 and 12 cm to the board. In the full run expect Undetermined, Warning at +1 cm, then Normal at −1 cm with Warning held. The short control has no 15-minute baseline. A successful run restores exact matching. If interrupted, reset the board before continuing.
+
+### Measure autonomous camera timing
+
+On 0.6.0-bench, run the [autonomous check](checks/check_autonomous.py) from the root. Keep the board powered and the PC awake for logging. The two short controls take about 25 seconds each. The full run takes about 31 minutes.
+
+```powershell
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_autonomous.py COM5 --passive
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_autonomous.py COM5
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_autonomous.py COM5 --full
+```
+
+After a software restart, one AUTO command arms the [board](main/autonomous.cpp). A 5 s or 60 s settling sleep puts the first capture on a timer wake just like the following two. Each wake opens two fixed 250 ms windows for CLOCK queries, one before and one after the OV2640 color-bar check. Capture proceeds independently of the PC. The board carries the first frame's time and monitor snapshot across timer sleeps. It adjusts the sleep request for elapsed work, the observed delay from the application wake marker to the frame and a **Provisional** 640 ms allowance for restart and serial output.
+
+The board uses its RTC-backed system clock and the driver's boot-relative frame timestamps to evaluate the same synthetic 12/13/12 cm trace as the PC-assisted test. Both targets are fixed offsets from frame one, 8/16 s in the control or 900/1800 s in the full run. The fixed experiment continues through a Warning. The board clears synthetic history and restores exact matching after three frames. No telemetry or images are queued. The trial provides no UTC or energy measurement.
+
+In passive mode the host only listens after arming. In measured mode CLOCK exchanges use the [same USB comparison](#compare-synchronized-camera-timestamps) as the PC-assisted run. Compare the board's `rtc_gap_us` with the independent `frame_gap_us`. The USB timing range can lie inside, outside or across the provisional limit. A range crossing the boundary is uncertain. The checker reports agreement with the midpoint estimate separately. Successful completion verifies the protocol and rule decisions against the board's clock. Inspect the reference results before judging timing accuracy.
 
 ### Build and install
 
@@ -93,6 +109,7 @@ Send ASCII lines ending in LF or CR. Use `STATUS` to check memory, wake cause an
 | `SAMPLE_US 893615000 13 CLEAR 3.92 0 0.91` | Same fields with integer microseconds for the first argument. Use one time origin for the whole trace. |
 | `SLEEP` | Save the replay state and request one five-second timer wake. |
 | `SLEEP SYNC` | Save the replay state, request one 880 s sleep and wait for USB commands after waking. |
+| `AUTO QUICK` / `AUTO FULL` | Schedule [three autonomous camera checks](#measure-autonomous-camera-timing) with synthetic levels and provisional drift matching. |
 | `CADENCE QUICK` / `CADENCE FULL` | Reset synthetic history and [measure four cycle starts](#measure-start-to-start-timing) with 8 s or 15 min targets. |
 | `CADENCE ADAPTIVE` | Run six cycles with 15/5/5/5/2-minute sleep targets. Use the timing script above for the subsequent measured-time comparison. |
 

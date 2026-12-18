@@ -1,3 +1,4 @@
+#include "bench.hpp"
 #include "esp_camera.h"
 #include "esp_crc.h"
 #include "driver/uart.h"
@@ -56,13 +57,13 @@ bool decode(const camera_fb_t& frame) {
 } // namespace
 
 // CAMERA keeps the pattern in RAM. Only an explicit FRAME requests a scene over USB.
-void camera_check(bool preview, bool stamp) {
+int64_t camera_check(bool preview, bool stamp) {
     const auto start = esp_timer_get_time();
     const auto config = bench_camera();
     const auto err = esp_camera_init(&config);
     if (err != ESP_OK) {
         std::printf("ATLAG CAMERA FAIL init=0x%x\n", unsigned(err));
-        return;
+        return 0;
     }
     auto* sensor = esp_camera_sensor_get();
     const auto* info = sensor ? esp_camera_sensor_get_info(&sensor->id) : nullptr;
@@ -100,10 +101,11 @@ void camera_check(bool preview, bool stamp) {
             start <= frame_us && frame_us <= end) {
             std::printf("ATLAG STAMP pattern=1 start_us=%lld frame_us=%lld end_us=%lld\n",
                         start, frame_us, end);
+            return frame_us;
         } else {
             std::puts("ATLAG STAMP FAIL");
         }
-        return;
+        return 0;
     }
     if (preview) {
         if (jpeg && stopped == ESP_OK) {
@@ -117,11 +119,12 @@ void camera_check(bool preview, bool stamp) {
             std::puts("ATLAG FRAME FAIL");
         }
         heap_caps_free(jpeg);
-        return;
+        return 0;
     }
     std::printf("ATLAG CAMERA %s sensor=%s pid=0x%x pattern=%d jpeg_bytes=%u "
                 "decoded_qvga=%d deinit=0x%x elapsed_ms=%lld\n",
                 decoded && stopped == ESP_OK ? "PASS" : "FAIL",
                 info ? info->name : "unknown", unsigned(pid), configured, unsigned(bytes),
                 decoded, unsigned(stopped), (esp_timer_get_time() - start) / 1000);
+    return 0;
 }

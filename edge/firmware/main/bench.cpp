@@ -1,4 +1,4 @@
-#include "monitor.hpp"
+#include "bench.hpp"
 #include "echo.hpp"
 #include "esp_app_desc.h"
 #include "esp_attr.h"
@@ -16,7 +16,6 @@
 #include <cerrno>
 #include <iterator>
 
-void camera_check(bool preview, bool stamp = false);
 bool queue_command(char** fields, size_t count);
 
 namespace {
@@ -26,8 +25,9 @@ Monitor replay(Settings{fixture.reference_cm});
 
 // Each sleep arms exactly one timer restore. Never resume on an ordinary reset.
 static_assert(std::is_trivially_copyable_v<Monitor>);
-enum class Mode : uint8_t { quick, full, adaptive };
+enum class Mode : uint8_t { quick, full, adaptive, auto_quick, auto_full };
 struct Snapshot {
+    int64_t origin_us;
     uint8_t monitor[sizeof(Monitor)];
     uint8_t cycle; // Zero for the interactive SLEEP command.
     Mode mode;
@@ -41,9 +41,10 @@ uint32_t snapshot_crc() {
     return esp_crc32_le(0, reinterpret_cast<const uint8_t*>(&snapshot), sizeof snapshot);
 }
 
-bool sleep_for(int64_t us, uint8_t cycle, Mode mode) {
+bool sleep_for(int64_t us, uint8_t cycle, Mode mode, int64_t origin_us = 0) {
     if (us <= 0 || esp_sleep_enable_timer_wakeup(us) != ESP_OK) return false;
     std::memcpy(snapshot.monitor, &replay, sizeof replay);
+    snapshot.origin_us = origin_us;
     snapshot.cycle = cycle;
     snapshot.mode = mode;
     checksum = snapshot_crc();
@@ -84,6 +85,24 @@ bool cadence(unsigned cycle, Mode mode) {
     // Provisional allowance for deep-sleep boot and UART markers on this board.
     constexpr int64_t restart_us = 640000;
     return sleep_for(period_s * 1000000LL - active_us - restart_us, cycle + 1, mode);
+}
+
+bool resume_trial() {
+    const auto mode = snapshot.mode;
+    const auto cycle = snapshot.cycle;
+    if (mode != Mode::auto_quick && mode != Mode::auto_full) {
+        return cycle >= 2 && cadence(cycle, mode);
+    }
+    int64_t origin = snapshot.origin_us;
+    int64_t sleep_us = 0;
+    const bool ok = autonomous_cycle(replay, cycle, mode == Mode::auto_full ? 900 : 8,
+                                     origin, sleep_us);
+    if (ok && sleep_us > 0) sleep_for(sleep_us, cycle + 1, mode, origin);
+    replay = Monitor(Settings{fixture.reference_cm});
+    if (!ok || sleep_us > 0) return false;
+    std::puts("ATLAG AUTO DONE");
+    std::fflush(stdout);
+    return true;
 }
 
 static void status() {
@@ -160,7 +179,7 @@ bool dispatch(char* line) {
     if (count == 1 && !std::strcmp(cmd, "STATUS")) {
         status();
     } else if (count == 1 && !std::strcmp(cmd, "CLOCK")) {
-        std::printf("ATLAG CLOCK boot_us=%lld\n", esp_timer_get_time());
+        clock_reply();
     } else if (count == 1 && !std::strcmp(cmd, "STAMP")) {
         camera_check(false, true);
     } else if (count == 1 && !std::strcmp(cmd, "RESTART")) {
@@ -173,6 +192,18 @@ bool dispatch(char* line) {
     } else if (count == 2 && !std::strcmp(cmd, "SLEEP") && !std::strcmp(fields[1], "SYNC")) {
         // Leave time for USB clock checks before the host's next 900 s deadline.
         return sleep_for(880000000, 0, Mode::full);
+    } else if (count == 2 && !std::strcmp(cmd, "AUTO")) {
+        const bool full = !std::strcmp(fields[1], "FULL");
+        if (!full && std::strcmp(fields[1], "QUICK")) return false;
+        Settings cfg{fixture.reference_cm};
+        cfg.bench_drift = true;
+        replay = Monitor(cfg);
+        const unsigned settle_s = full ? 60 : 5;
+        std::printf("ATLAG AUTO settle_s=%u inputs=synthetic\n", settle_s);
+        if (!sleep_for(settle_s * 1000000LL, 1, full ? Mode::auto_full : Mode::auto_quick)) {
+            replay = Monitor(Settings{fixture.reference_cm});
+            return false;
+        }
     } else if (count == 2 && !std::strcmp(cmd, "CADENCE")) {
         Mode mode;
         if (!std::strcmp(fields[1], "QUICK")) mode = Mode::quick;
@@ -218,8 +249,8 @@ extern "C" void app_main() {
     }
     pending = false;
     status();
-    if (restored && snapshot.cycle >= 2 && !cadence(snapshot.cycle, snapshot.mode)) {
-        std::puts("ATLAG CADENCE FAIL");
+    if (restored && snapshot.cycle && !resume_trial()) {
+        std::puts("ATLAG TRIAL FAIL");
         std::fflush(stdout);
     }
     char line[160];

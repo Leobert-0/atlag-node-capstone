@@ -68,6 +68,7 @@ class BoardChecks(check_rules.RuleReplay):
     def test_invalid_lines(self):
         self.replay(["0 12 CLEAR 4 0"])
         for bad in ("RESET -1", "CADENCE", "CADENCE 0", "CADENCE FULL EXTRA",
+                    "AUTO", "AUTO 0", "AUTO FULL EXTRA",
                     "SLEEP SYNC EXTRA", "STAMP 1", "CLOCK 1", "SAMPLE_US 1.2 12 CLEAR 4 0",
                     "ECHO - -", "SAMPLE 900 nan CLEAR 4 0",
                     "SAMPLE 900 40 FAKE 4 0", " " * 170 + "RESET"):

@@ -6,6 +6,11 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 ## Current Status
 
+**Items 05 and 07 · Autonomous camera timing · 2026-12-18** · Installed [0.6.0-bench](../edge/firmware/README.md#measure-autonomous-camera-timing). **Verified** three board-scheduled OV2640 pattern captures across timer wakes. The independent USB estimate gave 896.057557 and 898.179984 s for 900 s targets. Both met the **Provisional** ±6 s bench window including USB uncertainty. The [QA log](#device-qa-log) records the board clock separately. Physical water level, UTC synchronization and field accuracy remain **Open**.
+
+- **Timing discrepancy · FR-01/05** · The board measured approximately 900 s for both intervals while the reference accumulated 5.762459 s of early capture over 30 minutes. Anchoring to the board's own clock cannot detect this error. Repeat across power conditions and restarts, compare clock references and measure active and sleep energy before choosing a field clock or tolerance. Keep exact matching as the default.
+- **Next board-only check · NFR-06** · Demonstrate automatic recovery after a controlled firmware task stall. Confirm the pending queue survives and unavailable history cannot establish Normal. Physical camera and probe disconnections require separate checks.
+
 **Items 05 and 07 · PC-assisted camera timing · 2026-12-18** · Installed [0.5.0-bench](../edge/firmware/README.md#compare-synchronized-camera-timestamps). **Verified** two 15-minute frame intervals of 900.008141 and 899.995134 s with USB scheduling, timer wakes and OV2640 color bars. The [QA log](#device-qa-log) records the timing bounds and synthetic +1/−1 cm results. The microsecond replay rejects the earlier 893.615 s pair under the **Provisional** ±6 s policy. Whole-second rounding had admitted it. Exact matching remains the default.
 
 - **Open** · The PC scheduled each capture after the board woke 21.6–24.8 s early. This timing depends on an external clock and powered waiting. Next, compare autonomous wake and frame timestamps against the same reference across repeat runs and measure waiting energy with a load monitor. Confirm power-cycle behavior, field clock precision, synchronization and timestamp retention before selecting a tolerance. The v1 wire format still uses whole seconds.
@@ -184,7 +189,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 
 | ID | Workstation or bench evidence | Open check unless marked Verified |
 |---|---|---|
-| FR-01 | [Autonomous timer runs and PC-assisted frame timing](#device-qa-log) on USB power | Autonomous acquisition accuracy, field inputs and operation across unplanned resets |
+| FR-01 | [Autonomous and PC-assisted frame timing](#device-qa-log) on USB power | Repeated accuracy under field power, field inputs and operation across unplanned resets |
 | FR-02 | [OV2640 QVGA test frames with driver timestamps](#device-qa-log) | Authorized camera pose, crop and misalignment test |
 | FR-03 | [Manifest and scoring checks](../edge/ml/test_manifest.py) and [INT8 round trip](../edge/ml/check_training.py) | Frozen INT8 release and disconnected board parity |
 | FR-04 | [Five synthetic echo slots on board](../edge/firmware/core/echo.hpp) with outliers and probe failure | Physical calibration and blind zone |
@@ -219,6 +224,20 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log
+
+**2026-12-18 · Codex · Items 05/07 · Autonomous FR-01/02/05 trial** · Windows COM5, USB-powered ESP32-S3, internal RTC oscillator, OV2640 test pattern. No deployment, probe, classifier, radio or backend. Saved and verified 0.5.0-bench. From `edge/firmware` ran `python D:\atlag-idf-bench\run_idf.py build` with the pinned toolchain. Used esptool 4.14.0 at 460800 baud for `write_flash 0x10000 atlag_bench.bin` and `verify_flash 0x10000 atlag_bench.bin`. App-only readback matched 0.6.0-bench, 376,144 bytes, SHA-256 `966f9d1dbbe4044442df24eb4807ec361783ae201aab8909112af7797423acc1`.
+
+**Verified bench timing** · From the root with the bench Python, ran `python edge/firmware/checks/check_autonomous.py COM5`, then repeated with `--full`. The short control measured 7.994861 and 7.984607 s on the PC. The full run started at 20:31:50.967 UTC+08 with a 60 s settling sleep and three timer wakes. On each wake the board captured and decoded one test pattern, evaluated synthetic Clear at 0.91 and 3.92 V with the frame's local elapsed time and reported the next sleep. The PC queried the clock during fixed observation windows. It supplied no capture commands, timestamps or decisions. The [autonomous schedule](../edge/firmware/main/autonomous.cpp) kept two fixed 900 s targets through the synthetic Warning for comparison with the PC-assisted run. Logs are `D:\atlag-idf-bench\auto-quick.log` and `auto-full.log`.
+
+| Frame | Wake marker gap (s) | Board frame gap (s) | PC frame gap (s) | PC error (s) | USB radius (ms) | Next sleep request (s) | Synthetic level and decision |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 1 | — | — | — | — | — | 898.477948 | 12 cm, Undetermined |
+| 2 | 896.057494 | 900.000337 | 896.057557 | −3.942443 | 4.511 | 898.477597 | 13 cm, +1 cm, Warning |
+| 3 | 898.180230 | 899.999808 | 898.179984 | −1.820016 | 4.501 | Stop | 12 cm, −1 cm, Normal with Warning held |
+
+Both USB timing ranges fell inside the provisional per-window limit. The board and independent midpoint estimates gave the same decisions. The RTC elapsed time was 1800.000145 s and the PC estimated 1794.237541 s across the three frames. The USB radius excludes oscillator calibration and exposure uncertainty. This single run cannot establish long-term stability, improved clock accuracy, power consumption or NFR-05 availability.
+
+**Controls and regression** · `python edge/firmware/checks/check_autonomous.py COM5 --passive` completed three frames without further commands after arming. USB wake marker gaps were 7.998888 and 7.981558 s. Short controls with `check_cadence.py COM5` and `check_sync.py COM5` passed. `python edge/firmware/checks/check_board.py COM5` passed 20/20. Host checks passed `python -m unittest discover -s edge/firmware/checks -v` (8/8), `python edge/firmware/checks/check_rules.py <zig> c++` (13/13), `python -m unittest discover -s edge/firmware/tools` (10/10), `node --test dashboard/checks/simulator.test.js` (3/3) and `npm.cmd --prefix contracts test` (25/25). `python edge/firmware/checks/build_browser.py <zig> --check` matched with Zig 0.14.1.
 
 **2026-12-18 · Codex · Items 05/07 · FR-01/02/05** · Windows COM5, USB-powered ESP32-S3, OV2640, no deployment, physical sensor input, classifier, radio or backend. Saved and verified the previous application. From `edge/firmware` ran `python D:\atlag-idf-bench\run_idf.py build` with the pinned toolchain. Used esptool 4.14.0 at 460800 baud for `write_flash 0x10000 atlag_bench.bin` and `verify_flash 0x10000 atlag_bench.bin`. App-only readback matched 0.5.0-bench, 374,032 bytes, SHA-256 `8682be6eeff28be822c8806eb7bed55a5d7439b12d7c8dc45165dcb0e8e60938`.
 

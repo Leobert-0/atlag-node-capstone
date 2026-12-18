@@ -63,7 +63,7 @@ def measure(port, mode):
     if mode == "adaptive":
         states = [step[1] for step in ADAPTIVE]
         minutes = [step[3] for step in ADAPTIVE]
-    version = "[45]" if mode == "adaptive" else "[345]"
+    version = "[456]" if mode == "adaptive" else "[3456]"
     status = rf"BENCH version=0\.{version}\.0-bench .* wake={{}} replay_at_boot={{}} probe=disabled model=none network=off"
     boot = command(port, "RESTART", timeout=8)
     expect(boot, status.format("other", "fresh"))
@@ -91,7 +91,7 @@ def measure(port, mode):
     expect(read_reply(port), "CADENCE DONE")
     expect(command(port, "SAMPLE 0 12 CLEAR 3.92 0 0.91"), "SYNTHETIC UNDETERMINED - - 15 no send")
     if mode == "adaptive":
-        replay_adaptive(port, starts, micros="version=0.5.0-bench " in boot)
+        replay_adaptive(port, starts, micros="version=0.4.0-bench " not in boot)
     expect(command(port, "RESET"), "SYNTHETIC RESET")
 
 
