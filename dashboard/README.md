@@ -45,7 +45,7 @@ Overview, Maintenance and Node Detail check for updates 15 seconds after each re
 
 An Officer note stays in memory through a temporary connection or server failure on the same detail page. If the record changes, review the new reading before using the draft. Leaving the page, reloading or losing access discards unsaved notes.
 
-In **Node Detail**, the verification image has its own capture time and record ID. **Earlier evidence** can remain visible while a newer measurement is already on screen. If the linked photo fails to load or takes longer than 10 seconds, use **Retry image**. This reloads only that photo, preserving the current reading and any officer draft. Image access remains limited to Officer and Maintenance accounts.
+In **Node Detail**, the verification image has its own capture time and record ID. **Earlier evidence** retains its own ID and time while the latest record shows pending, failed, no photo planned, or unknown upload status. Unknown includes older readings without a report. The temporary database demo shows pending at North channel, a reported failure at Footbridge and an earlier image at West crossing. If the linked photo fails to load or takes longer than 10 seconds, use **Retry image**. This reloads only that photo, preserving the current reading and any officer draft. Image access remains limited to Officer and Maintenance accounts.
 
 ## Device simulator
 

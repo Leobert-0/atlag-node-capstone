@@ -32,7 +32,7 @@ before(async () => {
   await pool.query(`CREATE ROLE fixture_ingest;
     GRANT SELECT, UPDATE(last_contact_at) ON nodes TO fixture_ingest;
     GRANT SELECT, UPDATE(site) ON deployments TO fixture_ingest;
-    GRANT SELECT, INSERT ON observations TO fixture_ingest;
+    GRANT SELECT, INSERT ON observations,evidence_reports TO fixture_ingest;
     GRANT SELECT ON simulation_settings TO fixture_ingest;
     GRANT SELECT(node_id,dep,id,captured_at,reason,digest), INSERT ON event_evidence TO fixture_ingest`);
   ingestPool = new Pool({ ...pool.options, password: pool.options.password,

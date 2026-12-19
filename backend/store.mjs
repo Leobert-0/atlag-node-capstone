@@ -27,14 +27,38 @@ async function storeTelemetry(client, key, record, digest) {
   }
 }
 
-async function storeImage(client, key, image, digest) {
+async function storeEvidence(client, key, part, value, digest) {
+  // Serialize competing NONE reports and JPEG commits on the contact row
+  // that both writers already update. Observations stay insert-only.
+  await client.query('SELECT node_id FROM nodes WHERE node_id=$1 FOR UPDATE', [key[0]]);
   const parent = await client.query('SELECT payload FROM observations WHERE node_id=$1 AND dep=$2 AND id=$3', key);
   if (!parent.rowCount) throw new IngestError(424, 'Telemetry acknowledgement required first');
   const { q, alert } = parent.rows[0].payload;
-  if (q.includes('CAM_FAULT') || q.includes('IMG_DARK') ||
-      (image.reason === 'LOW_CONF' ? !q.includes('LOW_CONF') : !alert)) {
+  const report = part === 'evidence-status';
+  const none = report && value === 'NONE';
+  const eligible = report ? alert || q.includes('LOW_CONF')
+    : value.reason === 'LOW_CONF' ? q.includes('LOW_CONF') : alert;
+  if (!none && (q.includes('CAM_FAULT') || q.includes('IMG_DARK') || !eligible)) {
     throw new IngestError(400, 'Image reason is inconsistent with the observation');
   }
+  const conflict = await client.query(
+    `SELECT 1 FROM evidence_reports WHERE node_id=$1 AND dep=$2 AND id=$3 AND (status='NONE') <> $4
+     UNION ALL SELECT 1 FROM event_evidence WHERE node_id=$1 AND dep=$2 AND id=$3 AND $4`,
+    [...key, none]);
+  if (conflict.rowCount) throw new IngestError(409, 'Conflicting evidence intent');
+  if (!report) return storeImage(client, key, value, digest);
+  const receipt = [...key, value, digest];
+  const inserted = await client.query(
+    `INSERT INTO evidence_reports (node_id,dep,id,status,digest) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT DO NOTHING`, receipt);
+  if (!inserted.rowCount) {
+    const same = await client.query(
+      'SELECT 1 FROM evidence_reports WHERE node_id=$1 AND dep=$2 AND id=$3 AND status=$4 AND digest=$5', receipt);
+    if (!same.rowCount) throw new IngestError(409, 'Report already has different content');
+  }
+}
+
+async function storeImage(client, key, image, digest) {
   const values = [...key, image.capturedAt, image.reason, digest];
   const inserted = await client.query(
     `INSERT INTO event_evidence (node_id,dep,id,captured_at,reason,digest,jpeg)
@@ -52,7 +76,7 @@ export async function commitPart(pool, key, part, value, digest) {
   try {
     await client.query('BEGIN');
     if (part === 'telemetry') await storeTelemetry(client, key, value, digest);
-    else await storeImage(client, key, value, digest);
+    else await storeEvidence(client, key, part, value, digest);
     await client.query('UPDATE nodes SET last_contact_at=greatest(last_contact_at,clock_timestamp()) WHERE node_id=$1', [key[0]]);
     await client.query('COMMIT');
   } catch (error) {

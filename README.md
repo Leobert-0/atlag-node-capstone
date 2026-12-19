@@ -2,6 +2,8 @@
 
 One relocatable ESP32-S3 prototype is planned to report visible blockage and water level to a dashboard for barangay personnel. The [dashboard preview](dashboard/README.md) runs locally with synthetic observations. The shared telemetry fixture suite can be run independently.
 
+Use the [software roadmap](context/software-roadmap.md) for the 15 planned milestones and the [software handoff](context/progress-tracker.md#software-handoff) for the next task, latest verified change and open decisions.
+
 ## Try the physical ESP32-S3
 
 With [bench firmware 0.2.0](edge/firmware/README.md#esp32-s3-bench-firmware) and USB-UART connected, use the development PC's PowerShell from the repository root. Adjust COM5 if Windows reassigns it. Aim at a non-sensitive test target.
@@ -24,7 +26,7 @@ npm.cmd --prefix backend ci
 npm.cmd --prefix backend run demo
 ```
 
-Open the localhost URL printed in the terminal. On later runs only the last command is needed. The launcher builds the dashboard and starts a temporary PostgreSQL database. Open the first inspection task to see how a held Critical alert appears after a probe failure. West crossing has an earlier evidence reference, Meadow culvert has recent contact with an old reading, and History includes a former installation. Times and coordinates belong to the simulation. To close the demo, type `q` in its terminal and press Enter.
+Open the localhost URL printed in the terminal. On later runs only the last command is needed. The launcher builds the dashboard and starts a temporary PostgreSQL database. Open the first inspection task to see how a held Critical alert appears after a probe failure. North channel shows a pending photo upload and Footbridge shows a reported upload failure. West crossing has an earlier evidence reference, Meadow culvert has recent contact with an old reading, and History includes a former installation. Times and coordinates belong to the simulation. To close the demo, type `q` in its terminal and press Enter.
 
 The [street map](dashboard/README.md#atlag-street-map) opens on Barangay Atlag. Select **All sites** to include saved deployments outside the initial view. Demo pins are illustrative. Street tiles require an internet connection, and the monitored sites list remains available without them.
 

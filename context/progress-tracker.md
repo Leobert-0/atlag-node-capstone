@@ -4,7 +4,23 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 ---
 
+## Software handoff
+
+Follow the [software roadmap](software-roadmap.md) for the agreed sequence and checklists. Use this section to resume work, and keep dated test results under [Module Status](#module-status). The SW identifiers are independent of the original [build items](build-plan.md).
+
+| Handoff | Current position · 2026-12-19 |
+|---|---|
+| Next · planned | [SW-02 Dynamic configuration and simulation](software-roadmap.md#sw-02-dynamic-configuration-and-simulation) · Build items 07, 11, 13 · FR-05–08/16/17, NFR-14 |
+| First action | Extend the [settings replay](../backend/checks/operator-access.mjs) to the [simulated producer](../backend/simulation-feed.mjs). Retrieve and validate revisions, report the applied revision separately and exercise 30 cm against a 50 cm reference with Warning at 50% then 65%. |
+| Last verified software | [SW-01 Evidence upload status](#evidence-upload-status--2026-12-19) · `feature/evidence-upload-status` · [workstation checks](../backend/checks/alert-display.test.mjs) |
+| Open | Device status reporting, terminal failure policy, LTE traffic and field delivery. The workstation can continue with SW-02 using synthetic inputs. |
+| Parallel work | [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management) can use synthetic inputs while site authorization and collection terms remain Open. |
+
+At the end of a software session, update the date, active milestone and status, next action, last verified branch and commit or artifact, and unresolved dependencies. Keep prior evidence in the dated log. Record plan changes in the [roadmap history](software-roadmap.md#plan-history).
+
 ## Current Status
+
+**SW-01 · Items 02, 08–11 · 2026-12-19** · **Verified** in software. An optional [evidence report](../docs/telemetry-contract.md#evidence-upload-status) distinguishes planned, failed and intentionally omitted photos. A missing legacy reference alone leaves intent unknown. [Workstation results](#evidence-upload-status--2026-12-19) cover late success, duplicate receipts, restart, expiry and role restrictions.
 
 **Items 11 and 12 · Delayed alerts and photo recovery · 2026-12-19** · **Verified** with three simultaneous signed-in sessions on one workstation. Critical appeared in all three views within 30.2 seconds, including an 18-second synthetic delay before upload. Officer and Maintenance users could retry a failed verification image without reloading Node Detail. See the [measurements and procedure](#delayed-telemetry-and-image-recovery--2026-12-19).
 
@@ -99,6 +115,26 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](..
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Evidence upload status · 2026-12-19
+
+**SW-01 · 02, 08–11 · FR-09/10/13 and NFR-09/13 preparation** · Codex on Windows, branch `feature/evidence-upload-status` after [8a89c5a](https://github.com/Leobert-0/atlag-node-capstone/commit/8a89c5a). Synthetic inputs only. The [report examples](../contracts/fixtures/evidence-status.json), [migration 007](../backend/migrations/007_evidence_reports.sql) and [Node Detail](../dashboard/src/Detail.jsx) preserve each observation and its image association across retries.
+
+| Workstation procedure | Verified result |
+|---|---|
+| `npm.cmd --prefix contracts test` | 26 passed. Compact telemetry upper bound remained 507 bytes. Pending, no-photo and failed reports measured 26, 23 and 25 bytes separately. |
+| `npm.cmd --prefix backend ci` then `npm.cmd --prefix backend test` with Git OpenSSL, `ATLAG_BROWSER_CHECK=1` and no board port | 30 passed, USB test skipped. [Persistent replay](../backend/checks/live-workstation.test.mjs) kept the same counts of reports, readings, images and transitions after a lost reply and PostgreSQL restart. |
+| `node --test backend/checks/ingest.test.mjs` with Git OpenSSL and browser checks off | 20 passed after adding exact boundary checks. Accepted 512-byte telemetry, a 32-byte report and a 40,000-byte framed body. Rejected one extra byte in each case. [Database tests](../backend/checks/demo-reads.mjs) covered conflicts, interrupted delivery, earlier read times, JSON/CSV, purge at 720 hours and replay without restoring a JPEG. |
+| `node --test dashboard/checks/simulator.test.js` and `npm.cmd --prefix dashboard run build` | All three checks and the production build passed. |
+| Start `node backend/workstation-demo.mjs` and query demo Overview and Detail | Ten active nodes. Canal inlet had unknown intent. West crossing reported no new photo and kept the earlier image. North channel was pending and Footbridge failed. |
+
+In the [three-session browser test](../backend/checks/alert-display.test.mjs), Officer and Maintenance saw Warning within 15.3 seconds and its pending photo arrived on refresh. All three saw Critical within 30.2 seconds including an 18-second pre-send wait. The reported failure left the earlier Warning photo and original time visible. A late Critical JPEG replaced it. Only a download failure offered Retry image. The Viewer had no photo access. Timings start at the simulated decision and the logged ACK now includes both telemetry and status receipts.
+
+**Provisional** · The extra status PUT is a workstation extension. **Open** · Confirm device support, retry limits, network cost, power-loss recovery and delivery over LTE. No board or field checks were run.
+
+### Software roadmap baseline · 2026-12-19
+
+**Documentation · Build items 01 and 15** · Recorded baseline 1.0 in `context/software-roadmap.md` with the next action under Software handoff. On Windows, checked the Markdown with Python 3.12.5. Compared the work-order links and section IDs with SW-01 through SW-15 in sequence, confirmed all six phases and a build mapping and verification criterion for each milestone, resolved local links and headings, and checked referenced commits against Git history. Passed `git diff --check`. No application code or acceptance results changed.
 
 ### Delayed telemetry and image recovery · 2026-12-19
 
