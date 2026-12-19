@@ -6,6 +6,41 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 ## Current Status
 
+**Item 11 · Software alert delivery · 2026-12-19** · **Verified** on a workstation with synthetic observations. Warning and Critical appeared in the signed-in desktop task list and phone-sized detail view within 15.3 seconds of the simulated node decision. The [timing check](../backend/README.md#measure-alert-display-time) compares the compiled rules, stored payload and rendered result. The previous one-minute wait between reads could consume the entire [NFR-04](../docs/validation-plan.md#non-functional-requirements) budget before transport or rendering.
+
+- **Provisional** · Visible Overview, Maintenance and Node Detail screens wait 15 seconds between requests and stop a stalled request after 10 seconds. Returning to a tab or reconnecting triggers a read when idle. The one-minute device health scheduler and device sampling intervals are unchanged.
+- **Open** · Item 11 still needs a synchronized device-to-screen trial over LTE. The next software check can measure the same path with controlled transport delay and simultaneous operator sessions. Record connected timing separately from power suspension, missed transmissions and historical replay.
+
+**Items 07, 08 and 11 · Watchdog recovery · 2026-12-18** · Installed [0.7.0-bench](../edge/firmware/README.md#test-watchdog-recovery). **Verified** two automatic recoveries after a main task stall with three synthetic records pending. The board reported a task watchdog reset after 8.734 and 8.750 s over USB. Both runs retained the Critical record, completed delivery without duplicate effects and returned Undetermined until a fresh baseline supported Normal. See the [device QA log](#device-qa-log).
+
+- **Open · NFR-06 and FR-10** · The eight-second watchdog timeout is **Provisional**. Test physical camera and probe disconnections separately. Repeat the pending-record check across a controlled power interruption with the board powered down and back up by an operator. Keep field telemetry, JPEG durability and LTE recovery separate from USB replay.
+- **Next board-only check · NFR-14** · Verify a versioned Warning threshold on the ESP32-S3 against the same synthetic 30 cm trace used for the [host settings test](../docs/validation-plan.md). Check restart retention and rejection of invalid or older revisions. Field provisioning remains **Open**.
+
+**Items 05 and 07 · Autonomous camera timing · 2026-12-18** · Installed [0.6.0-bench](../edge/firmware/README.md#measure-autonomous-camera-timing). **Verified** three board-scheduled OV2640 pattern captures across timer wakes. The independent USB estimate gave 896.057557 and 898.179984 s for 900 s targets. Both met the **Provisional** ±6 s bench window including USB uncertainty. The [QA log](#device-qa-log) records the board clock separately. Physical water level, UTC synchronization and field accuracy remain **Open**.
+
+- **Timing discrepancy · FR-01/05** · The board measured approximately 900 s for both intervals while the reference accumulated 5.762459 s of early capture over 30 minutes. Anchoring to the board's own clock cannot detect this error. Repeat across power conditions and restarts, compare clock references and measure active and sleep energy before choosing a field clock or tolerance. Keep exact matching as the default.
+
+**Items 05 and 07 · PC-assisted camera timing · 2026-12-18** · Installed [0.5.0-bench](../edge/firmware/README.md#compare-synchronized-camera-timestamps). **Verified** two 15-minute frame intervals of 900.008141 and 899.995134 s with USB scheduling, timer wakes and OV2640 color bars. The [QA log](#device-qa-log) records the timing bounds and synthetic +1/−1 cm results. The microsecond replay rejects the earlier 893.615 s pair under the **Provisional** ±6 s policy. Whole-second rounding had admitted it. Exact matching remains the default.
+
+- **Open** · The PC scheduled each capture after the board woke 21.6–24.8 s early. This timing depends on an external clock and powered waiting. Next, compare autonomous wake and frame timestamps against the same reference across repeat runs and measure waiting energy with a load monitor. Confirm power-cycle behavior, field clock precision, synchronization and timestamp retention before selecting a tolerance. The v1 wire format still uses whole seconds.
+
+**Items 05 and 07 · Adaptive timer trial · 2026-12-18** · Installed [0.4.0-bench](../edge/firmware/README.md#measure-start-to-start-timing). **Verified** five autonomous wakes on USB power at 15/5/5/5/2-minute targets and six OV2640 pattern checks. The [device QA log](#device-qa-log) separates measured intervals from synthetic levels and alert decisions. No field readings or availability claim.
+
+- **Timing discrepancy · FR-01/05/07** · The 15-minute target came 6.385 s early. Rounding to whole seconds put it inside the [Provisional ±6 s replay limit](../docs/telemetry-contract.md#measurement-and-rule-ownership). This can change a rise-based decision. Only explicit drift tests use this setting. Exact matching remains the default. **Next** · Compare synchronized acquisition times at subsecond precision across repeated cold and warm starts and power conditions before setting a field tolerance. Physical calibration, battery policy and full deployment trials remain **Open**.
+
+**Items 05 and 07 · ESP32-S3 timer trial · 2026-12-18** · Installed [0.3.0-bench](../edge/firmware/README.md#measure-start-to-start-timing). **Verified** one software restart, three autonomous deep-sleep wakes and four OV2640 test-pattern cycles on USB power. For a 900 s target the [measured intervals](#device-qa-log) were 894.551, 898.417 and 898.637 s. The board returns to USB command mode after the fourth cycle.
+
+- **Timing discrepancy · FR-01/05/07** · Replaying the observed offsets with steady synthetic low water and Clear left every 15-minute change unavailable. The [exact-window rule](../docs/telemetry-contract.md#measurement-and-rule-ownership) required a sample exactly 900 s earlier. **Open** for field timing. Next, measure drift over more runs and power conditions, compare a synchronized schedule with a bounded matching tolerance and agree on the allowable error before changing the rule. Preserve actual acquisition times and reject unsupported windows. Probe calibration, site framing, energy and the complete field cycle remain **Open**.
+
+**Items 05, 07, 08 and 11 · USB preview and telemetry replay · 2026-12-16** · Installed [0.2.0-bench](../edge/firmware/README.md#esp32-s3-bench-firmware). **Verified** real QVGA preview frames over USB, a six-observation synthetic queue in ESP32 flash, application restart with a lost acknowledgement and duplicate HTTPS delivery through the PC. The [temporary dashboard API](../backend/README.md#esp32-s3-usb-replay) returned the six observations, including a final Maintenance Alert with Critical still held. The browser connection was unavailable for a visual check.
+
+- **Scope** · USB preview images stay on the board and PC in memory. The simulated record queue contains no images. The temporary HTTPS credential stays on the PC. Direct Wi-Fi, LTE, abrupt power removal, autonomous scheduling and live probe/model inputs are **Open**.
+
+**Items 05 and 07 · ESP32-S3 bench firmware · 2026-12-16** · Installed [0.1.0-bench](../edge/firmware/README.md#esp32-s3-bench-firmware) on the dual-USB camera board after retiring the previous project with the owner's approval. **Verified** 16 MB flash, 8 MB PSRAM, OV2640 test JPEGs, three short RTC timer wakes per run and offline rules on synthetic inputs. Both [board test runs](#device-qa-log) passed 12/12. No live telemetry or model is enabled.
+
+- **Design discrepancy** · The [working camera configuration](../edge/firmware/main/camera.cpp) occupies GPIO 4–13 and 15–18. The [FireBeetle plan](../docs/hardware/pins.json) assigns eight of these to switch enables (10/11), probe (12/13), monitors (15/16) and modem UART (17/18). Keep that plan separate. The camera operated with no PWDN or RESET GPIO. Leave GPIO38 unassigned pending confirmation of the microSD and camera circuits.
+- **Next** · Confirm the PCB revision and develop a separate pin and power map before connecting peripherals. Verify the probe operating mode, signal levels, blind zone and calibration against a physical reference. Full start-to-start cadence, power-loss persistence, authorized site framing, trained inference and delivery remain **Open**.
+
 **Items 05, 08, 14 and 15 · Hardware planning · 2026-12-13** · The [Design 3 BOM](../docs/hardware/README.md) and [wiring review](../docs/hardware/wiring.md) are ready for supplier and engineering review. **Provisional** at ₱12,733.23 per node, ₱2,733.23 above the ceiling before delivery and extra tax. This includes ₱3,470 in allowances. The service scenario averages ₱386.88/month. **Open** for dated quotes, client review and hardware trials. Keep the Chapter 3 midpoint unchanged.
 
 - **Design discrepancies** · Chapter 2 Figure 2.8 and Tables 2.11–2.12 assume separate switched camera power and direct battery feed for a bare LTE modem. The proposed DFR0975 V1.0.0 uses AXP313A camera outputs, internal flash, onboard GPIO45/46 camera connections and a 5 V input. The A7670E carrier needs a separate switched 5 V supply. Verify revision, off-state leakage, boot straps, bands, pulse timing, divider levels, charging protection and pack current capability before approval. Recalculate autonomy after measuring these conversions and sleep.
@@ -21,7 +56,7 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 **Phase** · Item 15 in progress on 2026-12-12. The ten-node simulation and Chapter 3 calculations have workstation evidence.  
 **Latest verified work** · The [continuous workstation simulation](../README.md#run-the-persistent-simulation) keeps ten synthetic streams, accounts, History and actions in a reusable PostgreSQL cluster. Signed-in password changes revoke earlier sessions. The [comparison](../docs/chapter-3-comparison.md) and [first-use timer](../contracts/evaluation/README.md#time-the-first-use-task) remain available.  
 **Next without hardware** · Run the NFR-11 task with first-time operators, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.  
-**Evidence boundary** · Workstation execution only. Physical calibration, signed-off ROI, board timing, power measurements, a classifier trained on authorized local images and field trials remain Open.
+**Evidence boundary** · Workstation runs and USB bench results are recorded separately. Physical calibration, signed-off ROI, full-cycle measurements, a classifier trained on authorized local images and field trials remain Open.
 
 ## Hardware-free priorities
 
@@ -43,7 +78,9 @@ Mark an item complete only when its checkpoint has evidence. Add date, commit or
 
 ## Pinned Versions
 
-Host checks used Windows PowerShell, Node.js 24.11.1, npm 11.6.2 and the [contract lockfile](../contracts/package-lock.json) with Ajv 8.20.0 and ajv-formats 3.0.1. The [dashboard lockfile](../dashboard/package-lock.json) pins React and React DOM 19.3.1, Leaflet 1.9.4 and Vite 8.4.2. The [backend lockfile](../backend/package-lock.json) pins Express 5.3.0, pg 8.23.1 and the test package for PostgreSQL 18.7. The host queue ran under Python 3.12.5 with SQLite 3.45.3. Board revision, ESP-IDF, training and model versions remain open.
+Host checks used Windows PowerShell, Node.js 24.11.1, npm 11.6.2 and the [contract lockfile](../contracts/package-lock.json) with Ajv 8.20.0 and ajv-formats 3.0.1. The [dashboard lockfile](../dashboard/package-lock.json) pins React and React DOM 19.3.1, Leaflet 1.9.4 and Vite 8.4.2. The [backend lockfile](../backend/package-lock.json) pins Express 5.3.0, pg 8.23.1 and the test package for PostgreSQL 18.7. The host queue ran under Python 3.12.5 with SQLite 3.45.3.
+
+The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](../edge/firmware/dependencies.lock), Xtensa GCC 14.2.0 (20241119), CMake 3.31.10, Python 3.12.5, pyserial 3.5 and esptool 4.14.0 for flashing. The PCB revision and model release remain Open.
 
 ## Progress
 
@@ -52,11 +89,23 @@ Host checks used Windows PowerShell, Node.js 24.11.1, npm 11.6.2 and the [contra
 | Foundation | ☑ 01 Repo/tooling · ☑ 02 Initial synthetic contract/fixtures |
 | Dashboard | ☑ 03 Shell and tokens · ☑ 04 Operational screens (fixture implementation) |
 | Edge | ☐ 05 Instrumentation/calibration · ☐ 06 Dataset/model · ☐ 07 Fusion/scheduling · ☐ 08 LTE/queue |
-| Backend | ☑ 09 Ingest/persistence (synthetic inputs) · ☑ 10 Read models/health (synthetic inputs) · ☐ 11 Integration (connected dashboard verified, bench pending) |
+| Backend | ☑ 09 Ingest/persistence (synthetic inputs) · ☑ 10 Read models/health (synthetic inputs) · ☐ 11 USB bench to read API verified with synthetic inputs, field transport pending |
 | Website authentication | ☑ 12 Sessions/roles · ☑ 13 Officer/admin operations (synthetic installations) |
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Alert display and recovery · 2026-12-19
+
+**11, FR-12–15, NFR-04 preparation** · Codex, Windows, Node 24.11.1, npm 11.6.2, embedded PostgreSQL 18.7, Playwright Core 1.65.2, Edge 159.0.4402.55. The [test](../backend/checks/alert-display.test.mjs) ran five [shared records](../contracts/fixtures/observations.json) for SIM-01 / DEMO-A with the compiled WebAssembly monitor, 50 cm reference and initial thresholds. The acquisition times were shifted together to end at setup. The test used a temporary database and loopback HTTPS. Both signed-in Officer views were open before each decision. Elapsed time starts at the rule result and ends at the first browser check that found the badge inside the viewport. All four checks met the provisional 60 s target in this run.
+
+| Synthetic decision | Decision UTC | PostgreSQL receipt UTC | ACK (ms) | Overview 1440 × 900 (ms) | Detail 390 × 900 (ms) |
+|---|---|---|---:|---:|---:|
+| Warning · 25 cm | 05:30:00.338 | 05:30:00.344 | 7.8 | 15,077.3 | 15,071.9 |
+| Critical · 40 cm | 05:30:15.424 | 05:30:15.456 | 34.1 | 15,267.2 | 15,265.7 |
+
+- **Recovery** · After timing, advanced the browser clock to exercise a 503, manual retry, timeout, reconnect and hidden tab. The previous readings stayed hidden during failure. An unsaved note survived both failures, required review after the probe fault and disappeared on session denial. The new observation was Undetermined with Critical held. An earlier test arrangement placed the probe fault in the future. Anchoring the final sample at setup preserved the intended intervals and the existing future-record exclusion.
+- **Regression** · From the root with Git OpenSSL and `ATLAG_BROWSER_CHECK=1`, ran `npm.cmd --prefix backend test` (28 passed, physical USB test skipped). Passed `npm.cmd --prefix dashboard run build`, `node --test dashboard/checks/simulator.test.js` (3/3), `npm.cmd --prefix contracts test` (25/25), `python -m unittest discover -s edge/ml` (4/4) and `python -m unittest discover -s edge/firmware/tools` (10/10). For `python -m unittest discover -s edge/firmware/checks -v` (8/8), used the bench Python 3.12.5 environment with pyserial 3.5 because the default interpreter lacked that package. No board or field connection was used.
 
 ### Collection preparation · 2026-12-13
 
@@ -155,22 +204,22 @@ The production-preview browser check also exercised the exact 37.5-minute stale 
 | UI assets and infrastructure | **Open.** Confirm optional licensed Graphik asset, approved barangay mark, tile source/terms, map availability and storage/hosting choice. |
 | Evaluation | **Open.** Agree trial dates and denominators, costs, stakeholder checks and evidence for enclosure integrity. Revisit Chapter 3 estimates with results. |
 
-## Requirement coverage before the device arrives · 2026-12-12
+## Requirement coverage
 
 This accounts for the 17 functional and 16 non-functional requirements against the [acceptance procedures](../docs/validation-plan.md). The module entries above identify the commands and fixtures. A workbench or field target stays Open until the corresponding measurement exists.
 
-| ID | Workstation evidence or preparation | Open check unless marked Verified |
+| ID | Workstation or bench evidence | Open check unless marked Verified |
 |---|---|---|
-| FR-01 | [Host cadence rules](../edge/firmware/checks/check_rules.py) | Deep-sleep wake, cycle and restart logs |
-| FR-02 | [Calibration session](../edge/firmware/fixtures/calibration-demo.json) carries an ROI reference | Authorized camera pose, crop and misalignment test |
+| FR-01 | [Autonomous and PC-assisted frame timing](#device-qa-log) on USB power | Repeated accuracy under field power, field inputs and operation across unplanned resets |
+| FR-02 | [OV2640 QVGA test frames with driver timestamps](#device-qa-log) | Authorized camera pose, crop and misalignment test |
 | FR-03 | [Manifest and scoring checks](../edge/ml/test_manifest.py) and [INT8 round trip](../edge/ml/check_training.py) | Frozen INT8 release and disconnected board parity |
-| FR-04 | [Echo reduction](../edge/firmware/tools/test_calibrate.py) with outliers and probe failure | Physical calibration and blind zone |
-| FR-05 | [Fixed-window replay](../edge/firmware/checks/check_rules.py) | Device history across cadence changes, gaps and relocation |
-| FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) | Board trace and confirmation of sustained-rise observations |
-| FR-07 | [Night and power limits](../edge/firmware/checks/check_rules.py) | Measured start-to-start cadence and battery policy |
-| FR-08 | [Outbox and power gating](../edge/firmware/tools/test_outbox.py) | One record per device cycle, batching and LTE |
-| FR-09 | [Event eligibility and JPEG limits](../edge/firmware/tools/test_outbox.py) | Actual camera capture, encoding and event timing |
-| FR-10 | [Outbox restart](../backend/checks/ingest.test.mjs) and [database restart after lost reply](../backend/checks/live-workstation.test.mjs) | Flash capacity, power loss and chronological LTE replay |
+| FR-04 | [Five synthetic echo slots on board](../edge/firmware/core/echo.hpp) with outliers and probe failure | Physical calibration and blind zone |
+| FR-05 | [Exact and provisional ±6 s board replay](../edge/firmware/checks/check_rules.py) with microsecond boundaries, measured wake offsets, ties and missing levels | Trusted time, field matching tolerance, timestamp audit and relocation |
+| FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) on host and board | Confirm sustained-rise observations with physical inputs |
+| FR-07 | [15/5/2-minute bench timing](#device-qa-log), night and power limits on synthetic board traces | Measured night and low-power scheduling, physical battery policy |
+| FR-08 | [ESP32 compact telemetry over USB](../edge/firmware/main/demo_queue.cpp) and [host power gating](../edge/firmware/tools/test_outbox.py) | One record per autonomous cycle, batching and LTE |
+| FR-09 | [Event eligibility and JPEG limits](../edge/firmware/tools/test_outbox.py), [camera preview](../edge/firmware/tools/preview.py) | Capture and eligibility of actual events, size and timing |
+| FR-10 | [Six-record NVS replay after software and watchdog resets](../backend/checks/board.test.mjs) and [database restart after lost reply](../backend/checks/live-workstation.test.mjs) | Field queue, JPEGs, flash capacity, power loss and chronological LTE replay |
 | FR-11 | [Synthetic phase integration](../edge/firmware/tools/test_calibrate.py) | Calibrated load and independent charging measurements |
 | FR-12 | [HTTPS ingest and storage rollback](../backend/checks/ingest.test.mjs) | Bench deployment and field credential provisioning |
 | FR-13 | [Phone and desktop views](../dashboard/checks/database-monitoring.js) with dated evidence | Hardware readings and evidence through to display |
@@ -183,7 +232,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-03 | [MAE, bias, invalid fraction and repeatability](../edge/firmware/tools/test_calibrate.py) | Synchronized reference levels under site conditions |
 | NFR-04 | [Browser refresh after recovery](../backend/checks/dashboard-browser.mjs) | Synchronized calculation-to-display latency over LTE |
 | NFR-05 | [Cadence traces](../edge/firmware/checks/check_rules.py) | Agreed evaluation period, scheduled denominator and availability |
-| NFR-06 | [Missing-input traces](../edge/firmware/checks/check_rules.py) | Watchdog recovery, disconnected sensors and retained queue |
+| NFR-06 | [Missing-input traces](../edge/firmware/checks/check_rules.py) and [watchdog recovery](#device-qa-log) with three pending records and fresh history | Physical camera and probe disconnections, field fault reporting and queue recovery |
 | NFR-07 | [Retry and replay](../backend/checks/ingest.test.mjs) | First-attempt LTE rate and recovery within measured capacity |
 | NFR-08 | [Energy comparison](../docs/chapter-3-comparison.md) prepared | Three-day trial without solar, measured Wh/day and separate charging trials |
 | NFR-09 | [Body sizes and monthly projections](../docs/chapter-3-comparison.md) | Actual device payloads and total modem traffic |
@@ -197,9 +246,94 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 
 ## Device QA Log
 
+**2026-12-18 · Codex · Items 07/08/11 · NFR-06, FR-05/06/10** · USB-powered ESP32-S3 on Windows COM5. Verified the saved 0.6.0-bench application against flash. From `edge/firmware` ran `python D:\atlag-idf-bench\run_idf.py build` with ESP-IDF 5.5.0. Used esptool 4.14.0 at 460800 baud for `write_flash 0x10000 atlag_bench.bin` and `verify_flash 0x10000 atlag_bench.bin`. Readback matched 0.7.0-bench, 378,176 bytes, SHA-256 `cd94f013aaa303c62c63e164c9774caf256a3d0baea8394a9a9f5c0b5cf6d722`. Only the application partition was written.
+
+**Verified watchdog recovery** · Ran `node --test backend/checks/board.test.mjs` with [USB watchdog replay enabled](../backend/README.md#esp32-s3-usb-replay), then repeated within the backend suite. Each run used a separate temporary PostgreSQL database and loopback HTTPS server. The relay withheld the validated receipt for SIM-01/DEMO-A record 000004 after commit. With three records still pending, `STALL WATCHDOG` suspended the subscribed main task while both idle tasks could continue. No host restart followed. USB command to boot report took 8.734 s and 8.750 s including boot and serial transport. Both reports and subsequent STATUS queries showed `reset=task_wdt wdt_ms=8000 wake=other replay_at_boot=fresh`.
+
+- **History** · Synthetic 12 cm, Clear, score 0.91 and 3.92 V at 0 and 900 s gave Undetermined then Normal before each stall. At 1800 s the first post-reset reading gave Undetermined with no change estimate. At 2700 s the new pair gave Normal and 0 cm change. At 3000 s a 40 cm level alone established Critical. At 3120 s both inputs missing gave Undetermined with Critical held. This checks volatile rule history separately from the NVS queue.
+- **Delivery** · The 344-byte Critical record matched byte for byte after each stall. The duplicate PUT returned the same receipt. Only then did the board advance to 000005 and 000006. Two complete passes per database produced six unique observations, Warning then Critical once each, zero evidence rows and zero field nodes. After the second trial `PEEK` returned `QUEUE 0` and `CAMERA` passed the OV2640 color-bar decode in 375 ms. No physical sensor disconnection, hard power cut or field transmission was exercised.
+- **Board controls** · Python 3.12.5 with pyserial 3.5 ran `python edge/firmware/checks/check_board.py COM5` (21/21), including nine seconds of idle UART, software reset, malformed stall commands and four timer sleeps. From the same checks directory, short runs of `check_cadence.py COM5`, `check_sync.py COM5`, `check_autonomous.py COM5` and `check_autonomous.py COM5 --passive` passed. Long timing trials remain recorded against the earlier builds below.
+- **Regression** · Node 24.11.1 and npm 11.6.2 ran `npm.cmd --prefix backend test` (27/27) with Git OpenSSL, bench Python, `ATLAG_BOARD_PORT=COM5`, `ATLAG_BOARD_WATCHDOG=1`, `ATLAG_BROWSER_CHECK=1` and `ATLAG_ZIG` set to Zig 0.14.1. Passed `python edge/firmware/checks/check_rules.py <zig> c++` (13/13), `python -m unittest discover -s edge/firmware/checks -v` (8/8), `python -m unittest discover -s edge/firmware/tools` (10/10), `node --test dashboard/checks/simulator.test.js` (3/3) and `npm.cmd --prefix contracts test` (25/25). The simulator matched `python edge/firmware/checks/build_browser.py <zig> --check`.
+
+**2026-12-18 · Codex · Items 05/07 · Autonomous FR-01/02/05 trial** · Windows COM5, USB-powered ESP32-S3, internal RTC oscillator, OV2640 test pattern. No deployment, probe, classifier, radio or backend. Saved and verified 0.5.0-bench. From `edge/firmware` ran `python D:\atlag-idf-bench\run_idf.py build` with the pinned toolchain. Used esptool 4.14.0 at 460800 baud for `write_flash 0x10000 atlag_bench.bin` and `verify_flash 0x10000 atlag_bench.bin`. App-only readback matched 0.6.0-bench, 376,144 bytes, SHA-256 `966f9d1dbbe4044442df24eb4807ec361783ae201aab8909112af7797423acc1`.
+
+**Verified bench timing** · From the root with the bench Python, ran `python edge/firmware/checks/check_autonomous.py COM5`, then repeated with `--full`. The short control measured 7.994861 and 7.984607 s on the PC. The full run started at 20:31:50.967 UTC+08 with a 60 s settling sleep and three timer wakes. On each wake the board captured and decoded one test pattern, evaluated synthetic Clear at 0.91 and 3.92 V with the frame's local elapsed time and reported the next sleep. The PC queried the clock during fixed observation windows. It supplied no capture commands, timestamps or decisions. The [autonomous schedule](../edge/firmware/main/autonomous.cpp) kept two fixed 900 s targets through the synthetic Warning for comparison with the PC-assisted run. Logs are `D:\atlag-idf-bench\auto-quick.log` and `auto-full.log`.
+
+| Frame | Wake marker gap (s) | Board frame gap (s) | PC frame gap (s) | PC error (s) | USB radius (ms) | Next sleep request (s) | Synthetic level and decision |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 1 | — | — | — | — | — | 898.477948 | 12 cm, Undetermined |
+| 2 | 896.057494 | 900.000337 | 896.057557 | −3.942443 | 4.511 | 898.477597 | 13 cm, +1 cm, Warning |
+| 3 | 898.180230 | 899.999808 | 898.179984 | −1.820016 | 4.501 | Stop | 12 cm, −1 cm, Normal with Warning held |
+
+Both USB timing ranges fell inside the provisional per-window limit. The board and independent midpoint estimates gave the same decisions. The RTC elapsed time was 1800.000145 s and the PC estimated 1794.237541 s across the three frames. The USB radius excludes oscillator calibration and exposure uncertainty. This single run cannot establish long-term stability, improved clock accuracy, power consumption or NFR-05 availability.
+
+**Controls and regression** · `python edge/firmware/checks/check_autonomous.py COM5 --passive` completed three frames without further commands after arming. USB wake marker gaps were 7.998888 and 7.981558 s. Short controls with `check_cadence.py COM5` and `check_sync.py COM5` passed. `python edge/firmware/checks/check_board.py COM5` passed 20/20. Host checks passed `python -m unittest discover -s edge/firmware/checks -v` (8/8), `python edge/firmware/checks/check_rules.py <zig> c++` (13/13), `python -m unittest discover -s edge/firmware/tools` (10/10), `node --test dashboard/checks/simulator.test.js` (3/3) and `npm.cmd --prefix contracts test` (25/25). `python edge/firmware/checks/build_browser.py <zig> --check` matched with Zig 0.14.1.
+
+**2026-12-18 · Codex · Items 05/07 · FR-01/02/05** · Windows COM5, USB-powered ESP32-S3, OV2640, no deployment, physical sensor input, classifier, radio or backend. Saved and verified the previous application. From `edge/firmware` ran `python D:\atlag-idf-bench\run_idf.py build` with the pinned toolchain. Used esptool 4.14.0 at 460800 baud for `write_flash 0x10000 atlag_bench.bin` and `verify_flash 0x10000 atlag_bench.bin`. App-only readback matched 0.5.0-bench, 374,032 bytes, SHA-256 `8682be6eeff28be822c8806eb7bed55a5d7439b12d7c8dc45165dcb0e8e60938`.
+
+**Verified PC-assisted run** · With the bench Python from the root, ran `python edge/firmware/checks/check_sync.py COM5` and repeated with `--full`. The short control measured 8.002901 and 8.002562 s. Each run began with a software restart, then two timer wakes restored synthetic history. The full run used fixed PC deadlines and two 880 s sleep requests. The [clock check](../edge/firmware/README.md#compare-synchronized-camera-timestamps) mapped driver frame timestamps from each boot to the PC monotonic clock. Local logs are `D:\atlag-idf-bench\sync-quick.log` and `sync-full.log`. Each frame was a QVGA test pattern. No scene was retained.
+
+| Frame | Wake lead (s) | Elapsed frame time (µs) | Interval (s) | Error vs 900 s (ms) | USB interval radius (ms) | Synthetic level and decision |
+|---|---:|---:|---:|---:|---:|---|
+| 1 | — | 0 | — | — | — | 12 cm, Undetermined |
+| 2 | 24.805639 | 900008141 | 900.008141 | +8.141 | 4.680 | 13 cm, +1 cm, Warning |
+| 3 | 21.570597 | 1800003275 | 899.995134 | −4.866 | 4.791 | 12 cm, −1 cm, Normal with Warning held |
+
+The interval radius covers the USB exchange under the short-term constant-offset assumption. It excludes oscillator calibration and exposure timing. Each synthetic sample used Clear, 0.91 and 3.92 V with `RESET DRIFT`. The fixed PC schedule continued through the synthetic Warning. Autonomous scheduling and physical water measurements require separate tests.
+
+The separate autonomous short control, `python edge/firmware/checks/check_cadence.py COM5`, measured USB start intervals of 8.005, 7.994 and 7.992 s. All four color-bar captures passed. The board ended in command mode with an empty queue.
+
+**Regression** · Replayed the previous adaptive log's five measured intervals on COM5 with [replay_adaptive](../edge/firmware/checks/check_cadence.py). The microsecond replay correctly withheld the +13 cm change for 893.615 s and retained +15 cm for 897.828 s. The same trace rounded to seconds gave both changes. `python edge/firmware/checks/check_board.py COM5` passed 20/20. `python edge/firmware/checks/check_rules.py <zig> c++` passed 13/13. `python -m unittest discover -s edge/firmware/checks -v` passed 4/4, `python -m unittest discover -s edge/firmware/tools` 10/10 and `npm.cmd --prefix contracts test` 25/25. Rebuilt with `python edge/firmware/checks/build_browser.py <zig>` (Zig 0.14.1), verified with `--check`, passed `node --test dashboard/checks/simulator.test.js` 3/3 and built with `npm.cmd --prefix dashboard run build`.
+
+**2026-12-18 · Codex · Items 05/07 · Adaptive schedule and FR-01/05/07 replay** · Windows COM5, same ESP32-S3, internal RTC oscillator, USB power, OV2640 color bars, synthetic 50 cm reference, Clear at 0.91 and 3.92 V. No field deployment, model, probe, backend or radio. Saved and verified 0.3.0-bench before building with `python D:\atlag-idf-bench\run_idf.py build` in `edge/firmware`. Used esptool 4.14.0 at 460800 baud for `write_flash 0x10000 atlag_bench.bin` and `verify_flash 0x10000 atlag_bench.bin`. The 373,248-byte 0.4.0-bench application matched, SHA-256 `3071db3bb793a5eb1731204accdd5469f15a95b8e54f3c2e5804f5d0d086cb11`.
+
+From the root with the bench Python ran `python edge/firmware/checks/check_cadence.py COM5`, then repeated with `--adaptive`. The 8 s controls measured 8.007, 8.000 and 7.994 s. **Verified** adaptive software restart, five timer wakes with restored history, six successful camera decodes and return to command mode. The monitor selected each sleep from synthetic inputs at minutes 0/15/20/25/30/32. PC receipt times are UTC+08. Local logs are `D:\atlag-idf-bench\cadence-v04-quick.log` and `cadence-adaptive.log`.
+
+| Cycle | USB start | USB end | Previous target (s) | Measured (s) | Error (s) | Synthetic cm | Current state | Next target (s) |
+|---|---|---|---:|---:|---:|---:|---|---:|
+| 1 | 19:00:48.533 | 19:00:48.921 | — | — | — | 12 | Undetermined | 900 |
+| 2 | 19:15:42.148 | 19:15:42.523 | 900 | 893.615 | −6.385 | 25 | Warning | 300 |
+| 3 | 19:20:41.518 | 19:20:41.898 | 300 | 299.370 | −0.630 | 26 | Warning | 300 |
+| 4 | 19:25:40.791 | 19:25:41.181 | 300 | 299.272 | −0.728 | 27 | Warning | 300 |
+| 5 | 19:30:39.977 | 19:30:40.356 | 300 | 299.186 | −0.814 | 40 | Critical | 120 |
+| 6 | 19:32:39.698 | 19:32:40.079 | 120 | 119.721 | −0.279 | 12 | Undetermined | Stop |
+
+**Measured-time replay** · Replayed rounded elapsed seconds 0/894/1193/1492/1791/1911 on the board. Exact matching returned six unavailable changes. The provisional mode returned +13 cm at cycle 2 and +15 cm at cycle 5. Both modes held Critical at cycle 6. Repeating the replay from the logged intervals with the rounding diagnostic flagged cycles 1–2 (893.615 s encoded as 894 s). Cycles 2–5 spanned 897.828 s encoded as 897 s. With a separate synthetic 12 to 13 cm rise, 893 s returned Undetermined and 894 s returned Warning. Field tolerance remains **Open**.
+
+**Regression** · `python edge/firmware/checks/check_board.py COM5` passed 17/17 including timer restoration of drift mode and exit via RESET. `python edge/firmware/checks/check_rules.py <zig> c++` passed 11/11, `python -m unittest discover -s edge/firmware/tools` 10/10 and `npm.cmd --prefix contracts test` 25/25. Rebuilt with `python edge/firmware/checks/build_browser.py <zig>` using Zig 0.14.1, verified with `--check`, passed `node --test dashboard/checks/simulator.test.js` 3/3 and built with `npm.cmd --prefix dashboard run build`. The simulator retains exact matching.
+
+**2026-12-18 · Codex · Items 05/07 · FR-01/05/07** · Windows COM5, USB-powered ESP32-S3, internal RTC oscillator, OV2640, no deployment, model, physical probe, radio or backend. Verified the previous application against the saved 0.2.0-bench binary. From `edge/firmware` ran `python D:\atlag-idf-bench\run_idf.py build` with the pinned ESP-IDF toolchain. Used esptool 4.14.0 at 460800 baud for `write_flash 0x10000 atlag_bench.bin` and `verify_flash 0x10000 atlag_bench.bin`. App-only readback matched 0.3.0-bench, 372,752 bytes, SHA-256 `71ffef36629767b8cc75cc0d4d7b86c590bd131392f00d39c279c1f0343273a9`.
+
+**Verified bench run** · From the root with the bench Python, ran `python edge/firmware/checks/check_cadence.py COM5 --full`. A fresh software restart preceded the first start. Each subsequent boot reported timer wake with restored history. Four color-bar JPEGs passed QVGA decode and camera shutdown. The board stopped as scheduled and cleared test history. The PC measured START receipt intervals with its performance counter. Times below are UTC+08. The [test](../edge/firmware/README.md#measure-start-to-start-timing) used a **Provisional** 640 ms boot and serial allowance. The synthetic rule clock used exact 900 s steps.
+
+| Cycle | USB start | USB end | Board active (ms) | Previous interval (s) | Error vs 900 s | Synthetic state | Next target (s) |
+|---|---|---|---:|---:|---:|---|---:|
+| 1 | 17:57:37.704 | 17:57:38.092 | 373.700 | — | — | Undetermined | 900 |
+| 2 | 18:12:32.255 | 18:12:32.635 | 379.234 | 894.551 | −5.449 | Normal | 900 |
+| 3 | 18:27:30.672 | 18:27:31.051 | 379.237 | 898.417 | −1.583 | Normal | 900 |
+| 4 | 18:42:29.309 | 18:42:29.689 | 379.239 | 898.637 | −1.363 | Normal | Stop |
+
+The final accelerated repeat without `--full` measured 8.008, 7.999 and 7.992 s for 8 s targets. Local logs are `D:\atlag-idf-bench\cadence-full.log` and `cadence-quick-final.log`. With `python edge/firmware/checks/check_board.py COM5`, 13/13 passed. The [offset regression](../edge/firmware/checks/check_board.py) replayed 12 cm, Clear, score 0.91, 3.92 V at rounded elapsed seconds 0/895/1793/2692. All four were Undetermined with no delta. At 0/900/1800/2700 the same input produced three Normal decisions with zero delta after startup. **Open** for clock recovery and acceptable timing error.
+
+Host checks passed `python edge/firmware/checks/check_rules.py <zig> c++` (7/7), `python -m unittest discover -s edge/firmware/tools -v` (10/10) and `npm.cmd --prefix contracts test` (25/25). `python edge/firmware/checks/build_browser.py <zig> --check` matched with Zig 0.14.1.
+
+**2026-12-16 · Codex USB bench update** · With the same ESP-IDF toolchain, rebuilt using `python D:\atlag-idf-bench\run_idf.py build` in `edge/firmware` and updated the app at 0x10000 on COM5. The 371,648-byte 0.2.0-bench binary matched esptool readback. SHA-256 `3179514b583498ba06869221892098758e54ff7b4229f713baffab903094d9ab`. The [12 board checks](../edge/firmware/checks/check_board.py) passed. Host checks passed 7/7 for rules, 10/10 for firmware tools and 25/25 for contracts. The browser adapter matched the Zig 0.14.1 rebuild with `checks/build_browser.py <zig> --check`.
+
+The first preview client occasionally lost frame bytes. The revised client keeps port settings stable during transfer and requests a 64 KiB receive buffer on Windows. The first RTS-only reset attempts had no confirmed boot message and were excluded. With `RESTART`, waited for the boot banner and confirmed the same pending body, then called `read_frame` eight times after each of three restarts. The Tk preview passed a pause/resume check. Tested with Pillow 12.3.0 and pyserial 3.5.
+
+From the root, `npm.cmd --prefix backend test` with `ATLAG_BOARD_PORT=COM5`, the bench Python environment and Git OpenSSL passed 25/25. The [USB test](../backend/checks/board.test.mjs) sent six records twice, including a retry after a lost receipt. All agreed with the shared fixtures. The [launcher](../backend/workstation-demo.mjs) served the temporary dashboard. Checked the overview, deployment and History API responses. Receipt and contact times follow the synthetic clock.
+
+**2026-12-16 · Codex USB bench session** · From `edge/firmware`, ran `python D:\atlag-idf-bench\run_idf.py build`. The first install used esptool `write_flash --erase-all @flash_args` on COM5. The RTC update replaced the application only. Final `atlag_bench.bin` is 328,544 bytes, SHA-256 `d473972dd1c7f2f845c78c8c5854d502be67c13b0c5df575c25c8cefe1464559`. The esptool `verify_flash 0x10000 atlag_bench.bin` digest matched. Ran `python checks/check_board.py COM5` with the [local toolchain](../edge/firmware/README.md#run-the-board-checks) before and after the verification reset. Local output is in `D:\atlag-idf-bench\bench-results.txt`. Host regression from the root passed `python edge/firmware/checks/check_rules.py zig c++` (Zig 0.14.1 by executable path, 7/7), `python -m unittest discover -s edge/firmware/tools` (10/10) and `npm.cmd --prefix contracts test` (25/25).
+
 | Date / deployment | Device, firmware, model and config | Test and expected behavior | Result / evidence |
 |---|---|---|---|
-| — | — | No physical trials recorded | — |
+| 2026-12-16 · USB preview | 0.2.0-bench, OV2640, model disabled | [FR-02/09 preparation](../docs/validation-plan.md#functional-requirements). Validate size, CRC, JPEG markers and RGB decode across restarts. | **Verified** 24/24 QVGA frames, 3,138–6,313 bytes. Eight frames took 6.55, 6.17 and 6.16 s per run. No image retention or field ROI evaluation. |
+| 2026-12-16 · SIM-01 / DEMO-A | 0.2.0-bench, synthetic inputs, flash and loopback relay | [FR-08/10/12–15 preparation](../docs/validation-plan.md#functional-requirements). Reject bad replies, reboot and retry. Check duplicate batch and held alert. | **Verified** 314–355 bytes per record. Four invalid receipts rejected. Six unique rows, two transitions, empty queue, zero images and zero field nodes. Last synthetic observation 24.5 cm, 49%, −0.5 cm/15 min. |
+| 2026-12-16 · USB bench, no deployment | ESP32-S3, ROM bootloader, existing firmware unchanged, no model tested | Windows, esptool 5.7.0, `python -m esptool --port COM5 --baud 115200 --no-stub flash-id`. Check the planned 16 MB flash and 8 MB PSRAM. | **Verified** chip identification and reported capacities. QFN56 v0.2, dual core up to 240 MHz, 40 MHz crystal, 8 MB embedded PSRAM (AP_3v3), 16 MB quad flash (ID 68/4018). [FR-01 wake timing](../docs/validation-plan.md#functional-requirements) and [NFR-02 runtime memory and inference](../docs/validation-plan.md#non-functional-requirements) remain **Open**. |
+| 2026-12-16 · Photo and serial review, no deployment | ESP32-S3 camera board, existing firmware version unknown | Compare both supplied photos with the pin plan. Listen on COM5 at 115200 baud without sending commands. | **Verified** attached camera, microSD socket, USB-UART and USB-OTG markings. Output included `SENSOR_ERROR`, distance −1.0 cm, AI unknown and server disconnected. Treat the displayed 0.0 cm as invalid. [FR-02–04](../docs/validation-plan.md#functional-requirements) remain **Open**. |
+| 2026-12-16 · USB bench, final run | 0.1.0-bench, OV2640 PID 0x26, no ML model or network | [FR-02/09 preparation](../docs/validation-plan.md#functional-requirements). Three driver starts, test pattern, JPEG decode to 320 × 240 RGB in PSRAM and deinit. | **Verified** 3/3. 5,099 / 5,063 / 5,035 bytes and 370 / 376 / 376 ms for the respective checks. No retained frame or site assessment. |
+| 2026-12-16 · Synthetic USB replay, final run | 0.1.0-bench, SIM-01 / DEMO-A fixtures, 50 cm reference | [FR-04–07](../docs/validation-plan.md#functional-requirements). Compare five-echo reductions with six golden levels, run host assertions on device and reject malformed commands. | **Verified** all 12 board tests passed, including invalid level, held Critical, two-window rise, change of cadence, low confidence and low battery. No physical probe readings. |
+| 2026-12-16 · Short sleep, final run | 0.1.0-bench, RTC snapshot, synthetic clock | [FR-01/05/06 preparation](../docs/validation-plan.md#functional-requirements). Request three 5 s sleeps, restore history each time, replay a fall from 40 to 12 cm at synthetic seconds 900/1800/2700. | **Verified** 3/3 timer wakes. USB command through next sample reply took 5.641 / 5.656 / 5.640 s. Deltas −28 / 0 / 0 cm. Held Critical twice then cleared. No real 30-minute hold or power-cut test. |
 
 ## Notes
 

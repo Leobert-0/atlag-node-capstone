@@ -16,6 +16,34 @@ npm.cmd --prefix backend test
 
 The suite creates a temporary PostgreSQL cluster and loopback TLS server on available ports, registers simulated devices, generates one-day test credentials and removes its temporary files on exit. It uses the shared six observations and the dashboard's generated JPEG. It exercises real commits, rollback, competing retries, relocation and cross-process queue recovery. Set `PYTHON` to select a different Python executable if needed.
 
+## ESP32-S3 USB replay
+
+Use the [bench board](../edge/firmware/README.md#esp32-s3-bench-firmware), Node 24, OpenSSL and the dependency installs from the root README. Close other serial clients first. From the repository root on the development PC run
+
+```powershell
+$env:PYTHON = 'D:\atlag-idf-bench\idf-env\Scripts\python.exe'
+npm.cmd --prefix backend run demo:board -- COM5
+```
+
+The dashboard shows **ESP32-S3 USB bench** as one synthetic installation. Its clock starts at the final fixture timestamp. Expect 24.5 cm, a Maintenance Alert condition and a held Critical alert. There is no stream after the batch. The readings age normally. Type `q` and press Enter to stop and discard the temporary cluster.
+
+The [launcher](board-demo.mjs) registers a temporary simulated node, runs a restricted HTTPS ingest listener on loopback and supplies the local [USB relay](../edge/firmware/tools/board_relay.py) with a temporary token and trusted certificate. The relay checks the actual bytes against the six shared records before uploading and verifies the returned digest. It has no camera commands. The dashboard uses synthetic receipt and contact times. This test cannot establish network performance or latency.
+
+For a repeatable physical test, set `$env:ATLAG_BOARD_PORT = 'COM5'` and run `node --test backend/checks/board.test.mjs` in the same terminal. The test withholds a receipt, tries invalid acknowledgements, restarts the board, compares the pending bytes, completes the batch and repeats it. Expect six unique observations, two transitions, no images and no field nodes. Remove the environment setting with `Remove-Item Env:ATLAG_BOARD_PORT` when finished. Without it the normal backend suite skips this hardware test.
+
+To include [watchdog recovery](../edge/firmware/README.md#test-watchdog-recovery) on 0.7.0-bench, run the following from the repository root. This deliberately stalls the firmware once during the first pass. Keep USB connected. The host waits for an automatic reboot with three records pending, compares the Critical bytes and checks the duplicate receipt before advancing. The interactive dashboard demo never requests a stall.
+
+```powershell
+$env:PYTHON = 'D:\atlag-idf-bench\idf-env\Scripts\python.exe'
+$env:ATLAG_BOARD_PORT = 'COM5'
+$env:ATLAG_BOARD_WATCHDOG = '1'
+try {
+    node --test backend/checks/board.test.mjs
+} finally {
+    Remove-Item Env:ATLAG_BOARD_PORT, Env:ATLAG_BOARD_WATCHDOG
+}
+```
+
 ## Continuous workstation simulation
 
 Run `npm.cmd --prefix backend run demo:live` after the root README installs. The [launcher](workstation-demo.mjs) serves a signed-in dashboard on loopback HTTP and uses a separate loopback HTTPS device listener. The local simulator pins the temporary certificate generated at startup. Use `OPENSSL_BIN` if OpenSSL is outside PATH and the standard Git for Windows installation. Relaunch before the 30-day development certificate expires.
@@ -96,3 +124,16 @@ npm.cmd --prefix backend test
 ```
 
 For the optional configuration replay, also set `$env:ATLAG_ZIG` to the full path of Zig 0.14.1's executable before running the tests. The [operator checks](checks/operator-access.mjs) compile the host C++ adapter once and run the same 60% trace with two versions fetched over the device API. An omitted variable skips this C++ comparison. All device and account credentials belong to the temporary test database.
+
+## Measure alert display time
+
+With the same dependencies, OpenSSL and Edge installed, run the [item 11 check](checks/alert-display.test.mjs) from the repository root. The browser-enabled backend suite also includes this test.
+
+```powershell
+$env:ATLAG_BROWSER_CHECK = '1'
+node --test backend/checks/alert-display.test.mjs
+```
+
+The test creates a temporary database and signs in as an Officer. One of ten simulated installations runs the first five [shared observations](../contracts/fixtures/observations.json) through the compiled firmware rules on the workstation. The measurement clock preserves the fixture intervals and ends at test setup. Decision, receipt and browser timing use the workstation clock. No USB device or existing simulation database is needed.
+
+For Warning and Critical, the output gives decision and PostgreSQL receipt times in UTC, followed by elapsed milliseconds from the decision to the HTTPS acknowledgement and to the first browser check that sees each badge inside the viewport. The desktop task and phone detail checks use real timers without a manual refresh. The separate recovery test advances the browser clock. These loopback results exclude sensing, physical display response, LTE and field power policy.

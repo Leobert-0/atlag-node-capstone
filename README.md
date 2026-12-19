@@ -2,6 +2,17 @@
 
 One relocatable ESP32-S3 prototype is planned to report visible blockage and water level to a dashboard for barangay personnel. The [dashboard preview](dashboard/README.md) runs locally with synthetic observations. The shared telemetry fixture suite can be run independently.
 
+## Try the physical ESP32-S3
+
+With [bench firmware 0.2.0](edge/firmware/README.md#esp32-s3-bench-firmware) and USB-UART connected, use the development PC's PowerShell from the repository root. Adjust COM5 if Windows reassigns it. Aim at a non-sensitive test target.
+
+```powershell
+$env:PYTHON = 'D:\atlag-idf-bench\idf-env\Scripts\python.exe'
+& $env:PYTHON edge/firmware/tools/preview.py COM5
+```
+
+Close the preview to release the port. In the same terminal run `npm.cmd --prefix backend run demo:board -- COM5`. Open the printed local URL. The [USB demonstration](backend/README.md#esp32-s3-usb-replay) shows one simulated installation with six decisions calculated on the ESP32. The preview stays local and separate. Press `q` then Enter to stop the demo.
+
 ## Run the ten-node demo without a device
 
 From the repository root on the tested Windows workstation, run:
@@ -37,7 +48,7 @@ After the three package installs above, use the following command to keep accoun
 npm.cmd --prefix backend run demo:live
 ```
 
-On first launch choose separate passwords of at least 12 characters for `officer` and `administrator`. Open the printed local URL and sign in as `officer`. The simulator sends ten synthetic streams on the workstation clock. Overview and detail refresh every minute. Watch **West crossing** for a Warning escalating to Critical about 30 seconds into the first run. **Canal inlet** initially holds a Critical through a probe failure.
+On first launch choose separate passwords of at least 12 characters for `officer` and `administrator`. Open the printed local URL and sign in as `officer`. The simulator sends ten synthetic streams on the workstation clock. Overview, Maintenance and Node Detail check for updates 15 seconds after each response while the tab is visible. Watch **West crossing** for a Warning escalating to Critical about 30 seconds into the first run. **Canal inlet** initially holds a Critical through a probe failure.
 
 Select the account name in the header to change its password. This signs the account out everywhere. Type `q` and press Enter in the terminal to stop the server. Run the same command again to continue with the saved accounts and a newly printed URL. The temporary demos use separate databases.
 

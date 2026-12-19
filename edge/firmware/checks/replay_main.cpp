@@ -6,20 +6,15 @@
 
 using namespace atlag;
 
-static const char* name(Condition value) {
-    switch (value) {
-    case Condition::undetermined: return "UNDETERMINED";
-    case Condition::normal: return "NORMAL";
-    case Condition::maintenance: return "MAINTENANCE_ALERT";
-    case Condition::warning: return "WARNING";
-    case Condition::critical: return "CRITICAL";
-    }
-    return "INVALID";
-}
-
 int main(int argc, char** argv) {
     Settings config{50};
-    if (argc == 2 || argc == 6) config.warning_pct = std::atof(argv[1]);
+    const bool micros = argc > 1 && !std::strcmp(argv[1], "--us");
+    if (micros) {
+        ++argv;
+        --argc;
+    }
+    if (argc == 2 && !std::strcmp(argv[1], "DRIFT")) config.bench_drift = true;
+    else if (argc == 2 || argc == 6) config.warning_pct = std::atof(argv[1]);
     if (argc == 6) {
         config.critical_pct = std::atof(argv[2]);
         config.warning_rise_cm = std::atof(argv[3]);
@@ -36,7 +31,10 @@ int main(int argc, char** argv) {
         double confidence = 1;
         if (std::sscanf(line, "%lld %31s %15s %31s %d %lf", &ts, level, blockage, volts, &dark, &confidence) < 5) return 2;
         Sample s{};
-        if (ts >= 0) s.epoch_s = static_cast<std::uint64_t>(ts);
+        if (ts >= 0) {
+            s.epoch_s = micros ? ts / 1000000 : ts;
+            if (micros) s.subsecond_us = ts % 1000000;
+        }
         if (std::strcmp(level, "-")) s.level_cm = std::atof(level);
         if (std::strcmp(volts, "-")) s.resting_v = std::atof(volts);
         if (!std::strcmp(blockage, "CLEAR")) s.blockage = Blockage::clear;

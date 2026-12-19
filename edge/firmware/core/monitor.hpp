@@ -11,6 +11,17 @@ enum class Blockage { unavailable, clear, partial, severe };
 enum class Condition { undetermined, normal, maintenance, warning, critical };
 enum class Delivery { send, buffer, power_unknown };
 
+inline const char* name(Condition state) {
+    switch (state) {
+    case Condition::undetermined: return "UNDETERMINED";
+    case Condition::normal: return "NORMAL";
+    case Condition::maintenance: return "MAINTENANCE_ALERT";
+    case Condition::warning: return "WARNING";
+    case Condition::critical: return "CRITICAL";
+    }
+    return "INVALID";
+}
+
 // Initial thresholds are provisional. Timing values are start-to-start minutes.
 struct Settings {
     double reference_cm;
@@ -21,6 +32,7 @@ struct Settings {
     unsigned recovery_s = 1800;
     unsigned normal_min = 15, maintenance_min = 5, warning_min = 5, critical_min = 2;
     unsigned unknown_min = 15, curtailed_min = 5;
+    bool bench_drift = false; // Opt-in USB/host replay only. Keep field and wire fixtures exact.
     bool valid() const;
 };
 
@@ -31,6 +43,7 @@ struct Sample {
     std::optional<double> confidence;
     std::optional<double> resting_v;
     bool unassessable_image = false;
+    unsigned subsecond_us = 0; // Fraction of epoch_s, never a separate time source.
 };
 
 struct Decision {
@@ -53,6 +66,7 @@ public:
 
 private:
     Settings cfg;
+    // Internal timestamps and differences are in microseconds throughout.
     struct Point {
         std::optional<std::uint64_t> ts;
         std::optional<double> level;
@@ -65,7 +79,7 @@ private:
     Condition held = Condition::normal, lower_target = Condition::normal;
     bool normal_waiting = false;
 
-    const Point* earlier(std::uint64_t ts, unsigned seconds) const;
+    const Point* baseline(std::uint64_t ts) const;
     void update_alert(Condition state, std::optional<std::uint64_t> ts);
 };
 } // namespace atlag

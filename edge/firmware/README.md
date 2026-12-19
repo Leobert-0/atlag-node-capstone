@@ -1,6 +1,126 @@
 # Node firmware
 
-Items 05, 07 and 08 target one ESP32-S3. Board revision, PSRAM, camera pinout, probe limits, resting battery thresholds and LTE module revision need bench evidence. Attach the deployment's surveyed datum and camera ROI before interpreting readings. Replay the [shared examples](../../contracts/fixtures/) when implementing the offline rules and queue.
+Items 05, 07, 08 and 11 target one ESP32-S3. The [bench application](main/bench.cpp) runs on the dual-USB camera board. It waits for USB commands, including a bounded test of autonomous wake timing. It does not use the probe, model, radio or SD card. Camera previews are separate from synthetic replay. Attach the deployment's surveyed datum and camera ROI before interpreting readings.
+
+## ESP32-S3 bench firmware
+
+The [device QA log](../../context/progress-tracker.md#device-qa-log) records the measured configuration. Use USB-UART at 115200 baud with external peripherals disconnected. The camera uses GPIO 4/5 for SCCB, 15 for XCLK, 6/7/13 for VSYNC/HREF/PCLK and 11/9/8/10/12/18/17/16 for D0–D7. The driver leaves PWDN and RESET unassigned. **Do not use the FireBeetle wiring plan on this board.** Its external pin assignments overlap the [camera](main/camera.cpp).
+
+### Local camera preview
+
+Use a non-sensitive bench target. From the repository root run the [preview](tools/preview.py) with Python 3.12, Tk, pyserial 3.5 and Pillow 12.3.0. This tool requests real frames. The default board checks below use the sensor's test pattern.
+
+```powershell
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/tools/preview.py COM5
+```
+
+The window displays a succession of single shots. Each request starts the camera, discards five startup frames, checks QVGA decode on the device, stops the driver and transfers one JPEG over USB. The host checks length, CRC32, JPEG markers, dimensions and RGB decode. **Pause** clears the display and stops new requests. Close the window before using the same port for anything else. Add `--check` to verify five frames without opening a window. Neither mode writes images to disk or sends them to the dashboard.
+
+### Run the board checks
+
+With the bench firmware installed, close other serial monitors. From the repository root on the development PC run the following command. Use the current USB-UART port if Windows reassigns it.
+
+```powershell
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_board.py COM5
+```
+
+Use 0.7.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. A timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Other resets start fresh. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold. A final software restart and nine seconds of UART silence check that an idle board stays responsive.
+
+### Test watchdog recovery
+
+The ESP-IDF task watchdog monitors both idle tasks and the main bench task. The main loop services it between commands and polls the UART every 250 ms while idle. The **Provisional** eight-second timeout allows for camera setup and serial transfer. Keep the ESP-IDF startup watchdog and automatic panic reboot enabled as in [sdkconfig.defaults](sdkconfig.defaults).
+
+Use the [opt-in USB replay test](../../backend/README.md#esp32-s3-usb-replay) to stall the main task with three synthetic records pending. Expect an ESP-IDF watchdog panic and automatic reboot. The relay waits for the boot message without requesting a restart. It checks the reset cause, the loss and rebuilding of the synthetic baseline, and the unchanged pending Critical record before retrying delivery. The reported elapsed time includes boot and USB transport. This test leaves power connected throughout.
+
+### Measure start-to-start timing
+
+Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test supports 0.4.0-bench through 0.7.0-bench.
+
+```powershell
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_cadence.py COM5
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_cadence.py COM5 --full
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_cadence.py COM5 --adaptive
+```
+
+The script requests a software restart and checks for fresh history. Each cycle decodes an OV2640 color-bar JPEG and evaluates five synthetic echoes with Clear, score 0.91 and 3.92 V. The camera pattern tests capture and decode only. No image or telemetry enters the queue.
+
+Quick and full modes repeat the first [synthetic echo set](fixtures/calibration-demo.json) at four exact synthetic 900 s steps starting at second zero. Expect Undetermined on the first cycle, then Normal on the next three.
+
+Adaptive mode uses six synthetic levels of 12, 25, 26, 27, 40 and 12 cm at minutes 0, 15, 20, 25, 30 and 32. The monitor selects the real sleep schedule. Expect startup, three Warnings, Critical, then Undetermined with Critical held because the final reading lacks a baseline. After the run the PC replays the same levels on the device using measured elapsed seconds rounded from the first start. Compare exact matching with the [provisional drift test](../../docs/telemetry-contract.md#measurement-and-rule-ownership). Version 0.5.0-bench repeats the drift test with elapsed microseconds to expose rounding differences. A match at cycles 2 or 5 yields +13 or +15 cm respectively. All other cycles lack a 15-minute pair. The script resets the monitor when finished.
+
+`target_s` is the planned interval from the current start to the next start, with zero marking the final cycle. Full mode uses the monitor's 15-minute decision. Quick mode overrides the timer to eight seconds. The board subtracts measured active time and a **Provisional** 640 ms boot and serial allowance before sleeping. The PC uses a monotonic performance counter at receipt of each START marker. Report all intervals and signed errors, which include USB and host scheduling jitter. The script flags deviations over 5% or one second, whichever is larger, as a bench diagnostic. Field tolerance remains **Open**.
+
+Only a timer wake with a valid RTC checksum resumes the run. The board clears the test history and returns to command mode after the final cycle. Closing the serial client stops logging. To interrupt the board's run early, use the board reset button.
+
+### Compare synchronized camera timestamps
+
+Use 0.5.0-bench through 0.7.0-bench and keep the PC awake. From the root run the [USB clock check](checks/check_sync.py) first at eight-second intervals, then at two real 15-minute intervals. The PC sets fixed deadlines for this experiment even if the synthetic condition calls for a shorter interval.
+
+```powershell
+D:\atlag-idf-bench\idf-env\Scripts\python.exe -m unittest discover -s edge/firmware/checks -v
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_sync.py COM5
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_sync.py COM5 --full
+```
+
+After a software restart the PC requests three color-bar captures. Between them the board sleeps for 5 or 880 s and restores its synthetic history. The remaining time allows the host to request capture on the original schedule. A positive `wake_lead_us` means the PC received the wake message before the next deadline. This experiment includes powered waiting. It does not measure autonomous accuracy, energy, UTC synchronization or physical water level.
+
+For each capture, five CLOCK exchanges before and five after bracket the relationship between the board's new boot timer and the PC performance counter. STAMP reports the camera driver's timestamp for the first DMA buffer of the selected QVGA frame, in microseconds since boot. The script intersects the possible timer offsets, rejects disjoint bounds or a width above 50 ms, and uses the midpoint. The printed USB radius covers transport uncertainty under the assumption that relative clock offset is constant during one capture. It excludes oscillator calibration and sensor exposure uncertainty.
+
+The script adds both frame radii to the absolute interval error before checking the **Provisional** ±6 s limit (±1 s for the short control). It submits elapsed frame microseconds and synthetic levels of 12, 13 and 12 cm to the board. In the full run expect Undetermined, Warning at +1 cm, then Normal at −1 cm with Warning held. The short control has no 15-minute baseline. A successful run restores exact matching. If interrupted, reset the board before continuing.
+
+### Measure autonomous camera timing
+
+On 0.6.0-bench or 0.7.0-bench, run the [autonomous check](checks/check_autonomous.py) from the root. Keep the board powered and the PC awake for logging. The two short controls take about 25 seconds each. The full run takes about 31 minutes.
+
+```powershell
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_autonomous.py COM5 --passive
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_autonomous.py COM5
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_autonomous.py COM5 --full
+```
+
+After a software restart, one AUTO command arms the [board](main/autonomous.cpp). A 5 s or 60 s settling sleep puts the first capture on a timer wake just like the following two. Each wake opens two fixed 250 ms windows for CLOCK queries, one before and one after the OV2640 color-bar check. Capture proceeds independently of the PC. The board carries the first frame's time and monitor snapshot across timer sleeps. It adjusts the sleep request for elapsed work, the observed delay from the application wake marker to the frame and a **Provisional** 640 ms allowance for restart and serial output.
+
+The board uses its RTC-backed system clock and the driver's boot-relative frame timestamps to evaluate the same synthetic 12/13/12 cm trace as the PC-assisted test. Both targets are fixed offsets from frame one, 8/16 s in the control or 900/1800 s in the full run. The fixed experiment continues through a Warning. The board clears synthetic history and restores exact matching after three frames. No telemetry or images are queued. The trial provides no UTC or energy measurement.
+
+In passive mode the host only listens after arming. In measured mode CLOCK exchanges use the [same USB comparison](#compare-synchronized-camera-timestamps) as the PC-assisted run. Compare the board's `rtc_gap_us` with the independent `frame_gap_us`. The USB timing range can lie inside, outside or across the provisional limit. A range crossing the boundary is uncertain. The checker reports agreement with the midpoint estimate separately. Successful completion verifies the protocol and rule decisions against the board's clock. Inspect the reference results before judging timing accuracy.
+
+### Build and install
+
+Use ESP-IDF 5.5.0 and the [component lock](dependencies.lock). From `edge/firmware` in an initialized ESP-IDF shell, use `idf.py set-target esp32s3` on first setup and `idf.py build`. Inspect the [defaults](sdkconfig.defaults) for 16 MB DIO flash and octal PSRAM before flashing. The development PC has an isolated toolchain on D. Its local launcher supplies the target and build directory.
+
+```powershell
+Set-Location edge\firmware
+python D:\atlag-idf-bench\run_idf.py build
+```
+
+To install on the intended bench board, use `idf.py -p COM5 flash` or `python D:\atlag-idf-bench\run_idf.py -p COM5 flash` from that directory. Flashing replaces firmware. The first migration from the retired project included a full chip erase. Routine updates do not require it.
+
+### USB commands
+
+Send ASCII lines ending in LF or CR. Use `STATUS` to check memory, reset reason, watchdog timeout, wake cause and whether replay state was restored. Commands operate on bench data only.
+
+| Command | Behavior |
+|---|---|
+| `CAMERA` | Request the sensor's color bars, discard startup frames, decode one QVGA JPEG into RGB in PSRAM, release buffers and deinitialize. Only diagnostic metadata is printed. |
+| `CLOCK` / `STAMP` | Read microseconds since boot or capture a color-bar frame and return camera start, driver frame and end timestamps. No JPEG leaves the board. |
+| `FRAME` | Request one actual scene. Read `ATLAG FRAME <bytes> <crc32-hex>` through LF, then exactly that many binary bytes, at most 40,000. Use the preview client instead of a text terminal. |
+| `DEMO` | If the synthetic queue is empty, run the [six fixture inputs](tools/bench_inputs.py) through echo reduction and the rule core. Persist the bounded batch in NVS. Report pending count without replacing unacknowledged data. |
+| `PEEK` | Return the first pending compact JSON body or `QUEUE 0`. |
+| `ACK` | Used by the [relay](tools/board_relay.py) after a verified HTTPS receipt. Advance only for a matching node, deployment, record ID, part and SHA-256. |
+| `RESTART` | Software restart. The fixture queue survives, and the volatile SAMPLE trace starts fresh. |
+| `STALL WATCHDOG` | Deliberately suspend the main task once. Expect automatic reboot with `reset=task_wdt` and fresh replay history. A return to the same task reports `WATCHDOG FAIL`. |
+| `RESET` | Clear synthetic history and restore exact matching and the 50 cm reference. An optional number overrides the warning percentage for a test. |
+| `RESET DRIFT` | Start a new SAMPLE trace with **Provisional** ±6 s matching. Timer sleep preserves the setting. RESET, RESTART and CADENCE restore exact matching. |
+| `ECHO 68 67.8 68.2 - 20` | Reduce five synthetic distances using the fixture geometry. A dash denotes a timeout. Returns median distance, height and percent, or `PROBE_INVALID`. |
+| `SAMPLE 0 12 CLEAR 3.92 0 0.91` | Supply synthetic seconds, height in cm, class, resting volts, unassessable flag and optional score. Use -1 for unknown time and a dash for unavailable height, class, voltage or score. |
+| `SAMPLE_US 893615000 13 CLEAR 3.92 0 0.91` | Same fields with integer microseconds for the first argument. Use one time origin for the whole trace. |
+| `SLEEP` | Save the replay state and request one five-second timer wake. |
+| `SLEEP SYNC` | Save the replay state, request one 880 s sleep and wait for USB commands after waking. |
+| `AUTO QUICK` / `AUTO FULL` | Schedule [three autonomous camera checks](#measure-autonomous-camera-timing) with synthetic levels and provisional drift matching. |
+| `CADENCE QUICK` / `CADENCE FULL` | Reset synthetic history and [measure four cycle starts](#measure-start-to-start-timing) with 8 s or 15 min targets. |
+| `CADENCE ADAPTIVE` | Run six cycles with 15/5/5/5/2-minute sleep targets. Use the timing script above for the subsequent measured-time comparison. |
+
+After `RESET`, the sample above is Undetermined at startup. Repeat at second 900 for Normal. Try `SAMPLE 1200 40 - 3.92 1` for Critical without an image, then `SAMPLE 1320 - - 3.92 1` for Undetermined with a held Critical. Each `ATLAG SYNTHETIC` decision reports condition, held alert, 15-minute change, proposed interval in minutes, degraded power and delivery policy. A dash indicates unavailable or no held alert. The policy word `send` never causes network access in this build.
 
 ## Browser rule adapter
 
@@ -41,9 +161,11 @@ The optional load log uses contiguous start/end milliseconds from the same monot
 
 Create one `atlag::Monitor` per deployment and effective calibration/configuration revision. Feed each new scheduled observation once. Supply height above datum, optional trusted epoch seconds, top class and confidence, image quality, and optional **resting** battery voltage. Missing inputs use empty optionals. The monitor returns the usable class, measured condition, held drainage alert, fixed-window change, interval and a delivery decision. The compact wire format is owned by the [telemetry contract](../../docs/telemetry-contract.md).
 
-The host core retains 32 samples in memory. An exact 15-minute baseline is required. Two adjacent qualifying windows require valid elevated/severe observations at all three endpoints. A lower condition must persist for the configured hold, with at least two supporting observations. Changing the lower target starts a new candidate hold. Unknown clock order excludes a sample from history and timed recovery. Duplicate/out-of-order trusted timestamps are rejected before mutation. Unknown resting voltage yields an explicit unknown power decision. The adapter must resolve it before transmitting. RTC restoration, measured wake timing and sensor/model integration require board checks.
+The host core retains 32 samples in memory. An exact 15-minute baseline is required by default. Two adjacent qualifying windows require valid elevated/severe observations at all three endpoints. A lower condition must persist for the configured hold, with at least two supporting observations. Changing the lower target starts a new candidate hold. Unknown clock order excludes a sample from history and timed recovery. Duplicate/out-of-order trusted timestamps are rejected before mutation. Unknown resting voltage yields an explicit unknown power decision. The adapter must resolve it before transmitting. Timer wakes restore the bench replay state. Adaptive timing with physical sensor and model inputs requires separate board checks.
 
 ## Workstation outbox
+
+The [board queue](main/demo_queue.cpp) is a separate six-record test of flash persistence and acknowledgement handling. It stores one bounded NVS blob and rewrites it as each record is acknowledged. It is restricted to the SIM-01 fixture, with fixed identities and simulated battery, link, class and time inputs. It has no field sequence allocator or image queue. Run the [USB replay](../../backend/README.md#esp32-s3-usb-replay) with a disposable database only.
 
 [Outbox](tools/outbox.py) is the item 08 reference implementation. Open one SQLite file per physical or simulated node. Call `capture` once per completed cycle with the v1 fields other than `id`, plus an optional `Frame` containing JPEG bytes and their original capture time. A single transaction allocates a sequence number, saves the bytes and updates event eligibility. Keep this file across process restarts and relocations. A fresh database starts a new sequence and must never replace one already used by that node and deployment.
 
