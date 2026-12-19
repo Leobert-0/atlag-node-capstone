@@ -6,6 +6,8 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 ## Current Status
 
+**Item 06 update · 2026-12-13** · The [photo labeling workspace](../docs/photo-labeling.md) now supports batch import from a single session and one-at-a-time independent review on a shared private network. **Verified** with synthetic inputs and concurrent clients on one Windows host. **Open** for a second physical device, site permission, approved retention, labeling examples and authorized local originals. Item 15 remains in progress.
+
 **Workstation update · 2026-12-12** · The [three hardware-free priorities](#hardware-free-priorities) now have software checks. The [Atlag street map](../dashboard/README.md#atlag-street-map) uses illustrative locations for new demonstrations. Existing installations retain their coordinates under **All sites**.
 
 **Phase** · Item 15 in progress on 2026-12-12. The ten-node simulation and Chapter 3 calculations have workstation evidence.  
@@ -47,6 +49,12 @@ Host checks used Windows PowerShell, Node.js 24.11.1, npm 11.6.2 and the [contra
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Photo labeling · 2026-12-13
+
+- **06, FR-03 and NFR-01/12/13 preparation.** Ran `npm.cmd --prefix backend test` on Windows with Node 24.11.1, npm 11.6.2, Git OpenSSL, PostgreSQL 18.7, Edge, Python 3.12.5 and Pillow 12.3.0. Set `ATLAG_BROWSER_CHECK=1`, `ATLAG_DATASET_LAN_TEST=1` and `ATLAG_CHECK_TRAINING_INPUTS=1`. All 26 checks passed. The [dataset test](../backend/checks/dataset.test.mjs) used 14 synthetic PNGs, authenticated clients, a private IPv4 HTTPS listener and a temporary database. It exercised two-photo batch import, account creation and revocation, invalid input, exact and possible duplicates, independent reviews, a third-person decision, concurrent submissions, stale export rejection, deletion and restart. Reviewed layouts at 1440 and 390 pixels. No second physical device was involved.
+- The exported ten completed study fixtures included nine matching pairs and one adjudicated decision. One unassessable original stayed separate from class totals. Practice and pending originals stayed out of the export. The existing manifest tool accepted the CSV, all original hashes matched and the ML loader read 96 × 96 RGB train and validation crops. These results verify the handoff only. The study dataset, measured agreement, trained release and hardware verification remain **Open**.
+- Also ran `npm.cmd --prefix contracts test` (21/21), `python -m unittest discover -s edge/ml` (4/4) and `npm.cmd --prefix dashboard run build` (passed). Training-image deletion and export retention are manual. Agree handling terms and verify certificate trust on each client before collecting study originals.
 
 ### Hardware-free checks · 2026-12-12
 

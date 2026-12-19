@@ -53,7 +53,7 @@ export function PasswordChange({ user, onChanged }) {
   </>;
 }
 
-function Login({ onLogin, notice }) {
+function Login({ onLogin, notice, dataset }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function submit(event) {
@@ -71,17 +71,17 @@ function Login({ onLogin, notice }) {
     finally { setBusy(false); }
   }
   return <main className="sign-page"><div className="sign-card">
-    <Waves size={24} /><h1>Drainage Condition Dashboard</h1><p>Barangay Atlag, City of Malolos</p>
+    <Waves size={24} /><h1>{dataset ? "Photo labeling" : "Drainage Condition Dashboard"}</h1><p>Barangay Atlag, City of Malolos</p>
     <form onSubmit={submit}>
       <label>Username<input required name="username" autoComplete="username" autoCapitalize="none" maxLength={64} /></label>
       <label>Password<input required name="password" type="password" autoComplete="current-password" /></label>
       {(error || notice) && <p role="alert">{error || notice}</p>}
       <button disabled={busy} className="primary">{busy ? "Signing in…" : "Sign in"}</button>
-    </form><small>Synthetic monitoring data</small>
+    </form><small>{dataset ? "Private dataset · Use your reviewer or administrator account." : "Synthetic monitoring data"}</small>
   </div></main>;
 }
 
-export function OperatorSession({ children }) {
+export function OperatorSession({ children, dataset = false }) {
   const [user, setUser] = useState(undefined);
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -129,7 +129,7 @@ export function OperatorSession({ children }) {
     {notice ? <p role="alert">{notice} <button onClick={() => { setNotice(""); setAttempt(n => n + 1); }}>Retry</button></p>
       : <p role="status">Checking session…</p>}
   </div></main>;
-  if (!user) return <Login notice={notice} onLogin={account => { setNotice(""); setUser(account); }} />;
+  if (!user) return <Login dataset={dataset} notice={notice} onLogin={account => { setNotice(""); setUser(account); }} />;
   return <>{notice && <p role="alert">{notice}</p>}{children(user, logout, busy,
     () => signedOut("Password changed. Sign in with your new password."))}</>;
 }

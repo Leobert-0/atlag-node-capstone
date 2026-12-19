@@ -16,6 +16,8 @@ Frame only drainage infrastructure, omit audio and keep identifying captures out
 
 ## Labeling Protocol
 
+The [workstation labeling tool](photo-labeling.md) implements independent reviews, third-person resolution, collection separation and private export. It keeps original bytes intact and prepares upright review crops. Its exposure and near-duplicate hints are provisional aids to human review. They have no role in model inference or the node's condition rules.
+
 Two annotators label independently. A third adjudicates disagreements. Preserve both original labels, adjudication and agreement statistics. Freeze the written instructions before labeling. Percentages refer to the visible opening or documented ROI reference at that site.
 
 | Operational label | Proposed boundary from Table 2.26 | Wire code |

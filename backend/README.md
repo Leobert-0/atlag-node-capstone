@@ -4,6 +4,8 @@ The item 09 service accepts telemetry and event JPEGs for registered nodes over 
 
 ## Run the synthetic integration checks
 
+The [dataset checks](checks/dataset.test.mjs) use Python with Pillow 12.3.0 for synthetic originals and authenticated crops. See the [labeling guide](../docs/photo-labeling.md) for setup and optional LAN and training-input checks. The dataset launcher uses a dedicated PostgreSQL cluster and its own schema. The monitoring service does not serve dataset routes.
+
 From the repository root, use Node 24, Python 3.12 on PATH and OpenSSL on PATH or set `OPENSSL_BIN` to the executable. On the tested Windows workstation:
 
 ```powershell

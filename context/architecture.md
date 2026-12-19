@@ -61,6 +61,8 @@ The status scheduler runs once per minute (Table 2.21). Show last successful con
 
 ## Security and Privacy
 
+The [dataset workspace](../docs/photo-labeling.md) runs separately from monitoring. The host builds a dedicated React entry point and starts an Express listener with a separate PostgreSQL cluster, account table and session cookie. Optional shared access uses HTTPS bound to one private IPv4 address. The browser receives metadata-free previews. A bounded Pillow decoder handles uploads. Only an administrator can create a study export on the host. The existing ML scripts consume the CSV, original hashes and crop boxes. Training data never enters telemetry or the monitoring evidence store.
+
 Device credentials authenticate ingestion. The signed-in workstation service stores salted password hashes and opaque session-token digests in PostgreSQL. Operator routes enforce account and role checks before serving synthetic monitoring data or images. The [operator contract](../docs/telemetry-contract.md#signed-in-operator-api) records the implemented read permissions and expiry behavior. Field access, account recovery, export grants and audited operational writes remain open.
 
 Limit imagery to authorized drainage infrastructure. The initial image retention period is 30 days, with a recorded incident-review exception. Apply the same policy to thumbnails and access paths. Record a deletion outcome without retaining a copy of the image in logs.

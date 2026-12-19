@@ -4,6 +4,8 @@ Item 06 starts with site authorization, an agreed retention policy and independe
 
 ## Prepare a split
 
+The [photo labeling workspace](../../docs/photo-labeling.md) can prepare the private CSV, SHA-256 image directory and ROI file. Use a fresh export folder for each release. Manual entry follows the same format.
+
 The manifest and decision scoring tools use the standard library. Keep one CSV row per reviewed, deduplicated original in an access-controlled directory. Use this header:
 
 ```csv
