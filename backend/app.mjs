@@ -1,5 +1,5 @@
 import express from 'express';
-import { encodeObservation, validTimestamp, payloadLimit } from 'atlag-telemetry-contract';
+import { encodeObservation, validTimestamp, payloadLimit, encodeEvidenceStatus, evidenceStatusLimit } from 'atlag-telemetry-contract';
 import { commitPart, sha256, IngestError } from './store.mjs';
 import { demoReads } from './demo-reads.mjs';
 import { operatorAuth } from './operator-auth.mjs';
@@ -20,6 +20,16 @@ function telemetry(req) {
     throw new IngestError(400, 'Envelope and record identity differ');
   }
   return record;
+}
+
+function evidenceStatus(req) {
+  try {
+    const report = JSON.parse(fatalUtf8.decode(req.body));
+    encodeEvidenceStatus(report);
+    return report.status;
+  } catch {
+    throw new IngestError(400, 'Invalid evidence report');
+  }
 }
 
 function evidence(req) {
@@ -56,6 +66,7 @@ export function createApp(pool, { demoPool, operatorPool, clock } = {}) {
     });
   }
   accept('telemetry', 'application/json', payloadLimit, telemetry);
+  accept('evidence-status', 'application/json', evidenceStatusLimit, evidenceStatus);
   accept('evidence', 'image/jpeg', 40000, evidence);
   app.get('/v1/nodes/:node/deployments/:dep/settings', authenticate, async (req, res) => {
     const { rows } = await pool.query(`SELECT * FROM simulation_settings WHERE node_id=$1 AND dep=$2

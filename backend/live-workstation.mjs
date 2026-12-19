@@ -65,7 +65,7 @@ export async function initializeSimulation(pool, credentials, now = new Date()) 
     await db.query(operatorGrants);
     await db.query(`GRANT SELECT,UPDATE(last_contact_at) ON nodes TO replay_ingest;
       GRANT SELECT,UPDATE(site) ON deployments TO replay_ingest;
-      GRANT SELECT,INSERT ON observations TO replay_ingest;
+      GRANT SELECT,INSERT ON observations,evidence_reports TO replay_ingest;
       GRANT SELECT ON simulation_settings TO replay_ingest;
       GRANT SELECT(node_id,dep,id,captured_at,reason,digest),INSERT ON event_evidence TO replay_ingest`);
     await db.query('COMMIT');

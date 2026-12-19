@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { request } from 'node:https';
-import { encodeObservation } from 'atlag-telemetry-contract';
+import { encodeObservation, encodeEvidenceStatus } from 'atlag-telemetry-contract';
+import reports from '../contracts/fixtures/evidence-status.json' with { type: 'json' };
 import shared from '../contracts/fixtures/observations.json' with { type: 'json' };
 import tail from '../contracts/fixtures/replay-tail.json' with { type: 'json' };
 import { sha256 } from './store.mjs';
@@ -40,7 +41,7 @@ function put({ port, ca, key }, record, part, body, metadata = {}) {
   return new Promise((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port, ca, path, agent: false, method: 'PUT',
       headers: { Authorization: 'Bearer ' + deviceToken(key, node_id),
-        'Content-Type': part === 'telemetry' ? 'application/json' : 'image/jpeg', ...metadata },
+        'Content-Type': part === 'evidence' ? 'image/jpeg' : 'application/json', ...metadata },
       signal: AbortSignal.timeout(5000) }, res => {
       let data = '';
       res.setEncoding('utf8');
@@ -63,9 +64,18 @@ function put({ port, ca, key }, record, part, body, metadata = {}) {
   });
 }
 
-export async function deliver(connection, { record, reason }) {
+export function reportEvidence(connection, record, report) {
+  return put(connection, record, 'evidence-status', encodeEvidenceStatus(report));
+}
+
+export async function deliverReading(connection, { record, reason }) {
   await put(connection, record, 'telemetry', encodeObservation(record));
-  if (reason) await deliverEvidence(connection, { record, reason });
+  await reportEvidence(connection, record, reason ? reports.expected : reports.noPhoto);
+}
+
+export async function deliver(connection, message) {
+  await deliverReading(connection, message);
+  if (message.reason) await deliverEvidence(connection, message);
 }
 
 export function deliverEvidence(connection, { record, reason }) {

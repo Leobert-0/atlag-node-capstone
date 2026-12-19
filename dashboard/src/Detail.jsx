@@ -140,6 +140,13 @@ function EvidenceImage({ url }) {
     onError={() => setPhoto({ failed: true })} />;
 }
 
+const uploadLabels = {
+  PENDING: "Photo upload pending",
+  FAILED: "Photo upload failed",
+  UNAVAILABLE: "No photo planned",
+  UNKNOWN: "Photo upload status unknown",
+};
+
 const faults = {
   CAM_FAULT: "Camera fault",
   PROBE_INVALID: "Invalid probe reading",
@@ -247,17 +254,23 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
         </Panel>
         <div id="evidence">
           <Panel title="Verification image" icon={Camera}>
-            {database && image ? (
+            {database ? (
               <div className="no-image">
-                {image.url
-                  ? <EvidenceImage key={image.url} url={image.url} />
-                  : <Camera size={28} />}
-                <strong>{Date.parse(image.at) < Date.parse(r.ts) ? "Earlier evidence" : "Event evidence"}</strong>
-                <Time value={image.at} />
-                {!image.url &&
-                  <span>{image.status === "EXPIRED" ? "Evidence expired" : "Image reference available · metadata only"}</span>}
-                <small>Record {image.id} · {image.reason}</small>
-                {image.conf != null && <small><Blockage record={image} /> · {Math.round(image.conf * 100)}% model score</small>}
+                {!image?.url && <Camera size={28} />}
+                {image?.id !== r.id && <>
+                  <strong role="status">{uploadLabels[s.evidenceStatus] ?? uploadLabels.UNKNOWN}</strong>
+                  <small>Latest record {r.id}</small>
+                  {r.q.includes("CAM_FAULT") && <span>Camera unavailable at measurement time.</span>}
+                </>}
+                {image && <>
+                  <strong>{image.id === r.id ? "Event evidence" : "Earlier evidence"}</strong>
+                  {image.url
+                    ? <EvidenceImage key={image.url} url={image.url} />
+                    : <span>{image.status === "EXPIRED" ? "Evidence expired" : "Image reference available · metadata only"}</span>}
+                  <Time value={image.at} />
+                  <small>Record {image.id} · {image.reason}</small>
+                  {image.conf != null && <small><Blockage record={image} /> · {Math.round(image.conf * 100)}% model score</small>}
+                </>}
               </div>
             ) : !database && imageRecord ? (
               <figure>
