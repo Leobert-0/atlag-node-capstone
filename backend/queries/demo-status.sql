@@ -1,5 +1,5 @@
 SELECT d.node_id, d.dep, d.site, d.lat, d.lon, d.config_revision, d.last_contact_at,
-       latest.payload AS latest, latest.measured_at, latest.received_at,
+       latest.payload AS latest, latest.measured_at, latest.received_at, latest.applied_version,
        latest.pending_at, latest.failed_at, latest.no_photo_at,
        recent.payload->'q' AS last_received_flags, recent.received_at AS last_observation_received_at,
        coalesce(latest.payload->'next_min', recent.payload->'next_min') AS expected_interval_min,

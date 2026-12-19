@@ -1,4 +1,4 @@
-// Browser test adapter for one isolated, synthetic deployment.
+// Browser and workstation adapter for one isolated, synthetic deployment.
 #include "../core/monitor.hpp"
 using namespace atlag;
 
@@ -8,6 +8,15 @@ static Decision result{};
 extern "C" {
 __attribute__((export_name("reset"))) void reset() {
     monitor = Monitor(Settings{50});
+}
+
+__attribute__((export_name("configure"))) bool configure(double reference, double warning,
+        double critical, double rise, double critical_rise, bool new_deployment) {
+    if (!new_deployment) return monitor.set_thresholds(warning, critical, rise, critical_rise);
+    Monitor fresh(Settings{reference});
+    if (!fresh.set_thresholds(warning, critical, rise, critical_rise)) return false;
+    monitor = fresh;
+    return true;
 }
 
 __attribute__((export_name("sample"))) int sample(unsigned seconds, double cm, int image,

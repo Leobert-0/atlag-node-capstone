@@ -96,7 +96,7 @@ async function account(db, req) {
   return audit(db, req, 'account', username, null, version+1, { role, enabled });
 }
 
-async function install(db, req, now) {
+async function install(db, req, now, provisionToken) {
   const fields = ['node_id','dep','previous_dep','site','lat','lon','roi_reference','datum_reference','mount_cm','reference_cm'];
   checkFields(req.body, fields);
   const { node_id, dep, previous_dep, site, lat, lon, roi_reference, datum_reference, mount_cm, reference_cm } = req.body;
@@ -106,7 +106,7 @@ async function install(db, req, now) {
     mount_cm <= 0 || reference_cm <= 0) throw invalid('Check the installation IDs, location, references and heights.');
   let token;
   if (previous_dep === null) {
-    token = randomBytes(32).toString('base64url');
+    token = provisionToken ? provisionToken(node_id) : randomBytes(32).toString('base64url');
     await db.query('INSERT INTO simulation_nodes(node_id,token_hash,simulated) VALUES ($1,$2,true)',
       [node_id,sha256(token)]);
   } else {
@@ -141,21 +141,27 @@ async function thresholds(db, req, now) {
   return audit(db, req, 'thresholds', node, dep, version+1, { warning_pct,critical_pct,warning_rise_cm,critical_rise_cm,effective_at:now });
 }
 
-export function operatorActions(pool, clock) {
+export function operatorActions(pool, clock, provisionToken) {
   const router = express.Router();
   const json = express.json({ limit: '5kb' });
   router.post('/deployments/:node/:dep/actions', authorize('Officer'), json, write(pool, clock, officerAction));
   router.use('/administration', authorize('Administrator'));
   router.get('/administration/deployments', async (req, res) => {
-    const { rows: deployments } = await pool.query(`SELECT s.*,d.site,d.lat,d.lon,coalesce(s.end_at <= $1,false) AS closed
+    const { rows: deployments } = await pool.query(`SELECT s.*,d.site,d.lat,d.lon,coalesce(s.end_at <= $1,false) AS closed,
+        latest.applied_version,latest.measured_at
       FROM simulation_settings s JOIN demo_deployments d USING(node_id,dep)
-      WHERE s.start_at <= $1 ORDER BY node_id,start_at`, [clock()]);
+      LEFT JOIN LATERAL (
+        SELECT o.applied_version,o.measured_at FROM demo_observations o
+        WHERE (o.node_id,o.dep)=(s.node_id,s.dep) AND o.clock_trusted AND o.measured_at <= $1 AND o.received_at <= $1
+        ORDER BY o.measured_at DESC,o.id DESC LIMIT 1
+      ) latest ON true
+      WHERE s.start_at <= $1 ORDER BY s.node_id,s.start_at`, [clock()]);
     const { rows: accounts } = await pool.query('SELECT * FROM managed_accounts ORDER BY username');
     const { rows: events } = await pool.query('SELECT * FROM administration_events ORDER BY event_id DESC LIMIT 50');
     res.json({ source:'SIMULATED', deployments, accounts, events, actor:req.operator.username });
   });
   router.post('/administration/accounts', json, write(pool, clock, account));
-  router.post('/administration/deployments', json, write(pool, clock, install));
+  router.post('/administration/deployments', json, write(pool, clock, (db,req,now) => install(db,req,now,provisionToken)));
   router.post('/administration/deployments/:node/:dep/thresholds', json, write(pool, clock, thresholds));
   return router;
 }

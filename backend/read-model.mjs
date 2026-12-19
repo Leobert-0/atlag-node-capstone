@@ -45,6 +45,7 @@ export async function overview(db, now = new Date(), escalatedOnly = false) {
         // An earlier image or last valid state may come from outside this alert.
         site.evidence = { status: 'UNAVAILABLE' };
         delete site.evidence_status;
+        delete site.applied_version;
         site.last_valid_state = null;
         site.last_valid_at = null;
       }
@@ -84,7 +85,7 @@ export async function deploymentDetail(db, node, dep, now) {
 
 const historySql = `
   SELECT o.payload, o.measured_at, o.received_at, o.clock_trusted, d.site, d.end_at,
-         o.pending_at, o.failed_at, o.no_photo_at,
+         o.pending_at, o.failed_at, o.no_photo_at, o.applied_version,
          t.id IS NOT NULL AS alert_changed, t.prior_alert,
          e.captured_at, e.reason AS evidence_reason, e.expires_at,
          CASE WHEN e.expires_at > $5 THEN e.evidence_ref END AS evidence_ref
@@ -105,7 +106,10 @@ export async function history(db, { node, dep, from, until, cursor, limit }, now
     ...(cursor ?? [null,null,null,null]), limit + 1, escalatedOnly]);
   const rows = result.rows.slice(0, limit).map(row => {
     const { payload, end_at, ...extra } = withUploadStatus(row, now);
-    if (escalatedOnly) delete extra.evidence_status;
+    if (escalatedOnly) {
+      delete extra.evidence_status;
+      delete extra.applied_version;
+    }
     return { ...payload, ...extra, closed: end_at !== null && end_at <= now };
   });
   const last = rows.at(-1);
@@ -115,7 +119,8 @@ export async function history(db, { node, dep, from, until, cursor, limit }, now
 
 const columns = ['node_id','dep','site','closed','id','v','ts','measured_at','received_at','clock_trusted',
   'lat','lon','level_cm','level_pct','rate_cm15','blockage','conf','state','alert','alert_changed','prior_alert',
-  'q','batt_v','charging','e_cycle_j','next_min','comm','degraded','captured_at','evidence_reason','expires_at','evidence_ref','evidence_status'];
+  'q','batt_v','charging','e_cycle_j','next_min','comm','degraded','captured_at','evidence_reason','expires_at','evidence_ref','evidence_status',
+  'applied_version'];
 
 export function historyCsv(rows, header = true) {
   function cell(value) {

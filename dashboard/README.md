@@ -27,7 +27,7 @@ For [persistent monitoring](../README.md#run-the-persistent-simulation), use `np
 
 From the repository root, run `npm.cmd --prefix backend run demo:signin`. The launcher builds and serves the signed-in dashboard. Choose a temporary password at the prompt and sign in as `officer`. The header displays the account and role returned by the server. Officer and Maintenance detail views load protected event images and show current provisional chart guides. Officers can acknowledge an open alert, add notes and see saved actions in History. Viewer site links open the permitted Critical history. Sessions survive refresh, and signing out closes the session in other open tabs of the same origin.
 
-For account access, simulated node registration, relocation and threshold changes, follow the [administrator walkthrough](../README.md#try-the-signed-in-dashboard). The confirmation shows a new simulated device token once. The temporary launcher serves the browser API only. Device settings retrieval is exercised on the [separate HTTPS backend](../backend/README.md). [Role matrix and routes](../docs/telemetry-contract.md#signed-in-operator-api).
+For account access, simulated node registration, relocation and threshold changes, follow the [administrator walkthrough](../README.md#try-the-signed-in-dashboard). The confirmation shows a new simulated device token once. Compare the configured revision with the revision reported by the latest trusted reading. Use **Refresh registry** after a new sample to check adoption. Node Detail labels the configured chart guides and the latest applied revision separately. History retains each reported revision. The temporary launcher serves the browser API only. Device settings retrieval is exercised on the [separate HTTPS backend](../backend/README.md). [Role matrix and routes](../docs/telemetry-contract.md#signed-in-operator-api).
 
 ## Open database-backed History
 
@@ -60,7 +60,7 @@ The browser runs the [compiled firmware rules](../edge/firmware/checks/simulator
 
 ## Register a simulated site
 
-In the signed-in Administrator registry, choose **Register a new node** or select an existing node and expand **Relocate this node**. Click or tap a location on the Atlag map. Review the blue pin and the coordinates. You can also type latitude and longitude directly when offline or using a keyboard. Supply the installation identifiers and references, then submit. Relocation closes the prior installation. Registration alone produces no readings. The preview role selector cannot save registrations.
+In the signed-in Administrator registry, choose **Register a new node** or select an existing node and expand **Relocate this node**. Click or tap a location on the Atlag map. Review the blue pin and the coordinates. You can also type latitude and longitude directly when offline or using a keyboard. Supply the installation identifiers and references, then submit. Relocation closes the prior installation. In the persistent simulation, new and relocated sites automatically start a steady 30 cm trace with a fresh baseline. In the disposable sign-in demo, registration alone produces no readings. The preview role selector cannot save registrations.
 
 ## Verify the production preview
 

@@ -7,11 +7,11 @@ import {
   RadioTower,
   Check,
 } from "lucide-react";
-import { Badge, Blockage, PageTitle, Panel, Time } from "./ui";
+import { AppliedRevision, Badge, Blockage, PageTitle, Panel, Time } from "./ui";
 import { time, duration, stamp, levels } from "./data";
 import { OfficerActions } from "./OfficerActions";
 
-function Trend({ records, settings }) {
+function Trend({ records, settings, appliedVersion }) {
   const first = Date.parse(records[0].ts);
   const span = Date.parse(records.at(-1).ts) - first;
   const x = (r) =>
@@ -73,8 +73,8 @@ function Trend({ records, settings }) {
       </svg>
       {settings && <p className="chart-data">
         Current guides · Warning {settings.warning_pct}% · Critical {settings.critical_pct}%
-        <br />Revision {settings.version} effective <Time value={settings.effective_at} />.
-        Earlier readings may use other thresholds.
+        <br />Configured revision {settings.version} effective <Time value={settings.effective_at} />.
+        <br /><AppliedRevision version={settings.version} applied={appliedVersion} />
       </p>}
       <details className="chart-data">
         <summary>View chart readings</summary>
@@ -241,7 +241,7 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
             </span>
           }
         >
-          <Trend records={s.records} settings={s.settings} />
+          <Trend records={s.records} settings={s.settings} appliedVersion={s.appliedVersion} />
           {database && <small>Up to 50 most recent trusted measurements.</small>}
           <dl className="readings">
             {readings.map(([k, v]) => (

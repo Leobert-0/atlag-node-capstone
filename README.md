@@ -54,7 +54,7 @@ On first launch choose separate passwords of at least 12 characters for `officer
 
 Select the account name in the header to change its password. This signs the account out everywhere. Type `q` and press Enter in the terminal to stop the server. Run the same command again to continue with the saved accounts and a newly printed URL. The temporary demos use separate databases.
 
-The automatic streams use recorded decisions at the original settings. Changing thresholds or relocating a simulated node stops that stream. For disposable administration experiments use the walkthrough below.
+In the persistent demo, sign in as `administrator` to register or relocate a simulated node. New installations use a steady 30 cm input. With a 50 cm reference this gives 60%. Change Warning from 50% to 65% and use **Refresh registry** after the next reading to compare the configured and applied revisions. A steady reading needs a valid 15-minute baseline to establish Normal. The held alert follows its separate recovery timer. See the [simulation procedure](backend/README.md#continuous-workstation-simulation).
 
 ## Try the signed-in dashboard
 

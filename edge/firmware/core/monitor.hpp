@@ -56,10 +56,22 @@ struct Decision {
     Delivery delivery;
 };
 
-// One instance per deployment and effective calibration/configuration revision.
+// One instance per deployment and calibration. Threshold-only changes keep
+// the water history and held alert, but restart any candidate recovery.
 class Monitor {
 public:
     explicit Monitor(Settings settings) : cfg(settings) {}
+    bool set_thresholds(double warning, double critical, double rise, double critical_rise) {
+        Settings next = cfg;
+        next.warning_pct = warning;
+        next.critical_pct = critical;
+        next.warning_rise_cm = rise;
+        next.critical_rise_cm = critical_rise;
+        if (!next.valid() || warning <= 0 || critical > 100) return false;
+        cfg = next;
+        lower_since.reset();
+        return true;
+    }
     // Reject invalid configuration/data and duplicate or backward trusted time
     // without advancing history, hysteresis or the low-power batch counter.
     std::optional<Decision> observe(const Sample& sample);
