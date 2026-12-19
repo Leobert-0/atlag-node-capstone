@@ -134,6 +134,8 @@ The projected `current_condition` is available for a fresh trusted reading with 
 
 The one-minute scheduler records observed changes in the pair of contact and freshness statuses. Online/stale/offline comparisons use the latest trusted record's monitoring interval, falling back to the last received record's interval when only its clock is uncertain. Expected upload cadence under intentional power batching remains **Open**.
 
+**Provisional dashboard refresh for item 11.** The connected Overview, Maintenance and Node Detail screens request the latest projection 15 seconds after the previous request finishes, with a 10-second timeout. Hidden tabs pause polling and hide previous readings until a successful refresh on return. Reconnection also triggers a read when idle. Failed refreshes hide readings and offer a retry. A dashboard read failure alone establishes no device outage. These browser timings leave part of the [NFR-04](validation-plan.md#non-functional-requirements) budget for delivery and rendering. They do not change the monitoring cadence, contact thresholds or health scheduler.
+
 ### Signed-in operator API
 
 The signed-in simulation mounts `/v1/operator` on a separate service configuration from the public fixture API. `POST /session` accepts JSON username and password, sets a Secure, HttpOnly, SameSite=Strict host cookie, and returns username, role and absolute expiry. `GET /session` restores the session and `DELETE /session` revokes it. Sign-in and logout require the same Origin as the service. Session expiry uses wall time independently of the simulation clock. Protected reads require a valid enabled account. An absent or expired session returns 401, and a disallowed role returns 403.

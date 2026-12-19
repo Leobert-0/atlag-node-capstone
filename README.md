@@ -48,7 +48,7 @@ After the three package installs above, use the following command to keep accoun
 npm.cmd --prefix backend run demo:live
 ```
 
-On first launch choose separate passwords of at least 12 characters for `officer` and `administrator`. Open the printed local URL and sign in as `officer`. The simulator sends ten synthetic streams on the workstation clock. Overview and detail refresh every minute. Watch **West crossing** for a Warning escalating to Critical about 30 seconds into the first run. **Canal inlet** initially holds a Critical through a probe failure.
+On first launch choose separate passwords of at least 12 characters for `officer` and `administrator`. Open the printed local URL and sign in as `officer`. The simulator sends ten synthetic streams on the workstation clock. Overview, Maintenance and Node Detail check for updates 15 seconds after each response while the tab is visible. Watch **West crossing** for a Warning escalating to Critical about 30 seconds into the first run. **Canal inlet** initially holds a Critical through a probe failure.
 
 Select the account name in the header to change its password. This signs the account out everywhere. Type `q` and press Enter in the terminal to stop the server. Run the same command again to continue with the saved accounts and a newly printed URL. The temporary demos use separate databases.
 

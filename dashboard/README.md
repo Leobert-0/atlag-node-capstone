@@ -39,7 +39,11 @@ $env:VITE_DEMO_OPERATIONS = 'database'
 npm.cmd --prefix dashboard run dev
 ```
 
-Officer Overview, Maintenance, Node Detail and History read the simulation database. The Maintenance preview shares the connected inspection list and detail. Operational views refresh every minute and identify each installation by both node and deployment. Co-located markers open a site list. The detail screen shows the originating event's evidence metadata, capture time and availability. Officer History supports Philippine calendar dates, pagination and full filtered CSV. Viewer and Administrator use the original fixture preview. The older `VITE_DEMO_HISTORY=database` setting still selects History alone. The [monitoring](checks/database-monitoring.js) and [History](checks/database-history.js) browser checks run with the backend suite.
+Officer Overview, Maintenance, Node Detail and History read the simulation database. The Maintenance preview shares the connected inspection list and detail. Operational views identify each installation by both node and deployment. Co-located markers open a site list. The detail screen shows the originating event's evidence metadata, capture time and availability. Officer History supports Philippine calendar dates, pagination and full filtered CSV. Viewer and Administrator use the original fixture preview. The older `VITE_DEMO_HISTORY=database` setting still selects History alone. The [monitoring](checks/database-monitoring.js) and [History](checks/database-history.js) browser checks run with the backend suite.
+
+Overview, Maintenance and Node Detail check for updates 15 seconds after each request finishes. Hidden tabs pause monitoring and hide the previous snapshot until the next successful read. Returning to the tab or reconnecting triggers a fresh read if one is not already in progress. The dashboard stops waiting after 10 seconds and offers **Retry monitoring data**. A failed refresh hides the readings until the next successful read. The node's contact status still comes from the server.
+
+An Officer note stays in memory through a temporary connection or server failure on the same detail page. If the record changes, review the new reading before using the draft. Leaving the page, reloading or losing access discards unsaved notes.
 
 ## Device simulator
 

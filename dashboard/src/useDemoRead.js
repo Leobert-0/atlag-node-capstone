@@ -7,30 +7,67 @@ export function useDemoRead(path, refreshMs = 0) {
   const [result, setResult] = useState(null);
   useEffect(() => {
     if (!path) return;
-    const controller = new AbortController();
-    let timer;
+    let active, timer;
     async function load() {
+      if (active || (refreshMs && document.hidden)) return;
+      clearTimeout(timer);
+      const controller = new AbortController();
+      active = controller;
+      // Bound both the response and its body so a stalled read cannot stop polling.
+      const deadline = refreshMs ? setTimeout(() => controller.abort(), 10_000) : undefined;
+      let status;
       try {
         const response = await fetch(path, { signal: controller.signal, cache: "no-store" });
-        if (signedInMode && response.status === 401 && !controller.signal.aborted) {
+        if (active !== controller) return;
+        status = response.status;
+        if (signedInMode && status === 401) {
           window.dispatchEvent(new Event("operator-session-ended"));
         }
-        if (!response.ok) throw new Error(String(response.status));
+        if (!response.ok) throw new Error(String(status));
         const data = await response.json();
         if (data.source !== "SIMULATED") throw new Error("Unexpected data source");
-        if (!controller.signal.aborted) setResult({ path, attempt, data });
+        if (active === controller) setResult({ path, attempt, data });
       } catch (error) {
-        if (!controller.signal.aborted) setResult({ path, attempt, failed: true, missing: error.message === "404" });
+        if (active !== controller) return;
+        // Keep a mounted detail form through temporary failures only. Denied or
+        // missing deployments must drop the previous snapshot immediately.
+        const temporary = refreshMs && (!status || status >= 500 || controller.signal.aborted ||
+          (status === 200 && error instanceof TypeError));
+        setResult(previous => ({ path, attempt, failed: true, missing: status === 404,
+          data: temporary && previous?.path === path ? previous.data : undefined }));
       } finally {
-        if (refreshMs && !controller.signal.aborted) timer = setTimeout(load, refreshMs);
+        clearTimeout(deadline);
+        if (active === controller) {
+          active = null;
+          if (refreshMs) timer = setTimeout(load, refreshMs);
+        }
       }
+    }
+    function stop() {
+      clearTimeout(timer);
+      active?.abort();
+      active = null;
+    }
+    function visibilityChanged() {
+      if (!document.hidden) return load();
+      stop();
+      // A background tab can outlive both the freshness window and access.
+      setResult(previous => previous && { ...previous, paused: true });
+    }
+    if (refreshMs) {
+      document.addEventListener("visibilitychange", visibilityChanged);
+      window.addEventListener("online", load);
     }
     load();
     return () => {
-      controller.abort();
-      clearTimeout(timer);
+      stop();
+      document.removeEventListener("visibilitychange", visibilityChanged);
+      window.removeEventListener("online", load);
     };
   }, [path, attempt, refreshMs]);
-  const current = result?.path === path && result?.attempt === attempt ? result : null;
-  return { ...current, retry: () => setAttempt(n => n + 1) };
+  const retry = () => setAttempt(n => n + 1);
+  if (!result || result.path !== path) return { retry };
+  const retrying = result.attempt !== attempt;
+  if (retrying && !(refreshMs && result.failed)) return { retry };
+  return { ...result, retrying, retry };
 }

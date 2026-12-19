@@ -42,7 +42,7 @@ export async function checkHistoryBrowser(origin, certFile, listen, directory, r
       const label = fresh ? 'Measured condition' : 'Last measured condition · stale reading';
       const checkFile = join(directory, 'check-recovery.js');
       await writeFile(checkFile, `async page => {
-        await page.clock.fastForward(60001);
+        await page.clock.fastForward(15001);
         await page.getByText('Online', {exact:true}).waitFor();
         await page.getByText('${label}', {exact:true}).waitFor();
         return "Verified recovery";

@@ -124,3 +124,16 @@ npm.cmd --prefix backend test
 ```
 
 For the optional configuration replay, also set `$env:ATLAG_ZIG` to the full path of Zig 0.14.1's executable before running the tests. The [operator checks](checks/operator-access.mjs) compile the host C++ adapter once and run the same 60% trace with two versions fetched over the device API. An omitted variable skips this C++ comparison. All device and account credentials belong to the temporary test database.
+
+## Measure alert display time
+
+With the same dependencies, OpenSSL and Edge installed, run the [item 11 check](checks/alert-display.test.mjs) from the repository root. The browser-enabled backend suite also includes this test.
+
+```powershell
+$env:ATLAG_BROWSER_CHECK = '1'
+node --test backend/checks/alert-display.test.mjs
+```
+
+The test creates a temporary database and signs in as an Officer. One of ten simulated installations runs the first five [shared observations](../contracts/fixtures/observations.json) through the compiled firmware rules on the workstation. The measurement clock preserves the fixture intervals and ends at test setup. Decision, receipt and browser timing use the workstation clock. No USB device or existing simulation database is needed.
+
+For Warning and Critical, the output gives decision and PostgreSQL receipt times in UTC, followed by elapsed milliseconds from the decision to the HTTPS acknowledgement and to the first browser check that sees each badge inside the viewport. The desktop task and phone detail checks use real timers without a manual refresh. The separate recovery test advances the browser clock. These loopback results exclude sensing, physical display response, LTE and field power policy.

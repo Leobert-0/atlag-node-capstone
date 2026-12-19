@@ -273,6 +273,13 @@ nav .selected {
   padding: 5px 8px;
   min-height: 36px;
 }
+.monitor-error {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--butter);
+}
+.monitor-error button { margin-top: 12px; }
 .page-title {
   display: flex;
   justify-content: space-between;

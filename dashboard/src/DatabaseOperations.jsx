@@ -26,9 +26,8 @@ export function DatabaseOperations({ page, node, dep, anchor, role, back }) {
   const validKey = [node, dep].every(value => typeof value === "string" && /^[A-Za-z0-9_-]{1,8}$/.test(value));
   const path = detail ? (validKey ? apiBase + "/deployments/" + node + "/" + dep : null)
     : apiBase + (signedInMode && page === "maintenance" ? "/maintenance" : "/overview");
-  const read = useDemoRead(path, 60_000);
+  const read = useDemoRead(path, 15_000);
   const data = read.data;
-  const sites = useMemo(() => data?.deployments?.map(row => asSite(row, role)) || [], [data, role]);
   useEffect(() => {
     if (!data?.deployment) return;
     document.title = data.deployment.site + " · Drainage Monitor";
@@ -37,10 +36,23 @@ export function DatabaseOperations({ page, node, dep, anchor, role, back }) {
   if (!path || read.missing) return <Panel title="Deployment unavailable">
     <p>No active simulated deployment matches this link.</p><a href={"#" + back}>Back to {back}</a>
   </Panel>;
-  if (read.failed) return <div role="alert"><p>Could not load monitoring data.</p>
-    <button onClick={read.retry}>Retry monitoring data</button></div>;
-  if (!data) return <p role="status">Loading monitoring data…</p>;
-  if (detail) {
+  const notice = read.failed ? <div role="alert" className="monitor-error">
+    <p>{data ? "Could not refresh monitoring data. Readings are hidden until the dashboard reconnects."
+      : "Could not load monitoring data."} Retrying automatically.</p>
+    <button disabled={read.retrying} onClick={read.retry}>{read.retrying ? "Retrying…" : "Retry monitoring data"}</button>
+  </div> : (!data || read.paused) && <p role="status">Loading monitoring data…</p>;
+  if (!data) return notice;
+  return <>
+    {notice}
+    <div hidden={read.failed || read.paused}>
+      <MonitoringView data={data} page={page} role={role} back={back} />
+    </div>
+  </>;
+}
+
+function MonitoringView({ data, page, role, back }) {
+  const sites = useMemo(() => data.deployments?.map(row => asSite(row, role)) || [], [data, role]);
+  if (page === "detail") {
     const site = { ...asSite(data.deployment), records: data.samples, transitions: data.transitions,
       actions: data.actions, settings: data.settings };
     return <Detail site={site} role={role} now={data.evaluated_at} back={back} database />;

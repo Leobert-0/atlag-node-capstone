@@ -6,6 +6,11 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 ## Current Status
 
+**Item 11 · Software alert delivery · 2026-12-19** · **Verified** on a workstation with synthetic observations. Warning and Critical appeared in the signed-in desktop task list and phone-sized detail view within 15.3 seconds of the simulated node decision. The [timing check](../backend/README.md#measure-alert-display-time) compares the compiled rules, stored payload and rendered result. The previous one-minute wait between reads could consume the entire [NFR-04](../docs/validation-plan.md#non-functional-requirements) budget before transport or rendering.
+
+- **Provisional** · Visible Overview, Maintenance and Node Detail screens wait 15 seconds between requests and stop a stalled request after 10 seconds. Returning to a tab or reconnecting triggers a read when idle. The one-minute device health scheduler and device sampling intervals are unchanged.
+- **Open** · Item 11 still needs a synchronized device-to-screen trial over LTE. The next software check can measure the same path with controlled transport delay and simultaneous operator sessions. Record connected timing separately from power suspension, missed transmissions and historical replay.
+
 **Items 07, 08 and 11 · Watchdog recovery · 2026-12-18** · Installed [0.7.0-bench](../edge/firmware/README.md#test-watchdog-recovery). **Verified** two automatic recoveries after a main task stall with three synthetic records pending. The board reported a task watchdog reset after 8.734 and 8.750 s over USB. Both runs retained the Critical record, completed delivery without duplicate effects and returned Undetermined until a fresh baseline supported Normal. See the [device QA log](#device-qa-log).
 
 - **Open · NFR-06 and FR-10** · The eight-second watchdog timeout is **Provisional**. Test physical camera and probe disconnections separately. Repeat the pending-record check across a controlled power interruption with the board powered down and back up by an operator. Keep field telemetry, JPEG durability and LTE recovery separate from USB replay.
@@ -89,6 +94,18 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](..
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Alert display and recovery · 2026-12-19
+
+**11, FR-12–15, NFR-04 preparation** · Codex, Windows, Node 24.11.1, npm 11.6.2, embedded PostgreSQL 18.7, Playwright Core 1.65.2, Edge 159.0.4402.55. The [test](../backend/checks/alert-display.test.mjs) ran five [shared records](../contracts/fixtures/observations.json) for SIM-01 / DEMO-A with the compiled WebAssembly monitor, 50 cm reference and initial thresholds. The acquisition times were shifted together to end at setup. The test used a temporary database and loopback HTTPS. Both signed-in Officer views were open before each decision. Elapsed time starts at the rule result and ends at the first browser check that found the badge inside the viewport. All four checks met the provisional 60 s target in this run.
+
+| Synthetic decision | Decision UTC | PostgreSQL receipt UTC | ACK (ms) | Overview 1440 × 900 (ms) | Detail 390 × 900 (ms) |
+|---|---|---|---:|---:|---:|
+| Warning · 25 cm | 05:30:00.338 | 05:30:00.344 | 7.8 | 15,077.3 | 15,071.9 |
+| Critical · 40 cm | 05:30:15.424 | 05:30:15.456 | 34.1 | 15,267.2 | 15,265.7 |
+
+- **Recovery** · After timing, advanced the browser clock to exercise a 503, manual retry, timeout, reconnect and hidden tab. The previous readings stayed hidden during failure. An unsaved note survived both failures, required review after the probe fault and disappeared on session denial. The new observation was Undetermined with Critical held. An earlier test arrangement placed the probe fault in the future. Anchoring the final sample at setup preserved the intended intervals and the existing future-record exclusion.
+- **Regression** · From the root with Git OpenSSL and `ATLAG_BROWSER_CHECK=1`, ran `npm.cmd --prefix backend test` (28 passed, physical USB test skipped). Passed `npm.cmd --prefix dashboard run build`, `node --test dashboard/checks/simulator.test.js` (3/3), `npm.cmd --prefix contracts test` (25/25), `python -m unittest discover -s edge/ml` (4/4) and `python -m unittest discover -s edge/firmware/tools` (10/10). For `python -m unittest discover -s edge/firmware/checks -v` (8/8), used the bench Python 3.12.5 environment with pyserial 3.5 because the default interpreter lacked that package. No board or field connection was used.
 
 ### Collection preparation · 2026-12-13
 
