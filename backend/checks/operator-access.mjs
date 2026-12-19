@@ -296,6 +296,22 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
           } else {
             assert.equal(await page.getByLabel('Officer note').count(), 0);
             assert.equal(await page.getByText('Review completed',{exact:true}).count(),0);
+            // A private image can expire or access can change after the
+            // detail response. Only temporary download failures offer retry.
+            const probe = await browserContext.newPage();
+            for (const status of [403, 404, 401]) {
+              await probe.route('**/v1/operator/evidence/*', route => route.fulfill({ status }), { times: 1 });
+              if (probe.url() === 'about:blank') await probe.goto(page.url());
+              else await probe.reload();
+              if (status === 401) {
+                await probe.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
+              } else {
+                await probe.locator('#evidence').getByText('Image unavailable.', { exact: true }).waitFor();
+                assert.equal(await probe.getByRole('button', { name: 'Retry image' }).count(), 0);
+              }
+              assert.equal(await probe.locator('#evidence img').count(), 0);
+            }
+            await probe.close();
           }
         }
         if (role === 'Viewer') {

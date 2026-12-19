@@ -6,6 +6,7 @@ import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import express from 'express';
@@ -14,7 +15,8 @@ import { chromium } from 'playwright-core';
 import { createApp } from '../app.mjs';
 import { initializeSimulation, loopbackCertificate } from '../live-workstation.mjs';
 import { migrate } from '../migrate.mjs';
-import { deliver } from '../simulation-feed.mjs';
+import { provisionAccount } from '../operator-auth.mjs';
+import { deliver, deliverEvidence, frame } from '../simulation-feed.mjs';
 import { listenLoopback, startPostgres } from '../workstation-postgres.mjs';
 import atlag from '../../contracts/fixtures/atlag.json' with { type: 'json' };
 import records from '../../contracts/fixtures/observations.json' with { type: 'json' };
@@ -23,12 +25,11 @@ import { sample } from '../../dashboard/src/monitorAdapter.js';
 const dashboard = fileURLToPath(new URL('../../dashboard/', import.meta.url));
 const node = 'SIM-01';
 const detail = '/deployments/' + node + '/DEMO-A';
+const browserCheck = { skip: process.env.ATLAG_BROWSER_CHECK !== '1' && 'Set ATLAG_BROWSER_CHECK=1 for Edge' };
 
 // Only the device's sample clock is accelerated. Use real HTTPS, database
 // receipts, browser timers and one host monotonic clock for elapsed times.
-test('NFR-04 workstation replay from firmware decision to signed-in dashboard', {
-  skip: process.env.ATLAG_BROWSER_CHECK !== '1' && 'Set ATLAG_BROWSER_CHECK=1 for Edge',
-}, async t => {
+async function setup(t, profile = 'fault') {
   const dir = await mkdtemp(join(tmpdir(), 'atlag-display-'));
   const web = join(dir, 'dashboard');
   let db, reader, ingest, server, browser;
@@ -64,35 +65,67 @@ test('NFR-04 workstation replay from firmware decision to signed-in dashboard', 
   // End the trace at startup so even the final probe fault is eligible for reads.
   const offset = Math.floor(Date.now() / 1000) * 1000 - Date.parse(records[4].ts);
   let previous;
-  async function send(i) {
-    const input = records[i];
+  const connection = { port, ca: tls.cert, key, jpeg: await readFile(join(dashboard, 'public/evidence-demo.jpg')) };
+  async function send(i, delayMs = 0) {
+    const [lat, lon] = atlag.sites[node];
+    const { record: input, reason } = frame({ node_id: node, dep: records[i].dep, lat, lon, profile,
+      step: i, sequence: records[i].id, due_at: new Date(Date.parse(records[i].ts) + offset) });
     const decision = sample(core, previous, { ...input, connected: true }, previous?.next_min ?? 0);
     const start = performance.now();
     const calculated = new Date().toISOString();
     previous = decision;
     assert.equal(decision.sent, 1);
-    const [lat, lon] = atlag.sites[node];
-    const record = { ...input, lat, lon, ts: new Date(Date.parse(input.ts) + offset).toISOString().replace('.000Z', 'Z') };
+    assert.equal(decision.usable, input.blockage);
+    const record = { ...input };
     for (const field of ['state', 'alert', 'rate_cm15', 'next_min', 'degraded']) {
       assert.equal(decision[field], input[field]);
       record[field] = decision[field];
     }
-    await deliver({ port, ca: tls.cert, key }, { record });
+    // Hold the outbound message before opening the HTTPS request. Include
+    // this wait in the display target, separately from the request duration.
+    if (delayMs) await delay(delayMs);
+    const held = performance.now() - start;
+    await deliver(connection, { record });
     const ack = performance.now() - start;
     const { rows: [stored] } = await db.pool.query(
       'SELECT payload,received_at FROM observations WHERE (node_id,dep,id)=($1,$2,$3)', [node, record.dep, record.id]);
     assert.deepEqual(stored.payload, record);
-    return { record, start, calculated, received: stored.received_at, ack };
+    return { record, reason, start, calculated, received: stored.received_at, ack, held };
   }
   await send(0);
   await send(1);
   browser = await chromium.launch({ channel: 'msedge', headless: true });
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
-  await context.route('https://tile.openstreetmap.org/**', route => route.abort());
-  const login = await context.request.post(origin + '/v1/operator/session', {
-    headers: { Origin: origin }, data: { username: 'officer', password: officer },
-  });
-  assert.equal(login.status(), 200);
+  async function signIn(role) {
+    const username = role.toLowerCase();
+    const password = role === 'Officer' ? officer : randomBytes(24).toString('hex');
+    if (role !== 'Officer') await provisionAccount(db.pool, username, role, password);
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    await context.route('https://tile.openstreetmap.org/**', route => route.abort());
+    const login = await context.request.post(origin + '/v1/operator/session', {
+      headers: { Origin: origin }, data: { username, password },
+    });
+    assert.equal(login.status(), 200);
+    assert.equal((await login.json()).role, role);
+    return context;
+  }
+  return { origin, signIn, send, upload: message => deliverEvidence(connection, message), pool: db.pool };
+}
+
+// Check the badge in the viewport without scrolling, reloading or advancing timers.
+async function visible(badge, start) {
+  await badge.waitFor({ timeout: 60_000 });
+  assert.ok(await badge.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return !document.hidden && box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth;
+  }));
+  const elapsed = performance.now() - start;
+  assert.ok(elapsed <= 60_000, 'Display exceeded 60 seconds: ' + elapsed + ' ms');
+  return elapsed;
+}
+
+test('NFR-04 workstation replay from firmware decision to signed-in dashboard', browserCheck, async t => {
+  const { origin, signIn, send } = await setup(t);
+  const context = await signIn('Officer');
   const desktop = await context.newPage();
   const phone = await context.newPage();
   await desktop.setViewportSize({ width: 1440, height: 900 });
@@ -102,15 +135,6 @@ test('NFR-04 workstation replay from firmware decision to signed-in dashboard', 
   const strip = phone.locator('.state-strip');
   await desktop.getByText('No open drainage alerts.', { exact: true }).waitFor();
   await strip.getByText('Normal', { exact: true }).waitFor();
-  // Check the badge in the viewport, without scrolling, reloading or advancing timers.
-  async function visible(badge, start) {
-    await badge.waitFor({ timeout: 60_000 });
-    assert.ok(await badge.evaluate(element => {
-      const box = element.getBoundingClientRect();
-      return !document.hidden && box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth;
-    }));
-    return performance.now() - start;
-  }
   for (const [i, label] of [[2, 'Warning'], [3, 'Critical']]) {
     const { record, start, calculated, received, ack } = await send(i);
     const [overviewMs, detailMs] = await Promise.all([
@@ -119,7 +143,6 @@ test('NFR-04 workstation replay from firmware decision to signed-in dashboard', 
     ]);
     t.diagnostic(`${label} decision ${calculated}, receipt ${received.toISOString()}, ACK ${ack.toFixed(1)} ms, ` +
       `desktop task ${overviewMs.toFixed(1)} ms, phone detail ${detailMs.toFixed(1)} ms`);
-    assert.ok(Math.max(overviewMs, detailMs) <= 60_000);
     assert.equal(await strip.locator('time').getAttribute('datetime'), record.ts);
     assert.equal(await strip.getByText(label, { exact: true }).count(), 2);
     await phone.getByText(record.level_cm + ' cm · ' + record.level_pct + '%', { exact: true }).waitFor();
@@ -129,6 +152,103 @@ test('NFR-04 workstation replay from firmware decision to signed-in dashboard', 
     await checkRecovery(phone, () => send(4));
   });
 });
+
+test('NFR-04 delayed telemetry and late evidence across three operator sessions', browserCheck, async t => {
+  const { origin, signIn, send, upload, pool } = await setup(t, 'camera');
+  async function open(role, width, path) {
+    const context = await signIn(role);
+    const page = await context.newPage();
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(origin + path);
+    return page;
+  }
+  const [officer, maintenance, viewer] = await Promise.all([
+    open('Officer', 1440, '/#detail/SIM-01/DEMO-A'),
+    open('Maintenance', 390, '/#detail/SIM-01/DEMO-A'),
+    open('Viewer', 1440, '/#overview'),
+  ]);
+  const readers = [officer, maintenance];
+  const condition = (page, label) => page.locator('.state-strip > div').first().getByText(label, { exact: true });
+  const task = viewer.locator('.task').filter({ hasText: 'SIM-01 · DEMO-A' });
+  await Promise.all(readers.map(page => condition(page, 'Normal').waitFor()));
+  await viewer.getByText('No open drainage alerts.', { exact: true }).waitFor();
+  const warning = await send(2);
+  const warningTimes = await Promise.all(readers.map(page => visible(condition(page, 'Warning'), warning.start)));
+  const overview = await viewer.request.get(origin + '/v1/operator/overview');
+  assert.equal(overview.status(), 200);
+  assert.deepEqual((await overview.json()).deployments, []);
+  assert.equal(await task.count(), 0);
+  for (const page of readers) await page.locator('#evidence').getByText('No image for this event').waitFor();
+  assert.equal(warning.reason, 'NEW_ALERT');
+  const imageRoute = '**/v1/operator/evidence/*';
+  const downloads = readers.map(page => page.waitForResponse(imageRoute));
+  await upload(warning);
+  const oldPhotos = await checkImages(readers, warning);
+  const oldUrls = (await Promise.all(downloads)).map(response => response.url());
+  assert.equal(oldUrls[0], oldUrls[1]);
+  t.diagnostic(`Warning decision ${warning.calculated}, receipt ${warning.received.toISOString()}, ` +
+    `ACK ${warning.ack.toFixed(1)} ms, Officer/Maintenance ${warningTimes.map(ms => ms.toFixed(1)).join('/')} ms`);
+
+  // Cross one complete refresh interval while Critical is still in transit.
+  const critical = await send(3, 18_000);
+  const times = await Promise.all([
+    ...readers.map(page => visible(condition(page, 'Critical'), critical.start)),
+    visible(task.getByText('Critical', { exact: true }), critical.start),
+  ]);
+  t.diagnostic(`Critical decision ${critical.calculated}, receipt ${critical.received.toISOString()}, ` +
+    `pre-send ${critical.held.toFixed(1)} ms, ACK ${critical.ack.toFixed(1)} ms, ` +
+    `Officer/Maintenance/Viewer ${times.map(ms => ms.toFixed(1)).join('/')} ms`);
+  assert.equal(critical.reason, 'ESCALATION');
+  for (const [i, page] of readers.entries()) {
+    const panel = page.locator('#evidence');
+    await panel.getByText('Earlier evidence', { exact: true }).waitFor();
+    assert.equal(await panel.locator('img').getAttribute('src'), oldPhotos[i]);
+    assert.equal(Date.parse(await panel.locator('time').getAttribute('datetime')), Date.parse(warning.record.ts));
+    assert.equal(await page.locator('.state-strip time').getAttribute('datetime'), critical.record.ts);
+  }
+  assert.equal(await maintenance.locator('#officer-note').count(), 0);
+  const note = officer.getByLabel('Officer note');
+  await note.fill('Check the new image');
+  await officer.route(imageRoute, route => route.fulfill({ status: 503 }), { times: 1 });
+  await maintenance.route(imageRoute, () => {}, { times: 1 });
+  const cancelled = maintenance.waitForEvent('requestfailed', request => request.url().includes('/v1/operator/evidence/'));
+  await upload(critical);
+  await upload(critical); // Replaying the same JPEG must preserve its association.
+  const { rows } = await pool.query('SELECT id, reason, evidence_ref FROM event_evidence ORDER BY id');
+  assert.deepEqual(rows.map(({ id, reason }) => ({ id, reason })),
+    [warning, critical].map(({ record, reason }) => ({ id: record.id, reason })));
+  assert.equal(oldUrls[0], origin + '/v1/operator/evidence/' + rows[0].evidence_ref);
+  const newUrl = origin + '/v1/operator/evidence/' + rows[1].evidence_ref;
+  await Promise.all(readers.map(async page => {
+    const panel = page.locator('#evidence');
+    await panel.getByText('Record ' + critical.record.id + ' · ESCALATION').waitFor();
+    assert.equal(await panel.locator('img:visible').count(), 0);
+    const retry = panel.getByRole('button', { name: 'Retry image' });
+    await retry.waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const downloaded = page.waitForResponse(newUrl);
+    await retry.click();
+    assert.equal((await downloaded).status(), 200);
+  }));
+  assert.equal((await cancelled).url(), newUrl);
+  await checkImages(readers, critical);
+  assert.equal(await note.inputValue(), 'Check the new image');
+  assert.equal((await viewer.request.get(newUrl)).status(), 403);
+  assert.equal(await viewer.locator('#evidence').count(), 0);
+});
+
+async function checkImages(pages, { record, reason }) {
+  return Promise.all(pages.map(async page => {
+    const panel = page.locator('#evidence');
+    await panel.getByText('Record ' + record.id + ' · ' + reason).waitFor();
+    await panel.getByText('Event evidence', { exact: true }).waitFor();
+    assert.equal(Date.parse(await panel.locator('time').getAttribute('datetime')), Date.parse(record.ts));
+    const image = panel.locator('img');
+    await image.waitFor();
+    assert.ok(await image.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
+    return image.getAttribute('src');
+  }));
+}
 
 async function checkRecovery(page, sendFault) {
   page.setDefaultTimeout(7000);

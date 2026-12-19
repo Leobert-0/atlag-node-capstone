@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Activity,
   Camera,
@@ -88,6 +88,58 @@ function Trend({ records, settings }) {
     </>
   );
 }
+// Remount for each evidence reference so a slow previous photo cannot
+// appear under the next record's capture time and classification.
+function EvidenceImage({ url }) {
+  const [attempt, setAttempt] = useState(0);
+  const [photo, setPhoto] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    let disposed = false, src;
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    async function load() {
+      try {
+        const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
+        if (disposed) return;
+        if (response.status === 401) {
+          window.dispatchEvent(new Event("operator-session-ended"));
+          return;
+        }
+        if ([403, 404].includes(response.status)) {
+          setPhoto({ unavailable: true });
+          return;
+        }
+        if (!response.ok) throw new Error("Image request failed");
+        const jpeg = await response.blob();
+        if (disposed) return;
+        if (jpeg.type !== "image/jpeg") throw new Error("Unexpected evidence type");
+        src = URL.createObjectURL(jpeg);
+        setPhoto({ src });
+      } catch {
+        if (!disposed) setPhoto({ failed: true });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    load();
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      controller.abort();
+      if (src) URL.revokeObjectURL(src);
+    };
+  }, [url, attempt]);
+  if (!photo) return <span role="status">Loading verification image…</span>;
+  if (photo.unavailable) return <span role="status">Image unavailable.</span>;
+  if (photo.failed) return <>
+    <Camera size={28} />
+    <span role="status">Could not load the verification image.</span>
+    <button type="button" onClick={() => { setPhoto(null); setAttempt(n => n + 1); }}>Retry image</button>
+  </>;
+  return <img src={photo.src} alt="Simulated drainage channel at the event capture time"
+    onError={() => setPhoto({ failed: true })} />;
+}
+
 const faults = {
   CAM_FAULT: "Camera fault",
   PROBE_INVALID: "Invalid probe reading",
@@ -98,7 +150,6 @@ const faults = {
 };
 export function Detail({ site: s, now, role, back, ack, onAck, database = false }) {
   const [note, setNote] = useState("");
-  const [failedImage, setFailedImage] = useState(null);
   const r = s.latest;
   if (!r) return <>
     <a className="back" href={"#" + back}><ArrowLeft size={15} />Back to {back}</a>
@@ -198,13 +249,12 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
           <Panel title="Verification image" icon={Camera}>
             {database && image ? (
               <div className="no-image">
-                {image.url && failedImage !== image.url
-                  ? <img src={image.url} alt="Simulated drainage channel at the event capture time"
-                      onError={() => setFailedImage(image.url)} />
+                {image.url
+                  ? <EvidenceImage key={image.url} url={image.url} />
                   : <Camera size={28} />}
                 <strong>{Date.parse(image.at) < Date.parse(r.ts) ? "Earlier evidence" : "Event evidence"}</strong>
                 <Time value={image.at} />
-                {image.url ? failedImage === image.url && <span>Image unavailable.</span> :
+                {!image.url &&
                   <span>{image.status === "EXPIRED" ? "Evidence expired" : "Image reference available · metadata only"}</span>}
                 <small>Record {image.id} · {image.reason}</small>
                 {image.conf != null && <small><Blockage record={image} /> · {Math.round(image.conf * 100)}% model score</small>}

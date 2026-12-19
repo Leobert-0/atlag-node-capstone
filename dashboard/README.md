@@ -45,6 +45,8 @@ Overview, Maintenance and Node Detail check for updates 15 seconds after each re
 
 An Officer note stays in memory through a temporary connection or server failure on the same detail page. If the record changes, review the new reading before using the draft. Leaving the page, reloading or losing access discards unsaved notes.
 
+In **Node Detail**, the verification image has its own capture time and record ID. **Earlier evidence** can remain visible while a newer measurement is already on screen. If the linked photo fails to load or takes longer than 10 seconds, use **Retry image**. This reloads only that photo, preserving the current reading and any officer draft. Image access remains limited to Officer and Maintenance accounts.
+
 ## Device simulator
 
 Open **Device simulator** in the synthetic data strip or go to `#simulator` on the preview. On the signed-in service, use the Administrator account. The simulated node starts with two 12 cm readings 15 minutes apart. The default step advances 15 minutes to make fixed-window experiments easy. Choose **Scheduled** to follow the node's next interval instead. A missing exact baseline leaves the change unavailable.

@@ -65,7 +65,11 @@ function put({ port, ca, key }, record, part, body, metadata = {}) {
 
 export async function deliver(connection, { record, reason }) {
   await put(connection, record, 'telemetry', encodeObservation(record));
-  if (reason) await put(connection, record, 'evidence', connection.jpeg,
+  if (reason) await deliverEvidence(connection, { record, reason });
+}
+
+export function deliverEvidence(connection, { record, reason }) {
+  return put(connection, record, 'evidence', connection.jpeg,
     { 'X-Captured-At': record.ts, 'X-Event-Reason': reason });
 }
 
