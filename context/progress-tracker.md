@@ -6,6 +6,8 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 ## Current Status
 
+**Item 06 · Collection preparation · 2026-12-13** · The [site request, private registers and provisional reviewer guide](../docs/collection/README.md) are ready for team review. Site authorization remains **Open**. No request has been sent and no study photographs have been collected in this step.
+
 **Item 06 update · 2026-12-13** · The [photo labeling workspace](../docs/photo-labeling.md) now supports batch import from a single session and one-at-a-time independent review on a shared private network. **Verified** with synthetic inputs and concurrent clients on one Windows host. **Open** for a second physical device, site permission, approved retention, labeling examples and authorized local originals. Item 15 remains in progress.
 
 **Workstation update · 2026-12-12** · The [three hardware-free priorities](#hardware-free-priorities) now have software checks. The [Atlag street map](../dashboard/README.md#atlag-street-map) uses illustrative locations for new demonstrations. Existing installations retain their coordinates under **All sites**.
@@ -49,6 +51,12 @@ Host checks used Windows PowerShell, Node.js 24.11.1, npm 11.6.2 and the [contra
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Collection preparation · 2026-12-13
+
+- **06, FR-03 and NFR-01/13 preparation.** Compared the request scope, independent reviews and boundary cases with Chapter 2 §2.7.5 and Table 2.26. The first request covers handheld reference stills only. Keep public image use, equipment installation and changes of scope separate. The 10% and 50% boundary cases remain **Provisional** pending agreement on examples and the site reference.
+- Verified the [private-copy procedure](../docs/collection/README.md#maintain-a-private-record) on Windows PowerShell. Python CSV checks found unique headers and no records in all three templates. Nine shared session fields match the upload validator. Each photo retains its own capture time in the app. Checked working copies with `git check-ignore`. Inspected all four pages of the unsigned local Word packet using the alternate document renderer. No identifying records belong in the repository.
+- **Open.** Agree authorized sites, allowed dates, roster, storage, deadlines and deletion procedure with the responsible parties. Confirm a second physical device can join the practice session. Freeze the labeling guide with private calibration examples before studying original photographs. The workspace does not verify signatures, enforce visit dates or automate training-copy deletion.
 
 ### Photo labeling · 2026-12-13
 
