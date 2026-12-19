@@ -1,0 +1,210 @@
+{
+  "status": "Provisional",
+  "asOf": "2026-12-13",
+  "phpPerUsd": 64.067,
+  "fxDate": "2026-12-11",
+  "fxSource": "https://www.bsp.gov.ph/Lists/RERB/Attachments/2416/11Dec2026.pdf",
+  "ceilingPhp": 10000,
+  "monthlyMB": 50,
+  "packMB": 2000,
+  "unit": [
+    {
+      "group": "processor",
+      "item": "DFR0975 V1.0 · FireBeetle 2 ESP32-S3",
+      "qty": 1,
+      "price": 1226.84,
+      "currency": "PHP",
+      "basis": "listing",
+      "source": "https://www.digikey.ph/en/products/detail/dfrobot/DFR0975/20500154"
+    },
+    {
+      "group": "camera",
+      "item": "OV2640 + flex · DFR0975 bundle",
+      "qty": 1,
+      "price": 0,
+      "currency": "PHP",
+      "basis": "bundled"
+    },
+    {
+      "group": "probe_and_marker",
+      "item": "JSN-SR04T V3.0 + transducer",
+      "qty": 1,
+      "price": 220,
+      "currency": "PHP",
+      "basis": "listing",
+      "source": "https://fulabs.ph/products/1pcs-waterproof-ultrasonic-module-jsn-sr04t-aj-sr04m-water-proof-integrated-distance-measuring-transducer-sensor-for-arduino"
+    },
+    {
+      "group": "probe_and_marker",
+      "item": "Graduated water reference",
+      "qty": 1,
+      "price": 120,
+      "currency": "PHP",
+      "basis": "allowance"
+    },
+    {
+      "group": "modem_and_antenna",
+      "item": "A7670E Cat-1 HAT 20049 + antenna",
+      "qty": 1,
+      "price": 29.99,
+      "currency": "USD",
+      "basis": "listing",
+      "source": "https://www.waveshare.com/product/iot-communication/long-range-wireless/4g-gsm-gprs/a7670e-cat-1-hat.htm"
+    },
+    {
+      "group": "modem_and_antenna",
+      "item": "Antenna feedthrough + RF adapter",
+      "qty": 1,
+      "price": 200,
+      "currency": "PHP",
+      "basis": "allowance"
+    },
+    {
+      "group": "modem_and_antenna",
+      "item": "Prepaid SIM only",
+      "qty": 1,
+      "price": 50,
+      "currency": "PHP",
+      "basis": "allowance"
+    },
+    {
+      "group": "solar_panel",
+      "item": "WELIBA 6 V / 5 W raw DC panel",
+      "qty": 1,
+      "price": 264,
+      "currency": "PHP",
+      "basis": "listing",
+      "source": "https://www.lazada.com.ph/tag/6v-5w-solar-panel/"
+    },
+    {
+      "group": "charger",
+      "item": "CN3791 6 V input · 1S charger",
+      "qty": 1,
+      "price": 161,
+      "currency": "PHP",
+      "basis": "listing",
+      "source": "https://fulabs.ph/products/cn3791-mppt-solar-panel-3-7v-4-2v-dc-dc-regulator-controller-module-6v-9v-12v-2a"
+    },
+    {
+      "group": "protected_battery",
+      "item": "Protected 1S2P pack · 6 Ah, 6 A target",
+      "qty": 1,
+      "price": 1400,
+      "currency": "PHP",
+      "basis": "allowance"
+    },
+    {
+      "group": "regulators_switches_and_wiring",
+      "item": "Pololu S9V11E2F5 · logic rail",
+      "qty": 1,
+      "price": 4.95,
+      "currency": "USD",
+      "basis": "listing",
+      "source": "https://www.pololu.com/product/5713"
+    },
+    {
+      "group": "regulators_switches_and_wiring",
+      "item": "Pololu U3V70F5 · LTE rail",
+      "qty": 1,
+      "price": 25.95,
+      "currency": "USD",
+      "basis": "listing",
+      "source": "https://www.pololu.com/product/2891"
+    },
+    {
+      "group": "regulators_switches_and_wiring",
+      "item": "TPS22975DSGT switch IC · alternate",
+      "qty": 2,
+      "price": 72.75,
+      "currency": "PHP",
+      "basis": "listing",
+      "source": "https://www.digikey.ph/en/products/detail/texas-instruments/TPS22975DSGR/6137293"
+    },
+    {
+      "group": "regulators_switches_and_wiring",
+      "item": "Carrier PCB, assembly + passives",
+      "qty": 1,
+      "price": 500,
+      "currency": "PHP",
+      "basis": "allowance"
+    },
+    {
+      "group": "regulators_switches_and_wiring",
+      "item": "Fuse, connectors + rated harness",
+      "qty": 1,
+      "price": 280,
+      "currency": "PHP",
+      "basis": "allowance"
+    },
+    {
+      "group": "power_monitor",
+      "item": "INA219 · load and panel",
+      "qty": 2,
+      "price": 200,
+      "currency": "PHP",
+      "basis": "listing",
+      "source": "https://makerlab.ph/products/ina219-high-side-dc-current-sensor-breakout-2"
+    },
+    {
+      "group": "power_monitor",
+      "item": "External 10 mΩ load shunt + terminals",
+      "qty": 1,
+      "price": 120,
+      "currency": "PHP",
+      "basis": "allowance"
+    },
+    {
+      "group": "storage",
+      "item": "Internal flash · DFR0975 bundle",
+      "qty": 1,
+      "price": 0,
+      "currency": "PHP",
+      "basis": "bundled"
+    },
+    {
+      "group": "enclosure_and_fittings",
+      "item": "RS PRO 197-2011 · clear lid, IP65",
+      "qty": 1,
+      "price": 2944.85,
+      "currency": "PHP",
+      "basis": "listing",
+      "source": "https://ph.rs-online.com/web/p/general-purpose-enclosures/1972011"
+    },
+    {
+      "group": "enclosure_and_fittings",
+      "item": "Glands, seals + standoffs",
+      "qty": 1,
+      "price": 250,
+      "currency": "PHP",
+      "basis": "allowance"
+    },
+    {
+      "group": "mounts_and_shield",
+      "item": "Box, probe and panel brackets + hood",
+      "qty": 1,
+      "price": 550,
+      "currency": "PHP",
+      "basis": "allowance"
+    }
+  ],
+  "monthly": [
+    {
+      "group": "mobile_data",
+      "item": "Smart Magic Data 99 · 2 GB pack",
+      "qty": 1,
+      "price": 99,
+      "currency": "PHP",
+      "basis": "listing",
+      "source": "https://store.smart.com.ph/smart-prepaid/magic-data-99/1600822229.html"
+    },
+    {
+      "group": "hosting",
+      "item": "DigitalOcean Basic · 1 GiB VPS",
+      "qty": 1,
+      "price": 6,
+      "currency": "USD",
+      "basis": "listing",
+      "source": "https://www.digitalocean.com/pricing/droplets"
+    }
+  ]
+}

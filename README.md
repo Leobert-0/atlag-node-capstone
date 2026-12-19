@@ -61,6 +61,10 @@ To try both roles in the same database, start the demo with `npm.cmd --prefix ba
 
 Use synthetic notes and credentials. Type `q` and press Enter in the terminal to close the demo and discard the temporary database, including all changes. The [operator access contract](docs/telemetry-contract.md#signed-in-operator-api) lists permissions for all four roles.
 
+## Plan the field prototype
+
+The [Design 3 parts list](docs/hardware/README.md) includes public price references, monthly costs and a supplier checklist. Review the [power and signal diagrams](docs/hardware/wiring.md) before selecting a board revision. Run `node contracts/evaluation/parts.mjs` for the provisional estimate. Physical compatibility and delivered prices remain open.
+
 ## Compare Design 3 and rehearse the first-use trial
 
 After installing the contract dependencies, run these commands from the repository root.

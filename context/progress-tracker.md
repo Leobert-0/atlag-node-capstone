@@ -6,6 +6,12 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 ## Current Status
 
+**Items 05, 08, 14 and 15 · Hardware planning · 2026-12-13** · The [Design 3 BOM](../docs/hardware/README.md) and [wiring review](../docs/hardware/wiring.md) are ready for supplier and engineering review. **Provisional** at ₱12,733.23 per node, ₱2,733.23 above the ceiling before delivery and extra tax. This includes ₱3,470 in allowances. The service scenario averages ₱386.88/month. **Open** for dated quotes, client review and hardware trials. Keep the Chapter 3 midpoint unchanged.
+
+- **Design discrepancies** · Chapter 2 Figure 2.8 and Tables 2.11–2.12 assume separate switched camera power and direct battery feed for a bare LTE modem. The proposed DFR0975 V1.0.0 uses AXP313A camera outputs, internal flash, onboard GPIO45/46 camera connections and a 5 V input. The A7670E carrier needs a separate switched 5 V supply. Verify revision, off-state leakage, boot straps, bands, pulse timing, divider levels, charging protection and pack current capability before approval. Recalculate autonomy after measuring these conversions and sleep.
+- **Verified on Windows** · Node 24.11.1 ran `node contracts/evaluation/parts.mjs` against the dated public price plan. `npm.cmd --prefix contracts test` passed 25/25 including pin conflicts, header assignments, cost coverage and monthly separation. `python -m unittest discover -s edge/firmware/tools` passed 10/10 on Python 3.12.5. `node contracts/evaluation/compare.mjs --costs contracts/evaluation/costs.json` still reports 12 hardware and two monthly records missing. The local editable workbook is under `private/hardware/`. Tests cover planning data only.
+- **Next** · Request delivered prices for the enclosure and LTE converter targeting ₱1,874.16 combined if other inputs hold. Confirm controller and probe revisions, power path and site band support. FR-01–11 and NFR-01–04/07–10/14/16 still require the applicable bench, field or cost evidence.
+
 **Item 06 · Collection preparation · 2026-12-13** · The [site request, private registers and provisional reviewer guide](../docs/collection/README.md) are ready for team review. Site authorization remains **Open**. No request has been sent and no study photographs have been collected in this step.
 
 **Item 06 update · 2026-12-13** · The [photo labeling workspace](../docs/photo-labeling.md) now supports batch import from a single session and one-at-a-time independent review on a shared private network. **Verified** with synthetic inputs and concurrent clients on one Windows host. **Open** for a second physical device, site permission, approved retention, labeling examples and authorized local originals. Item 15 remains in progress.
@@ -187,7 +193,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-13 | [Image access, hold and purge](../backend/checks/demo-reads.mjs) | Authorized ROI, private review procedures and production retention |
 | NFR-14 | [Audited settings and revision replay](../backend/checks/operator-access.mjs) | Device adoption and physical replacement demonstration |
 | NFR-15 | [Ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) through [monitoring](../dashboard/checks/database-monitoring.js) | **Verified** for simulation. Field scope remains one prototype. |
-| NFR-16 | [Itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
+| NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log
 
