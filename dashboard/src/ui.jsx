@@ -32,6 +32,11 @@ export function Badge({ code }) {
     </span>
   );
 }
+export function AppliedRevision({ version, applied }) {
+  if (applied == null) return <span>Applied revision unreported</span>;
+  return <span>Latest reading used revision {applied}{applied !== version && " · Awaiting updated reading"}</span>;
+}
+
 export function SiteName({ site }) {
   return (
     <>

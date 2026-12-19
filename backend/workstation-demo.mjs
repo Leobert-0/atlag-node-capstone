@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import express from 'express';
 import { Pool } from 'pg';
-import { encodeObservation } from 'atlag-telemetry-contract';
+import { encodeObservation, encodeEvidenceStatus } from 'atlag-telemetry-contract';
+import reports from '../contracts/fixtures/evidence-status.json' with { type: 'json' };
 import samples from '../contracts/fixtures/observations.json' with { type: 'json' };
 import atlag from '../contracts/fixtures/atlag.json' with { type: 'json' };
 import { registerDemo } from './demo-registry.mjs';
@@ -39,13 +40,18 @@ async function seed(pool) {
     const [lat, lon] = atlag.sites[node];
     const dep = samples[0].dep;
     await pool.query('UPDATE deployments SET site=$1,lat=$2,lon=$3 WHERE node_id=$4', [name,lat,lon,node]);
-    async function save(sample, receipt = sample.ts) {
+    async function save(sample, receipt = sample.ts, report = reports.legacy) {
       const record = { ...sample, node_id: node, lat, lon };
       const key = [node, record.dep, record.id];
       await commitPart(pool, key, 'telemetry', record, sha256(encodeObservation(record)));
       await pool.query('UPDATE observations SET received_at=$4 WHERE (node_id,dep,id)=($1,$2,$3)', [...key, receipt]);
+      if (report) {
+        await commitPart(pool, key, 'evidence-status', report.status, sha256(encodeEvidenceStatus(report)));
+        await pool.query('UPDATE evidence_reports SET received_at=$4 WHERE (node_id,dep,id)=($1,$2,$3)', [...key, receipt]);
+      }
       await pool.query('UPDATE nodes SET last_contact_at=$2 WHERE node_id=$1', [node, receipt]);
     }
+    const warning = { ...samples[2], q: [], blockage: 'PARTIAL', conf: .91 };
     if (i === 0) {
       await pool.query('UPDATE deployments SET start_at=$2 WHERE node_id=$1', [node, at('09:00')]);
       await pool.query(`INSERT INTO deployments SELECT node_id,'DEMO-OLD','Former inlet',lat,lon,
@@ -54,16 +60,17 @@ async function seed(pool) {
       await save({ ...samples[1], dep: 'DEMO-OLD', ts: at('08:00') });
       for (const r of samples.slice(0, 5)) await save(r);
     } else if (i === 1) {
-      const warning = { ...samples[2], q: [], blockage: 'PARTIAL', conf: .91 };
-      await save(warning);
+      await save(warning, warning.ts, reports.expected);
       await commitPart(pool, [node, dep, warning.id], 'evidence',
         { bytes: jpeg, capturedAt: warning.ts, reason: 'NEW_ALERT' }, sha256(jpeg));
       await pool.query('UPDATE event_evidence SET received_at=$2 WHERE node_id=$1', [node, at('10:16')]);
-      await save({ ...warning, id: 'repeat', ts: at('10:24') });
+      await save({ ...warning, id: 'repeat', ts: at('10:24') }, at('10:24'), reports.noPhoto);
     } else if (i === 2) {
       await save({ ...samples[1], ts: at('08:45') }, at('10:24'));
     } else if (i === 3) {
       await save({ ...samples[1], ts: at('08:45') });
+    } else if (i === 4 || i === 5) {
+      await save(warning, warning.ts, i === 4 ? reports.expected : reports.abandoned);
     } else if (i < 9) {
       await save({ ...samples[1], ts: at('10:22') });
     }
@@ -101,7 +108,8 @@ try {
   const clock = live ? () => new Date() : () => new Date(timeOrigin + Date.now() - started);
   const app = express();
   if (signedIn) {
-    app.use('/v1/operator', operatorAuth(reader), demoReads(reader, clock, { authenticated: true }));
+    app.use('/v1/operator', operatorAuth(reader), demoReads(reader, clock,
+      { authenticated: true, provisionToken: simulation?.provisionToken }));
     app.get('/evidence-demo.jpg', (req, res) => res.sendStatus(404));
   } else app.use('/v1/demo', demoReads(reader, clock));
   app.use(express.static(web));

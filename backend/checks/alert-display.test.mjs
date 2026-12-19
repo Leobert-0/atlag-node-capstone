@@ -16,7 +16,8 @@ import { createApp } from '../app.mjs';
 import { initializeSimulation, loopbackCertificate } from '../live-workstation.mjs';
 import { migrate } from '../migrate.mjs';
 import { provisionAccount } from '../operator-auth.mjs';
-import { deliver, deliverEvidence, frame } from '../simulation-feed.mjs';
+import { deliverReading, deliverEvidence, reportEvidence, frame } from '../simulation-feed.mjs';
+import reports from '../../contracts/fixtures/evidence-status.json' with { type: 'json' };
 import { listenLoopback, startPostgres } from '../workstation-postgres.mjs';
 import atlag from '../../contracts/fixtures/atlag.json' with { type: 'json' };
 import records from '../../contracts/fixtures/observations.json' with { type: 'json' };
@@ -85,7 +86,7 @@ async function setup(t, profile = 'fault') {
     // this wait in the display target, separately from the request duration.
     if (delayMs) await delay(delayMs);
     const held = performance.now() - start;
-    await deliver(connection, { record });
+    await deliverReading(connection, { record, reason, version:0 });
     const ack = performance.now() - start;
     const { rows: [stored] } = await db.pool.query(
       'SELECT payload,received_at FROM observations WHERE (node_id,dep,id)=($1,$2,$3)', [node, record.dep, record.id]);
@@ -108,7 +109,8 @@ async function setup(t, profile = 'fault') {
     assert.equal((await login.json()).role, role);
     return context;
   }
-  return { origin, signIn, send, upload: message => deliverEvidence(connection, message), pool: db.pool };
+  return { origin, signIn, send, upload: message => deliverEvidence(connection, message),
+    failUpload: message => reportEvidence(connection, message.record, reports.abandoned), pool: db.pool };
 }
 
 // Check the badge in the viewport without scrolling, reloading or advancing timers.
@@ -135,6 +137,7 @@ test('NFR-04 workstation replay from firmware decision to signed-in dashboard', 
   const strip = phone.locator('.state-strip');
   await desktop.getByText('No open drainage alerts.', { exact: true }).waitFor();
   await strip.getByText('Normal', { exact: true }).waitFor();
+  await phone.getByText('Latest reading used revision 0').waitFor();
   for (const [i, label] of [[2, 'Warning'], [3, 'Critical']]) {
     const { record, start, calculated, received, ack } = await send(i);
     const [overviewMs, detailMs] = await Promise.all([
@@ -154,7 +157,7 @@ test('NFR-04 workstation replay from firmware decision to signed-in dashboard', 
 });
 
 test('NFR-04 delayed telemetry and late evidence across three operator sessions', browserCheck, async t => {
-  const { origin, signIn, send, upload, pool } = await setup(t, 'camera');
+  const { origin, signIn, send, upload, failUpload, pool } = await setup(t, 'camera');
   async function open(role, width, path) {
     const context = await signIn(role);
     const page = await context.newPage();
@@ -171,6 +174,7 @@ test('NFR-04 delayed telemetry and late evidence across three operator sessions'
   const condition = (page, label) => page.locator('.state-strip > div').first().getByText(label, { exact: true });
   const task = viewer.locator('.task').filter({ hasText: 'SIM-01 · DEMO-A' });
   await Promise.all(readers.map(page => condition(page, 'Normal').waitFor()));
+  for (const page of readers) await page.locator('#evidence').getByText('No photo planned').waitFor();
   await viewer.getByText('No open drainage alerts.', { exact: true }).waitFor();
   const warning = await send(2);
   const warningTimes = await Promise.all(readers.map(page => visible(condition(page, 'Warning'), warning.start)));
@@ -178,7 +182,7 @@ test('NFR-04 delayed telemetry and late evidence across three operator sessions'
   assert.equal(overview.status(), 200);
   assert.deepEqual((await overview.json()).deployments, []);
   assert.equal(await task.count(), 0);
-  for (const page of readers) await page.locator('#evidence').getByText('No image for this event').waitFor();
+  for (const page of readers) await page.locator('#evidence').getByText('Photo upload pending').waitFor();
   assert.equal(warning.reason, 'NEW_ALERT');
   const imageRoute = '**/v1/operator/evidence/*';
   const downloads = readers.map(page => page.waitForResponse(imageRoute));
@@ -199,8 +203,11 @@ test('NFR-04 delayed telemetry and late evidence across three operator sessions'
     `pre-send ${critical.held.toFixed(1)} ms, ACK ${critical.ack.toFixed(1)} ms, ` +
     `Officer/Maintenance/Viewer ${times.map(ms => ms.toFixed(1)).join('/')} ms`);
   assert.equal(critical.reason, 'ESCALATION');
+  await failUpload(critical);
   for (const [i, page] of readers.entries()) {
     const panel = page.locator('#evidence');
+    await panel.getByText('Photo upload failed').waitFor();
+    assert.equal(await panel.getByRole('button', { name: 'Retry image' }).count(), 0);
     await panel.getByText('Earlier evidence', { exact: true }).waitFor();
     assert.equal(await panel.locator('img').getAttribute('src'), oldPhotos[i]);
     assert.equal(Date.parse(await panel.locator('time').getAttribute('datetime')), Date.parse(warning.record.ts));
@@ -225,6 +232,7 @@ test('NFR-04 delayed telemetry and late evidence across three operator sessions'
     assert.equal(await panel.locator('img:visible').count(), 0);
     const retry = panel.getByRole('button', { name: 'Retry image' });
     await retry.waitFor();
+    assert.equal(await panel.getByText('Photo upload failed').count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const downloaded = page.waitForResponse(newUrl);
     await retry.click();

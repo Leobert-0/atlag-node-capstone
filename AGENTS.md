@@ -23,6 +23,7 @@ All paths below are relative to the repository root.
 | When | Read |
 |---|---|
 | Every session | [Project overview](context/project-overview.md), [progress tracker](context/progress-tracker.md), then the active item in the [build plan](context/build-plan.md) |
+| Software work | Read the [software roadmap](context/software-roadmap.md) and resume the SW milestone in the [software handoff](context/progress-tracker.md#software-handoff). Keep its checklist and handoff current alongside the dated evidence. |
 | Before changing a boundary, dependency or implementation | [Architecture](context/architecture.md), [code standards](context/code-standards.md) and the relevant entry in [library docs](context/library-docs.md) |
 | `dashboard/` | [UI rules](context/ui-rules.md), [UI tokens](context/ui-tokens.md), [component registry](context/ui-registry.md) and the read model in the [telemetry contract](docs/telemetry-contract.md). Match Chapter 2, Figures 2.19–2.23. |
 | `backend/` | [Telemetry contract](docs/telemetry-contract.md), architecture sections on data and access, and FR-08 through FR-17 in the [validation plan](docs/validation-plan.md) |

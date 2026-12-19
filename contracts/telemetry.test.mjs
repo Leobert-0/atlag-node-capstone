@@ -3,7 +3,21 @@ import assert from 'node:assert/strict';
 import samples from './fixtures/observations.json' with { type: 'json' };
 import scenarios from './fixtures/delivery.json' with { type: 'json' };
 import schema from './telemetry-v1.schema.json' with { type: 'json' };
-import { encodeFixture, numberTokenLimit, payloadLimit } from './fixture-wire.mjs';
+import reports from './fixtures/evidence-status.json' with { type: 'json' };
+import { encodeFixture, numberTokenLimit, payloadLimit, encodeEvidenceStatus, evidenceStatusLimit } from './fixture-wire.mjs';
+
+test('optional evidence reports are bounded and only the server can confirm delivery or expiry', t => {
+  for (const report of [reports.expected, reports.noPhoto, reports.abandoned]) {
+    const body = encodeEvidenceStatus(report);
+    assert.deepEqual(JSON.parse(body), report);
+    assert.ok(Buffer.byteLength(body) <= evidenceStatusLimit);
+    t.diagnostic(`${report.status} ${Buffer.byteLength(body)} bytes`);
+  }
+  for (const report of [reports.legacy, {}, { ...reports.expected, v: 2 }, { ...reports.expected, id: 'x' },
+    ...['UNKNOWN', 'AVAILABLE', 'EXPIRED', 'UNAVAILABLE'].map(status => ({ v: 1, status }))]) {
+    assert.throws(() => encodeEvidenceStatus(report));
+  }
+});
 
 test('synthetic wire bodies have unique replay keys and round-trip without loss', t => {
   const keys = new Set();

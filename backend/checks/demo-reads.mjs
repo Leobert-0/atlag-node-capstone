@@ -12,6 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import records from '../../contracts/fixtures/observations.json' with { type: 'json' };
 import delivery from '../../contracts/fixtures/delivery.json' with { type: 'json' };
+import reports from '../../contracts/fixtures/evidence-status.json' with { type: 'json' };
 
 const iso = stamp => new Date(stamp).toISOString();
 
@@ -218,6 +219,7 @@ export async function checkDemoReads(t, { pool, put, tokens, tls, listen, ingest
     }
     const photo = (await get('/v1/demo/deployments/PHOTO/DEMO-A')).json();
     assert.equal(photo.deployment.evidence.status, 'AVAILABLE');
+    assert.equal(photo.deployment.evidence_status, 'UNKNOWN');
     assert.deepEqual([photo.deployment.evidence.blockage, photo.deployment.evidence.conf], ['PARTIAL', 0.92]);
     assert.ok(Date.parse(photo.deployment.evidence.captured_at) < Date.parse(photo.samples.at(-1).ts));
     assert.deepEqual(photo.transitions.map(e => e.alert), ['WARNING','CRITICAL']);
@@ -284,5 +286,84 @@ export async function checkDemoReads(t, { pool, put, tokens, tls, listen, ingest
       ['hold','case-1'],['hold','case-2'],['release','case-1'],['release','case-2'],['purge',null],
     ]);
     await assert.rejects(reader.query('SELECT * FROM evidence_retention_events'), { code:'42501' });
+  });
+  await t.test('evidence reports survive lost receipts, failure, late success and expiry', async () => {
+    const node = 'UPLOAD';
+    await addNode(node);
+    const record = { ...records[2], node_id: node, q: [], blockage: 'PARTIAL', conf: .91,
+      ts: new Date(Date.now() - 60000).toISOString().replace(/\.\d+Z$/, 'Z') };
+    const part = 'evidence-status';
+    const report = (value, target = record) => put(target, { part, body: JSON.stringify(value) });
+    const detail = async () => (await get('/v1/demo/deployments/UPLOAD/DEMO-A')).json().deployment;
+    const check = async status => {
+      now = new Date(Date.now() + 1000);
+      const site = await detail();
+      assert.equal(site.evidence_status, status);
+      assert.equal(site.held_alert, 'WARNING');
+      assert.equal(site.latest.id, record.id);
+      const history = (await get('/v1/demo/history?node=UPLOAD')).json().observations;
+      assert.equal(history[0].evidence_status, status);
+      assert.ok((await get('/v1/demo/history.csv?node=UPLOAD')).body.trimEnd().endsWith('"' + status + '",'));
+    };
+    assert.equal((await report(reports.expected)).status, 424);
+    const telemetry = JSON.stringify(record).padEnd(512);
+    assert.equal((await put(record, { body:telemetry + ' ' })).status, 413);
+    assert.equal((await put(record, { body:telemetry })).status, 200);
+    await check('UNKNOWN');
+    assert.equal((await put(record, { part, body:' '.repeat(33) })).status, 413);
+    assert.equal((await put(record, { part, body:'{}', token:tokens.QUEUE })).status, 401);
+    assert.equal((await report({ v:1, status:'AVAILABLE' })).status, 400);
+    assert.equal((await report(reports.expected, records[2])).status, 400);
+    const pending = await report(reports.expected);
+    assert.equal(pending.status, 200);
+    assert.equal(pending.body.part, part);
+    assert.deepEqual(await report(reports.expected), pending);
+    assert.equal((await report({ status:'PENDING', v:1 })).status, 409);
+    assert.equal((await report(reports.noPhoto)).status, 409);
+    const image = { part:'evidence', headers:{ 'Content-Type':'image/jpeg',
+      'X-Captured-At':record.ts, 'X-Event-Reason':'NEW_ALERT' }, body:Buffer.alloc(40000) };
+    image.body.writeUInt16BE(0xffd8);
+    image.body.writeUInt16BE(0xffd9, 39998);
+    assert.equal((await put(record, { ...image, body:image.body.subarray(0, 200) })).status, 400);
+    await check('PENDING');
+    const failure = await report(reports.abandoned);
+    assert.equal(failure.status, 200);
+    assert.deepEqual(await report(reports.expected), pending);
+    await check('FAILED');
+    const success = await put(record, image);
+    assert.equal(success.status, 200);
+    assert.deepEqual(await report(reports.abandoned), failure);
+    await check('AVAILABLE');
+    // Replay the read clock before the JPEG receipt. Later receipts must not
+    // appear in either the detail projection or the historical export.
+    const { rows: [receipt] } = await pool.query(
+      "SELECT received_at FROM evidence_reports WHERE node_id=$1 AND status='FAILED'", [node]);
+    now = new Date(receipt.received_at.getTime() + 1);
+    assert.equal((await detail()).evidence_status, 'FAILED');
+    const past = (await get('/v1/demo/history?node=UPLOAD')).json().observations[0];
+    assert.deepEqual([past.evidence_status, past.evidence_ref], ['FAILED', null]);
+    now = new Date(Date.now() + 1000);
+    const { evidence } = await detail();
+    assert.equal(evidence.record_id, record.id);
+    now = new Date(evidence.expires_at);
+    assert.equal(await purgeExpired(pool, now, evidence.ref), 1);
+    assert.deepEqual(await put(record, image), success);
+    assert.equal((await detail()).evidence_status, 'EXPIRED');
+    assert.equal((await detail()).evidence.ref, null);
+    assert.equal((await pool.query('SELECT * FROM evidence_reports WHERE node_id=$1', [node])).rowCount, 2);
+    await assert.rejects(reader.query('SELECT * FROM evidence_reports'), { code:'42501' });
+
+    const other = { ...record, id:'other' };
+    await observe(node, other);
+    const noPhoto = { part, body:JSON.stringify(reports.noPhoto).padEnd(32) };
+    const none = await put(other, noPhoto);
+    assert.equal(none.status, 200);
+    assert.deepEqual(await put(other, noPhoto), none);
+    assert.equal((await put(other, image)).status, 409);
+    assert.equal((await detail()).evidence_status, 'UNAVAILABLE');
+    const race = { ...record, id:'race' };
+    await observe(node, race);
+    const competing = await Promise.all([report(reports.noPhoto, race), put(race, image)]);
+    assert.deepEqual(competing.map(r => r.status).sort(), [200,409]);
   });
 }

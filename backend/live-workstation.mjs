@@ -10,7 +10,7 @@ import { purgeExpired } from './demo-retention.mjs';
 import { recordHealth } from './health-scheduler.mjs';
 import { provisionAccount } from './operator-auth.mjs';
 import { readPassword } from './provision-operator.mjs';
-import { deliver, deviceToken, replayDue } from './simulation-feed.mjs';
+import { deliver, deviceToken, fetchSettings, frame, replayDue } from './simulation-feed.mjs';
 import { sha256 } from './store.mjs';
 import { listenLoopback } from './workstation-postgres.mjs';
 import atlag from '../contracts/fixtures/atlag.json' with { type: 'json' };
@@ -44,9 +44,9 @@ export async function initializeSimulation(pool, credentials, now = new Date()) 
       await db.query(`CREATE ROLE demo_reader;
         CREATE ROLE replay_ingest;
         CREATE TABLE workstation_replay (
-          node_id text PRIMARY KEY, dep text NOT NULL, profile text NOT NULL,
+          node_id text NOT NULL, dep text NOT NULL, profile text NOT NULL, pending text,
           sequence integer NOT NULL DEFAULT 1, step integer NOT NULL DEFAULT 0,
-          due_at timestamptz NOT NULL, FOREIGN KEY (node_id,dep) REFERENCES deployments
+          due_at timestamptz NOT NULL, PRIMARY KEY(node_id,dep), FOREIGN KEY (node_id,dep) REFERENCES deployments
         )`);
       for (const [i, site] of sites.entries()) {
         const node = 'SIM-' + String(i + 1).padStart(2, '0');
@@ -61,12 +61,25 @@ export async function initializeSimulation(pool, credentials, now = new Date()) 
         await db.query(`INSERT INTO workstation_replay(node_id,dep,profile,due_at)
           VALUES ($1,'DEMO-A',$2,$3)`, [node, profile, start]);
       }
+    } else if (!(await db.query(`SELECT 1 FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='workstation_replay' AND column_name='pending'`)).rowCount) {
+      await db.query(`ALTER TABLE workstation_replay DROP CONSTRAINT workstation_replay_pkey,
+        ADD PRIMARY KEY(node_id,dep), ADD COLUMN pending text`);
+      // A pre-upgrade send might already have committed telemetry without
+      // receiving its ACK. Retry the original unversioned frame in that case.
+      const old = await db.query(`SELECT r.*,d.lat,d.lon FROM workstation_replay r
+        JOIN simulation_sites d USING(node_id,dep) JOIN observations o USING(node_id,dep)
+        WHERE o.id=r.sequence::text AND o.measured_at=r.due_at AND o.applied_version IS NULL`);
+      for (const site of old.rows) {
+        await db.query('UPDATE workstation_replay SET pending=$3 WHERE node_id=$1 AND dep=$2',
+          [site.node_id,site.dep,JSON.stringify(frame(site))]);
+      }
     }
     await db.query(operatorGrants);
     await db.query(`GRANT SELECT,UPDATE(last_contact_at) ON nodes TO replay_ingest;
       GRANT SELECT,UPDATE(site) ON deployments TO replay_ingest;
-      GRANT SELECT,INSERT ON observations TO replay_ingest;
-      GRANT SELECT ON simulation_settings TO replay_ingest;
+      GRANT SELECT,INSERT ON observations,evidence_reports TO replay_ingest;
+      GRANT SELECT ON simulation_settings,simulation_revisions TO replay_ingest;
       GRANT SELECT(node_id,dep,id,captured_at,reason,digest),INSERT ON event_evidence TO replay_ingest`);
     await db.query('COMMIT');
   } catch (error) {
@@ -89,12 +102,12 @@ export async function loopbackCertificate(dir) {
 export async function startSimulation(pool, dir, credentials = async () => ({
   officer: await readPassword('Officer', 'ATLAG_NEW_PASSWORD'),
   administrator: await readPassword('Administrator', 'ATLAG_ADMIN_PASSWORD'),
-})) {
+}), { clock = () => new Date(), automatic = true } = {}) {
   const tls = await loopbackCertificate(dir);
-  await initializeSimulation(pool, credentials);
+  await initializeSimulation(pool, credentials, clock());
   const jpeg = await readFile(new URL('../dashboard/public/evidence-demo.jpg', import.meta.url));
   const ingest = new Pool({ ...pool.options, password: pool.options.password, options: '-c role=replay_ingest' });
-  const server = createServer(tls, createApp(ingest));
+  const server = createServer(tls, createApp(ingest, { clock }));
   let timer, running;
   async function stop() {
     clearInterval(timer);
@@ -105,10 +118,11 @@ export async function startSimulation(pool, dir, credentials = async () => ({
   try {
     const port = await listenLoopback(server);
     const connection = { port, ca: tls.cert, jpeg, key: pool.options.password };
-    const send = frame => deliver(connection, frame);
+    const device = { send: message => deliver(connection, message), settings: site => fetchSettings(connection, site),
+      monitors:new Map(), tokenHash: node => sha256(deviceToken(connection.key,node)) };
     let maintenanceDue = 0;
     async function tick() {
-      const results = await replayDue(pool, send);
+      const results = await replayDue(pool, device, clock());
       for (const { node, error } of results) {
         if (error) console.error(node, 'ingest pending. Will retry.', error.message);
       }
@@ -119,12 +133,12 @@ export async function startSimulation(pool, dir, credentials = async () => ({
       }
     }
     await tick();
-    timer = setInterval(() => {
+    if (automatic) timer = setInterval(() => {
       if (running) return;
       running = tick().catch(() => console.error('Simulation pass failed. Will retry.'))
         .finally(() => { running = null; });
     }, 5000);
-    return { stop, send };
+    return { stop, device, provisionToken: node => deviceToken(connection.key, node) };
   } catch (error) {
     await stop();
     throw error;

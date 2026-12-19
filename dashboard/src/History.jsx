@@ -151,6 +151,7 @@ export function HistoryTable({ records }) {
                   {r.node_id} · {r.dep}
                   {r.closed ? " · Closed" : ""}
                 </small>
+                {r.applied_version != null && <small>Applied revision {r.applied_version}</small>}
               </td>
               <td data-label="Condition">
                 <Badge code={r.state} />

@@ -1,5 +1,5 @@
 import express from 'express';
-import { encodeObservation, validTimestamp, payloadLimit } from 'atlag-telemetry-contract';
+import { encodeObservation, validTimestamp, payloadLimit, encodeEvidenceStatus, evidenceStatusLimit } from 'atlag-telemetry-contract';
 import { commitPart, sha256, IngestError } from './store.mjs';
 import { demoReads } from './demo-reads.mjs';
 import { operatorAuth } from './operator-auth.mjs';
@@ -22,6 +22,16 @@ function telemetry(req) {
   return record;
 }
 
+function evidenceStatus(req) {
+  try {
+    const report = JSON.parse(fatalUtf8.decode(req.body));
+    encodeEvidenceStatus(report);
+    return report.status;
+  } catch {
+    throw new IngestError(400, 'Invalid evidence report');
+  }
+}
+
 function evidence(req) {
   const capturedAt = req.get('X-Captured-At');
   const reason = req.get('X-Event-Reason');
@@ -33,7 +43,7 @@ function evidence(req) {
   return { capturedAt, reason, bytes };
 }
 
-export function createApp(pool, { demoPool, operatorPool, clock } = {}) {
+export function createApp(pool, { demoPool, operatorPool, clock, provisionToken } = {}) {
   if (operatorPool && demoPool) throw new Error('Choose either signed-in operator reads or the public fixture preview');
   const app = express();
   app.disable('x-powered-by');
@@ -51,20 +61,33 @@ export function createApp(pool, { demoPool, operatorPool, clock } = {}) {
       const value = decode(req);
       const { node, dep, id } = req.params;
       const digest = sha256(req.body);
-      await commitPart(pool, [node, dep, id], part, value, digest);
-      res.json({ node_id: node, dep, id, part, sha256: digest.toString('hex') });
+      const header = req.get('X-Settings-Version');
+      if (header !== undefined && (part !== 'telemetry' || !/^(0|[1-9]\d{0,9})$/.test(header) ||
+          Number(header) > 2147483647 || value.q.includes('CLOCK_UNCERTAIN'))) {
+        throw new IngestError(400, 'Invalid settings revision');
+      }
+      const applied_version = header === undefined ? undefined : Number(header);
+      await commitPart(pool, [node, dep, id], part, value, digest, applied_version);
+      res.json({ node_id: node, dep, id, part, sha256: digest.toString('hex'), applied_version });
     });
   }
   accept('telemetry', 'application/json', payloadLimit, telemetry);
+  accept('evidence-status', 'application/json', evidenceStatusLimit, evidenceStatus);
   accept('evidence', 'image/jpeg', 40000, evidence);
   app.get('/v1/nodes/:node/deployments/:dep/settings', authenticate, async (req, res) => {
-    const { rows } = await pool.query(`SELECT * FROM simulation_settings WHERE node_id=$1 AND dep=$2
-      AND start_at <= $3 AND (end_at IS NULL OR end_at > $3)`, [req.params.node, req.params.dep, clock?.() ?? new Date()]);
+    const { at } = req.query;
+    if (at !== undefined && (typeof at !== 'string' || !validTimestamp(at))) {
+      throw new IngestError(400, 'Invalid settings time');
+    }
+    const { rows } = await pool.query(`SELECT * FROM simulation_revisions WHERE node_id=$1 AND dep=$2
+      AND start_at <= $3 AND (end_at IS NULL OR end_at > $3)
+      AND effective_at <= least($3, $4::timestamptz) ORDER BY version DESC LIMIT 1`,
+    [req.params.node, req.params.dep, clock?.() ?? new Date(), at]);
     if (!rows.length) throw new IngestError(404, 'No active simulated installation');
     res.set('Cache-Control', 'no-store').json(rows[0]);
   });
   if (demoPool) app.use('/v1/demo', demoReads(demoPool, clock));
-  if (operatorPool) app.use('/v1/operator', operatorAuth(operatorPool), demoReads(operatorPool, clock, { authenticated: true }));
+  if (operatorPool) app.use('/v1/operator', operatorAuth(operatorPool), demoReads(operatorPool, clock, { authenticated: true, provisionToken }));
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     if (err instanceof IngestError) return res.status(err.status).json({ error: err.message });

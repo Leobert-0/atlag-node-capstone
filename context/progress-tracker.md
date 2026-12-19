@@ -4,7 +4,25 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 ---
 
+## Software handoff
+
+Follow the [software roadmap](software-roadmap.md) for the agreed sequence and checklists. Use this section to resume work, and keep dated test results under [Module Status](#module-status). The SW identifiers are independent of the original [build items](build-plan.md).
+
+| Handoff | Current position · 2026-12-19 |
+|---|---|
+| Next · planned | [SW-03 Device health and connectivity](software-roadmap.md#sw-03-device-health-and-connectivity) · Build items 07, 08, 10, 11 · FR-13/14, NFR-05–07 |
+| First action | Extend the [delivery timelines](../contracts/fixtures/delivery.json) to distinguish sample intervals from expected uploads for normal, batched and suspended transmission. Check how the signed-in scheduler handles backlog and fresh recovery. |
+| Last verified software | [SW-02 Dynamic configuration and simulation](#dynamic-configuration-and-simulation--2026-12-19) · `feature/dynamic-device-configuration` · [workstation checks](../backend/checks/live-workstation.test.mjs) |
+| Open | Board adoption, calibration, physical power policy, LTE timing and field delivery. Continue with synthetic data for SW-03. |
+| Parallel work | [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management) can use synthetic inputs while site authorization and collection terms remain Open. |
+
+At the end of a software session, update the date, active milestone and status, next action, last verified branch and commit or artifact, and unresolved dependencies. Keep prior evidence in the dated log. Record plan changes in the [roadmap history](software-roadmap.md#plan-history).
+
 ## Current Status
+
+**SW-02 · Items 07, 11 and 13 · 2026-12-19** · **Verified** in the [persistent simulation](../backend/README.md#continuous-workstation-simulation). The portable rules use the effective settings for each sample. Administration and Node Detail show the configured and reported revisions separately. A move starts new rule history while pending readings remain with the original installation. See [test results](#dynamic-configuration-and-simulation--2026-12-19).
+
+**SW-01 · Items 02, 08–11 · 2026-12-19** · **Verified** in software. An optional [evidence report](../docs/telemetry-contract.md#evidence-upload-status) distinguishes planned, failed and intentionally omitted photos. A missing legacy reference alone leaves intent unknown. [Workstation results](#evidence-upload-status--2026-12-19) cover late success, duplicate receipts, restart, expiry and role restrictions.
 
 **Items 11 and 12 · Delayed alerts and photo recovery · 2026-12-19** · **Verified** with three simultaneous signed-in sessions on one workstation. Critical appeared in all three views within 30.2 seconds, including an 18-second synthetic delay before upload. Officer and Maintenance users could retry a failed verification image without reloading Node Detail. See the [measurements and procedure](#delayed-telemetry-and-image-recovery--2026-12-19).
 
@@ -99,6 +117,43 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](..
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Dynamic configuration and simulation · 2026-12-19
+
+**SW-02 · 07, 11 and 13 · FR-05–08/16/17 and NFR-14 preparation** · Codex on Windows, branch `feature/dynamic-device-configuration` after [15fbf25](https://github.com/Leobert-0/atlag-node-capstone/commit/15fbf25). Synthetic inputs only. The [simulated producer](../backend/simulation-feed.mjs) requests [settings](../docs/telemetry-contract.md#signed-in-actions-and-settings) over authenticated loopback HTTPS. The [monitor adapter](../backend/simulation-monitor.mjs) runs the shared C++ rules. [Migration 008](../backend/migrations/008_applied_settings.sql) preserves reported revisions separately from configuration history.
+
+| Procedure | Verified workstation result |
+|---|---|
+| `npm.cmd --prefix backend test` with Git OpenSSL, `ATLAG_ZIG` pointing to Zig 0.14.1, `ATLAG_BROWSER_CHECK=1` and no board port | 33 passed, USB test skipped. Edge covered signed-in desktop and phone layouts, configured and unreported settings, reported version 0, role restrictions and evidence recovery. |
+| `node --test backend/checks/live-workstation.test.mjs` with Git OpenSSL | Six passed including the additional upgrade case. The [replay](../backend/checks/live-workstation.test.mjs) preserved a legacy record after a lost receipt and left independent credentials unchanged. Older, conflicting and invalid settings were rejected. |
+| `python edge/firmware/checks/build_browser.py <zig.exe>` then repeat with `--check` | Rebuilt the WebAssembly adapter with Zig 0.14.1. The byte comparison passed. |
+| `python edge/firmware/checks/check_rules.py <zig.exe> c++`, `node --test dashboard/checks/simulator.test.js`, `npm.cmd --prefix contracts test`, `npm.cmd --prefix dashboard run build` | 13 portable rule checks, three simulator checks, 26 contract checks and the dashboard build passed. |
+
+With two Clear samples at 0 and 900 seconds, 30 cm against 50 cm gave 60%. The second decision was Warning at a 50% Warning threshold and Normal at 65%. In a separate continuous run, the configured revision changed to 1 while the latest reading still reported 0. Backlog retained version 0. New measurements applied version 1. The measured state reached Normal while the held Warning remained in recovery.
+
+An interrupted reading from deployment A survived another edit, relocation and a PostgreSQL restart with its original ID, timestamp and revision. Deployment B started at 40% using a 75 cm reference with no earlier baseline or held alert. Its next steady reading was Normal. History retained both installations and the two threshold edits remained in the audit log.
+
+**Provisional** · Newly registered or moved simulated nodes use a steady 30 cm input. A threshold-only change preserves water history and the held alert and restarts the recovery timer. **Open** · Device synchronization, calibration, physical module replacement and field timing require separate evidence. No board was connected for these checks.
+
+### Evidence upload status · 2026-12-19
+
+**SW-01 · 02, 08–11 · FR-09/10/13 and NFR-09/13 preparation** · Codex on Windows, branch `feature/evidence-upload-status` after [8a89c5a](https://github.com/Leobert-0/atlag-node-capstone/commit/8a89c5a). Synthetic inputs only. The [report examples](../contracts/fixtures/evidence-status.json), [migration 007](../backend/migrations/007_evidence_reports.sql) and [Node Detail](../dashboard/src/Detail.jsx) preserve each observation and its image association across retries.
+
+| Workstation procedure | Verified result |
+|---|---|
+| `npm.cmd --prefix contracts test` | 26 passed. Compact telemetry upper bound remained 507 bytes. Pending, no-photo and failed reports measured 26, 23 and 25 bytes separately. |
+| `npm.cmd --prefix backend ci` then `npm.cmd --prefix backend test` with Git OpenSSL, `ATLAG_BROWSER_CHECK=1` and no board port | 30 passed, USB test skipped. [Persistent replay](../backend/checks/live-workstation.test.mjs) kept the same counts of reports, readings, images and transitions after a lost reply and PostgreSQL restart. |
+| `node --test backend/checks/ingest.test.mjs` with Git OpenSSL and browser checks off | 20 passed after adding exact boundary checks. Accepted 512-byte telemetry, a 32-byte report and a 40,000-byte framed body. Rejected one extra byte in each case. [Database tests](../backend/checks/demo-reads.mjs) covered conflicts, interrupted delivery, earlier read times, JSON/CSV, purge at 720 hours and replay without restoring a JPEG. |
+| `node --test dashboard/checks/simulator.test.js` and `npm.cmd --prefix dashboard run build` | All three checks and the production build passed. |
+| Start `node backend/workstation-demo.mjs` and query demo Overview and Detail | Ten active nodes. Canal inlet had unknown intent. West crossing reported no new photo and kept the earlier image. North channel was pending and Footbridge failed. |
+
+In the [three-session browser test](../backend/checks/alert-display.test.mjs), Officer and Maintenance saw Warning within 15.3 seconds and its pending photo arrived on refresh. All three saw Critical within 30.2 seconds including an 18-second pre-send wait. The reported failure left the earlier Warning photo and original time visible. A late Critical JPEG replaced it. Only a download failure offered Retry image. The Viewer had no photo access. Timings start at the simulated decision and the logged ACK now includes both telemetry and status receipts.
+
+**Provisional** · The extra status PUT is a workstation extension. **Open** · Confirm device support, retry limits, network cost, power-loss recovery and delivery over LTE. No board or field checks were run.
+
+### Software roadmap baseline · 2026-12-19
+
+**Documentation · Build items 01 and 15** · Recorded baseline 1.0 in `context/software-roadmap.md` with the next action under Software handoff. On Windows, checked the Markdown with Python 3.12.5. Compared the work-order links and section IDs with SW-01 through SW-15 in sequence, confirmed all six phases and a build mapping and verification criterion for each milestone, resolved local links and headings, and checked referenced commits against Git history. Passed `git diff --check`. No application code or acceptance results changed.
 
 ### Delayed telemetry and image recovery · 2026-12-19
 

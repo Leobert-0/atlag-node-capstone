@@ -2,6 +2,8 @@
 
 One relocatable ESP32-S3 prototype is planned to report visible blockage and water level to a dashboard for barangay personnel. The [dashboard preview](dashboard/README.md) runs locally with synthetic observations. The shared telemetry fixture suite can be run independently.
 
+Use the [software roadmap](context/software-roadmap.md) for the 15 planned milestones and the [software handoff](context/progress-tracker.md#software-handoff) for the next task, latest verified change and open decisions.
+
 ## Try the physical ESP32-S3
 
 With [bench firmware 0.2.0](edge/firmware/README.md#esp32-s3-bench-firmware) and USB-UART connected, use the development PC's PowerShell from the repository root. Adjust COM5 if Windows reassigns it. Aim at a non-sensitive test target.
@@ -24,7 +26,7 @@ npm.cmd --prefix backend ci
 npm.cmd --prefix backend run demo
 ```
 
-Open the localhost URL printed in the terminal. On later runs only the last command is needed. The launcher builds the dashboard and starts a temporary PostgreSQL database. Open the first inspection task to see how a held Critical alert appears after a probe failure. West crossing has an earlier evidence reference, Meadow culvert has recent contact with an old reading, and History includes a former installation. Times and coordinates belong to the simulation. To close the demo, type `q` in its terminal and press Enter.
+Open the localhost URL printed in the terminal. On later runs only the last command is needed. The launcher builds the dashboard and starts a temporary PostgreSQL database. Open the first inspection task to see how a held Critical alert appears after a probe failure. North channel shows a pending photo upload and Footbridge shows a reported upload failure. West crossing has an earlier evidence reference, Meadow culvert has recent contact with an old reading, and History includes a former installation. Times and coordinates belong to the simulation. To close the demo, type `q` in its terminal and press Enter.
 
 The [street map](dashboard/README.md#atlag-street-map) opens on Barangay Atlag. Select **All sites** to include saved deployments outside the initial view. Demo pins are illustrative. Street tiles require an internet connection, and the monitored sites list remains available without them.
 
@@ -52,7 +54,7 @@ On first launch choose separate passwords of at least 12 characters for `officer
 
 Select the account name in the header to change its password. This signs the account out everywhere. Type `q` and press Enter in the terminal to stop the server. Run the same command again to continue with the saved accounts and a newly printed URL. The temporary demos use separate databases.
 
-The automatic streams use recorded decisions at the original settings. Changing thresholds or relocating a simulated node stops that stream. For disposable administration experiments use the walkthrough below.
+In the persistent demo, sign in as `administrator` to register or relocate a simulated node. New installations use a steady 30 cm input. With a 50 cm reference this gives 60%. Change Warning from 50% to 65% and use **Refresh registry** after the next reading to compare the configured and applied revisions. A steady reading needs a valid 15-minute baseline to establish Normal. The held alert follows its separate recovery timer. See the [simulation procedure](backend/README.md#continuous-workstation-simulation).
 
 ## Try the signed-in dashboard
 

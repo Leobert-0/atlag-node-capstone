@@ -27,7 +27,7 @@ For [persistent monitoring](../README.md#run-the-persistent-simulation), use `np
 
 From the repository root, run `npm.cmd --prefix backend run demo:signin`. The launcher builds and serves the signed-in dashboard. Choose a temporary password at the prompt and sign in as `officer`. The header displays the account and role returned by the server. Officer and Maintenance detail views load protected event images and show current provisional chart guides. Officers can acknowledge an open alert, add notes and see saved actions in History. Viewer site links open the permitted Critical history. Sessions survive refresh, and signing out closes the session in other open tabs of the same origin.
 
-For account access, simulated node registration, relocation and threshold changes, follow the [administrator walkthrough](../README.md#try-the-signed-in-dashboard). The confirmation shows a new simulated device token once. The temporary launcher serves the browser API only. Device settings retrieval is exercised on the [separate HTTPS backend](../backend/README.md). [Role matrix and routes](../docs/telemetry-contract.md#signed-in-operator-api).
+For account access, simulated node registration, relocation and threshold changes, follow the [administrator walkthrough](../README.md#try-the-signed-in-dashboard). The confirmation shows a new simulated device token once. Compare the configured revision with the revision reported by the latest trusted reading. Use **Refresh registry** after a new sample to check adoption. Node Detail labels the configured chart guides and the latest applied revision separately. History retains each reported revision. The temporary launcher serves the browser API only. Device settings retrieval is exercised on the [separate HTTPS backend](../backend/README.md). [Role matrix and routes](../docs/telemetry-contract.md#signed-in-operator-api).
 
 ## Open database-backed History
 
@@ -45,7 +45,7 @@ Overview, Maintenance and Node Detail check for updates 15 seconds after each re
 
 An Officer note stays in memory through a temporary connection or server failure on the same detail page. If the record changes, review the new reading before using the draft. Leaving the page, reloading or losing access discards unsaved notes.
 
-In **Node Detail**, the verification image has its own capture time and record ID. **Earlier evidence** can remain visible while a newer measurement is already on screen. If the linked photo fails to load or takes longer than 10 seconds, use **Retry image**. This reloads only that photo, preserving the current reading and any officer draft. Image access remains limited to Officer and Maintenance accounts.
+In **Node Detail**, the verification image has its own capture time and record ID. **Earlier evidence** retains its own ID and time while the latest record shows pending, failed, no photo planned, or unknown upload status. Unknown includes older readings without a report. The temporary database demo shows pending at North channel, a reported failure at Footbridge and an earlier image at West crossing. If the linked photo fails to load or takes longer than 10 seconds, use **Retry image**. This reloads only that photo, preserving the current reading and any officer draft. Image access remains limited to Officer and Maintenance accounts.
 
 ## Device simulator
 
@@ -60,7 +60,7 @@ The browser runs the [compiled firmware rules](../edge/firmware/checks/simulator
 
 ## Register a simulated site
 
-In the signed-in Administrator registry, choose **Register a new node** or select an existing node and expand **Relocate this node**. Click or tap a location on the Atlag map. Review the blue pin and the coordinates. You can also type latitude and longitude directly when offline or using a keyboard. Supply the installation identifiers and references, then submit. Relocation closes the prior installation. Registration alone produces no readings. The preview role selector cannot save registrations.
+In the signed-in Administrator registry, choose **Register a new node** or select an existing node and expand **Relocate this node**. Click or tap a location on the Atlag map. Review the blue pin and the coordinates. You can also type latitude and longitude directly when offline or using a keyboard. Supply the installation identifiers and references, then submit. Relocation closes the prior installation. In the persistent simulation, new and relocated sites automatically start a steady 30 cm trace with a fresh baseline. In the disposable sign-in demo, registration alone produces no readings. The preview role selector cannot save registrations.
 
 ## Verify the production preview
 

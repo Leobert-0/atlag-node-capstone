@@ -15,6 +15,7 @@ function asSite(row, role) {
     since: row.opened_at, stateSince: row.state_since,
     lastValid: row.last_valid_state && { state: row.last_valid_state, ts: row.last_valid_at },
     receivedFlags: row.last_received_flags, lastReceived: row.last_observation_received_at,
+    evidenceStatus: row.evidence_status,
     evidence: row.evidence.captured_at && { at: row.evidence.captured_at, id: row.evidence.record_id,
       status: row.evidence.status, reason: row.evidence.reason, blockage: row.evidence.blockage, conf: row.evidence.conf,
       url: signedInMode && row.evidence.ref ? apiBase + "/evidence/" + row.evidence.ref : null },
@@ -54,7 +55,7 @@ function MonitoringView({ data, page, role, back }) {
   const sites = useMemo(() => data.deployments?.map(row => asSite(row, role)) || [], [data, role]);
   if (page === "detail") {
     const site = { ...asSite(data.deployment), records: data.samples, transitions: data.transitions,
-      actions: data.actions, settings: data.settings };
+      actions: data.actions, settings: data.settings, appliedVersion: data.deployment.applied_version };
     return <Detail site={site} role={role} now={data.evaluated_at} back={back} database />;
   }
   const byKey = new Map(sites.map(s => [s.route, s]));

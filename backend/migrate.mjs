@@ -9,7 +9,8 @@ export async function migrate(pool) {
     await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY)');
     const applied = await client.query('SELECT version FROM schema_migrations');
     const migrations = ['001_ingest.sql', '002_demo_reads.sql', '003_evidence_retention.sql',
-      '004_operator_sessions.sql', '005_operator_actions.sql', '006_password_change.sql'];
+      '004_operator_sessions.sql', '005_operator_actions.sql', '006_password_change.sql', '007_evidence_reports.sql',
+      '008_applied_settings.sql'];
     for (const [index, file] of migrations.entries()) {
       const version = index + 1;
       if (!applied.rows.some(row => row.version === version)) {

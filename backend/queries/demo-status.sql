@@ -1,5 +1,6 @@
 SELECT d.node_id, d.dep, d.site, d.lat, d.lon, d.config_revision, d.last_contact_at,
-       latest.payload AS latest, latest.measured_at, latest.received_at,
+       latest.payload AS latest, latest.measured_at, latest.received_at, latest.applied_version,
+       latest.pending_at, latest.failed_at, latest.no_photo_at,
        recent.payload->'q' AS last_received_flags, recent.received_at AS last_observation_received_at,
        coalesce(latest.payload->'next_min', recent.payload->'next_min') AS expected_interval_min,
        valid.payload->>'state' AS last_valid_state, valid.measured_at AS last_valid_at,
@@ -32,8 +33,8 @@ LEFT JOIN LATERAL (
     SELECT e.*, o.payload->>'blockage' AS blockage, o.payload->'conf' AS conf
     FROM demo_evidence e JOIN demo_observations o USING (node_id,dep,id)
     WHERE (e.node_id,e.dep)=(d.node_id,d.dep) AND o.clock_trusted
-      AND e.received_at <= $1 AND e.captured_at <= $1
-    ORDER BY e.captured_at DESC,e.id DESC LIMIT 1
+      AND o.measured_at <= $1 AND o.received_at <= $1 AND e.received_at <= $1 AND e.captured_at <= $1
+    ORDER BY (e.id=latest.id) DESC,e.captured_at DESC,e.id DESC LIMIT 1
 ) ev ON true
 WHERE d.start_at <= $1 AND (d.end_at IS NULL OR $1 < d.end_at)
   AND ($2::text IS NULL OR d.node_id=$2) AND ($3::text IS NULL OR d.dep=$3)

@@ -7,11 +7,11 @@ import {
   RadioTower,
   Check,
 } from "lucide-react";
-import { Badge, Blockage, PageTitle, Panel, Time } from "./ui";
+import { AppliedRevision, Badge, Blockage, PageTitle, Panel, Time } from "./ui";
 import { time, duration, stamp, levels } from "./data";
 import { OfficerActions } from "./OfficerActions";
 
-function Trend({ records, settings }) {
+function Trend({ records, settings, appliedVersion }) {
   const first = Date.parse(records[0].ts);
   const span = Date.parse(records.at(-1).ts) - first;
   const x = (r) =>
@@ -73,8 +73,8 @@ function Trend({ records, settings }) {
       </svg>
       {settings && <p className="chart-data">
         Current guides · Warning {settings.warning_pct}% · Critical {settings.critical_pct}%
-        <br />Revision {settings.version} effective <Time value={settings.effective_at} />.
-        Earlier readings may use other thresholds.
+        <br />Configured revision {settings.version} effective <Time value={settings.effective_at} />.
+        <br /><AppliedRevision version={settings.version} applied={appliedVersion} />
       </p>}
       <details className="chart-data">
         <summary>View chart readings</summary>
@@ -139,6 +139,13 @@ function EvidenceImage({ url }) {
   return <img src={photo.src} alt="Simulated drainage channel at the event capture time"
     onError={() => setPhoto({ failed: true })} />;
 }
+
+const uploadLabels = {
+  PENDING: "Photo upload pending",
+  FAILED: "Photo upload failed",
+  UNAVAILABLE: "No photo planned",
+  UNKNOWN: "Photo upload status unknown",
+};
 
 const faults = {
   CAM_FAULT: "Camera fault",
@@ -234,7 +241,7 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
             </span>
           }
         >
-          <Trend records={s.records} settings={s.settings} />
+          <Trend records={s.records} settings={s.settings} appliedVersion={s.appliedVersion} />
           {database && <small>Up to 50 most recent trusted measurements.</small>}
           <dl className="readings">
             {readings.map(([k, v]) => (
@@ -247,17 +254,23 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
         </Panel>
         <div id="evidence">
           <Panel title="Verification image" icon={Camera}>
-            {database && image ? (
+            {database ? (
               <div className="no-image">
-                {image.url
-                  ? <EvidenceImage key={image.url} url={image.url} />
-                  : <Camera size={28} />}
-                <strong>{Date.parse(image.at) < Date.parse(r.ts) ? "Earlier evidence" : "Event evidence"}</strong>
-                <Time value={image.at} />
-                {!image.url &&
-                  <span>{image.status === "EXPIRED" ? "Evidence expired" : "Image reference available · metadata only"}</span>}
-                <small>Record {image.id} · {image.reason}</small>
-                {image.conf != null && <small><Blockage record={image} /> · {Math.round(image.conf * 100)}% model score</small>}
+                {!image?.url && <Camera size={28} />}
+                {image?.id !== r.id && <>
+                  <strong role="status">{uploadLabels[s.evidenceStatus] ?? uploadLabels.UNKNOWN}</strong>
+                  <small>Latest record {r.id}</small>
+                  {r.q.includes("CAM_FAULT") && <span>Camera unavailable at measurement time.</span>}
+                </>}
+                {image && <>
+                  <strong>{image.id === r.id ? "Event evidence" : "Earlier evidence"}</strong>
+                  {image.url
+                    ? <EvidenceImage key={image.url} url={image.url} />
+                    : <span>{image.status === "EXPIRED" ? "Evidence expired" : "Image reference available · metadata only"}</span>}
+                  <Time value={image.at} />
+                  <small>Record {image.id} · {image.reason}</small>
+                  {image.conf != null && <small><Blockage record={image} /> · {Math.round(image.conf * 100)}% model score</small>}
+                </>}
               </div>
             ) : !database && imageRecord ? (
               <figure>
