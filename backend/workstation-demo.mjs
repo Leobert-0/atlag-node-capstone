@@ -20,9 +20,12 @@ import { migrate } from './migrate.mjs';
 import { commitPart, IngestError, sha256 } from './store.mjs';
 import { listenLoopback, startPostgres } from './workstation-postgres.mjs';
 import { operatorGrants, sites as names, startSimulation } from './live-workstation.mjs';
+import { loadBoardTrace } from './board-demo.mjs';
 
 const dashboard = fileURLToPath(new URL('../dashboard/', import.meta.url));
 const live = process.argv[2] === '--live';
+const board = process.argv[2] === '--board';
+if (board && !process.argv[3]) throw Error('Supply the board USB-UART port, e.g. COM5');
 const signedIn = live || process.argv[2] === '--signin';
 const accountRole = process.argv[3] ?? 'Officer';
 if (signedIn && !roles.includes(accountRole)) throw new Error('Choose Officer, Maintenance, Viewer or Administrator');
@@ -83,7 +86,8 @@ try {
   if (live) {
     simulation = await startSimulation(database.pool, dir);
   } else {
-    await seed(database.pool);
+    if (board) await loadBoardTrace(database.pool, dir, process.argv[3]);
+    else await seed(database.pool);
     await database.pool.query(`CREATE ROLE demo_reader;
       GRANT SELECT ON demo_deployments,demo_observations,demo_alert_transitions,demo_evidence TO demo_reader`);
   }
@@ -93,7 +97,8 @@ try {
   }
   reader = new Pool({ ...database.pool.options, password: database.pool.options.password, options: '-c role=demo_reader' });
   const started = Date.now();
-  const clock = live ? () => new Date() : () => new Date(Date.parse(at('10:25')) + Date.now() - started);
+  const timeOrigin = Date.parse(board ? samples.at(-1).ts : at('10:25'));
+  const clock = live ? () => new Date() : () => new Date(timeOrigin + Date.now() - started);
   const app = express();
   if (signedIn) {
     app.use('/v1/operator', operatorAuth(reader), demoReads(reader, clock, { authenticated: true }));
@@ -117,7 +122,8 @@ try {
     console.log('Type q and press Enter to stop. Simulation data stays in ' + data);
   } else {
     if (signedIn) console.log('Sign in as ' + accountRole.toLowerCase() + ' with the password chosen at startup.');
-    console.log('Ten simulated nodes. Type q and press Enter to close the temporary database.');
+    console.log(board ? 'One ESP32-S3 USB replay. Six synthetic readings. No live data.' : 'Ten simulated nodes.');
+    console.log('Type q and press Enter to close the temporary database.');
   }
   await stopped;
 } finally {

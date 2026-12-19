@@ -16,6 +16,21 @@ npm.cmd --prefix backend test
 
 The suite creates a temporary PostgreSQL cluster and loopback TLS server on available ports, registers simulated devices, generates one-day test credentials and removes its temporary files on exit. It uses the shared six observations and the dashboard's generated JPEG. It exercises real commits, rollback, competing retries, relocation and cross-process queue recovery. Set `PYTHON` to select a different Python executable if needed.
 
+## ESP32-S3 USB replay
+
+Use the [bench board](../edge/firmware/README.md#esp32-s3-bench-firmware), Node 24, OpenSSL and the dependency installs from the root README. Close other serial clients first. From the repository root on the development PC run
+
+```powershell
+$env:PYTHON = 'D:\atlag-idf-bench\idf-env\Scripts\python.exe'
+npm.cmd --prefix backend run demo:board -- COM5
+```
+
+The dashboard shows **ESP32-S3 USB bench** as one synthetic installation. Its clock starts at the final fixture timestamp. Expect 24.5 cm, a Maintenance Alert condition and a held Critical alert. There is no stream after the batch. The readings age normally. Type `q` and press Enter to stop and discard the temporary cluster.
+
+The [launcher](board-demo.mjs) registers a temporary simulated node, runs a restricted HTTPS ingest listener on loopback and supplies the local [USB relay](../edge/firmware/tools/board_relay.py) with a temporary token and trusted certificate. The relay checks the actual bytes against the six shared records before uploading and verifies the returned digest. It has no camera commands. The dashboard uses synthetic receipt and contact times. This test cannot establish network performance or latency.
+
+For a repeatable physical test, set `$env:ATLAG_BOARD_PORT = 'COM5'` and run `node --test backend/checks/board.test.mjs` in the same terminal. The test withholds a receipt, tries invalid acknowledgements, restarts the board, compares the pending bytes, completes the batch and repeats it. Expect six unique observations, two transitions, no images and no field nodes. Remove the environment setting with `Remove-Item Env:ATLAG_BOARD_PORT` when finished. Without it the normal backend suite skips this hardware test.
+
 ## Continuous workstation simulation
 
 Run `npm.cmd --prefix backend run demo:live` after the root README installs. The [launcher](workstation-demo.mjs) serves a signed-in dashboard on loopback HTTP and uses a separate loopback HTTPS device listener. The local simulator pins the temporary certificate generated at startup. Use `OPENSSL_BIN` if OpenSSL is outside PATH and the standard Git for Windows installation. Relaunch before the 30-day development certificate expires.

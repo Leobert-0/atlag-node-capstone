@@ -26,7 +26,7 @@ The ingest service uses Express 5.3.0 raw-body middleware after device authentic
 | Leaflet | `dashboard/` | Map container sizing, marker lifecycle, labeled legend, keyboard/list alternative, tile attribution and approved tile provider |
 | Node.js and Express | `backend/` | Supported runtime, middleware ordering, JSON size checks versus actual 512-byte payload test, authentication and explicit ingest errors |
 | PostgreSQL and selected driver | `backend/` | Parameter binding, UTC-aware timestamps, migrations, unique record IDs, transaction rollback and correct temporal ordering |
-| ESP-IDF / FreeRTOS | `edge/firmware/` | Exact ESP32-S3 board, PSRAM mode, camera and sensor driver compatibility, RTC/deep sleep, watchdog and measured heap |
+| ESP-IDF 5.5.0 / FreeRTOS | [ESP32-S3 bench](../edge/firmware/README.md#esp32-s3-bench-firmware) | [Locked drivers](../edge/firmware/dependencies.lock) esp32-camera 2.1.4 and esp_jpeg 1.3.2 exercised with OV2640, octal PSRAM and USB-UART. Verify external sensors, field cadence, watchdog and peak heap separately. |
 | TFLite Micro / Espressif kernels | `edge/firmware/` | Exported INT8 operators, tensor allocation, quantization parameters, golden-vector parity and board timing |
 | TensorFlow / Keras | `edge/ml/` | Reproducible preprocessing, representative calibration inputs, export to integer-only flatbuffer and validation/test isolation |
 | Edge Impulse | Alternative training/runtime route in the paper | Evaluate only if selected. Preserve the same split, preprocessing, INT8, class ordering and board targets. |

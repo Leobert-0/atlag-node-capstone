@@ -89,6 +89,12 @@ The host queue allocates a persistent decimal sequence across the node's deploym
 
 **Open before production.** Confirm this envelope, field bounds, sequence provisioning after storage replacement, handling of quarantined data, upload cadence under batching, time sync, flash capacity/overflow and local retention. Demonstrate recovery after physical loss of power and an LTE outage within measured capacity.
 
+### ESP32-S3 USB bench replay
+
+Items 08 and 11 use the [unchanged six example records](../contracts/fixtures/observations.json). The [bench firmware](../edge/firmware/main/demo_queue.cpp) computes levels from five synthetic echo slots, runs the same monitor and encodes the resulting decisions. It reuses the synthetic node SIM-01, deployment DEMO-A, fixed IDs and fixture timestamps only in a disposable test database. All battery, energy, image-class, communication and location inputs in this mode are fixtures. The bench camera preview is isolated.
+
+The device retains compact bodies in internal flash. A trusted USB-UART relay forwards the oldest unchanged bytes to the existing loopback HTTPS endpoint and validates the full receipt before passing its five fields to the device. A missing or mismatched receipt leaves the record pending. The device confirms the identifiers, part and SHA-256 before advancing. Reset replay tests cover telemetry only. The USB channel has no device authentication, and the workstation owns the temporary HTTPS credential. Keep it separate from field provisioning and LTE evaluation.
+
 ## Backend read model and dashboard mapping
 
 | Backend projection | Dashboard meaning |

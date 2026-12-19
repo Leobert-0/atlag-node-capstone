@@ -75,10 +75,7 @@ export async function initializeSimulation(pool, credentials, now = new Date()) 
   } finally { db.release(); }
 }
 
-export async function startSimulation(pool, dir, credentials = async () => ({
-  officer: await readPassword('Officer', 'ATLAG_NEW_PASSWORD'),
-  administrator: await readPassword('Administrator', 'ATLAG_ADMIN_PASSWORD'),
-})) {
+export async function loopbackCertificate(dir) {
   const gitSSL = 'C:/Program Files/Git/usr/bin/openssl.exe';
   const openssl = process.env.OPENSSL_BIN || (existsSync(gitSSL) ? gitSSL : 'openssl');
   const keyPath = join(dir, 'key.pem');
@@ -86,11 +83,18 @@ export async function startSimulation(pool, dir, credentials = async () => ({
   await promisify(execFile)(openssl, ['req','-x509','-newkey','rsa:2048','-nodes','-days','30',
     '-subj','/CN=localhost','-addext','subjectAltName=IP:127.0.0.1','-keyout',keyPath,'-out',certPath],
   { windowsHide: true });
+  return { cert: await readFile(certPath), key: await readFile(keyPath), minVersion: 'TLSv1.2' };
+}
+
+export async function startSimulation(pool, dir, credentials = async () => ({
+  officer: await readPassword('Officer', 'ATLAG_NEW_PASSWORD'),
+  administrator: await readPassword('Administrator', 'ATLAG_ADMIN_PASSWORD'),
+})) {
+  const tls = await loopbackCertificate(dir);
   await initializeSimulation(pool, credentials);
-  const ca = await readFile(certPath);
   const jpeg = await readFile(new URL('../dashboard/public/evidence-demo.jpg', import.meta.url));
   const ingest = new Pool({ ...pool.options, password: pool.options.password, options: '-c role=replay_ingest' });
-  const server = createServer({ cert: ca, key: await readFile(keyPath), minVersion: 'TLSv1.2' }, createApp(ingest));
+  const server = createServer(tls, createApp(ingest));
   let timer, running;
   async function stop() {
     clearInterval(timer);
@@ -100,7 +104,7 @@ export async function startSimulation(pool, dir, credentials = async () => ({
   }
   try {
     const port = await listenLoopback(server);
-    const connection = { port, ca, jpeg, key: pool.options.password };
+    const connection = { port, ca: tls.cert, jpeg, key: pool.options.password };
     const send = frame => deliver(connection, frame);
     let maintenanceDue = 0;
     async function tick() {

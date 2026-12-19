@@ -1,5 +1,7 @@
 # Design 3 · Wiring review
 
+**Board scope** · This plan applies to the proposed DFR0975 V1.0.0. The [dual-USB bench board](../../edge/firmware/README.md#esp32-s3-bench-firmware) has a working OV2640 on a different pin map. Its camera occupies GPIO 10–13 and 15–18, which this plan assigns to external devices. Keep those devices disconnected pending a board-specific wiring and power review.
+
 **Provisional** for one removable field prototype. These are connection diagrams for review against Chapter 2 Figure 2.8 and Tables 2.11–2.12. Power protection, final schematic, PCB layout, enclosure fit and electrical tests are **Open**. Do not connect a pack or deploy from this drawing alone. Use the [parts list](README.md) and [machine-readable GPIO plan](pins.json) together.
 
 ## Power and measurement

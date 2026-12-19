@@ -7,6 +7,7 @@
     "dataset": "node dataset/launch.mjs",
     "start": "node server.mjs",
     "demo": "node workstation-demo.mjs",
+    "demo:board": "node workstation-demo.mjs --board",
     "demo:signin": "node workstation-demo.mjs --signin",
     "demo:live": "node workstation-demo.mjs --live",
     "provision:operator": "node provision-operator.mjs",
