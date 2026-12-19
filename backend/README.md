@@ -134,6 +134,10 @@ $env:ATLAG_BROWSER_CHECK = '1'
 node --test backend/checks/alert-display.test.mjs
 ```
 
-The test creates a temporary database and signs in as an Officer. One of ten simulated installations runs the first five [shared observations](../contracts/fixtures/observations.json) through the compiled firmware rules on the workstation. The measurement clock preserves the fixture intervals and ends at test setup. Decision, receipt and browser timing use the workstation clock. No USB device or existing simulation database is needed.
+The first test creates a temporary database and signs in as an Officer. One of ten simulated installations runs the first five [shared observations](../contracts/fixtures/observations.json) through the compiled firmware rules on the workstation. The measurement clock preserves the fixture intervals and ends at test setup. Decision, receipt and browser timing use the workstation clock. No USB device or existing simulation database is needed.
 
 For Warning and Critical, the output gives decision and PostgreSQL receipt times in UTC, followed by elapsed milliseconds from the decision to the HTTPS acknowledgement and to the first browser check that sees each badge inside the viewport. The desktop task and phone detail checks use real timers without a manual refresh. The separate recovery test advances the browser clock. These loopback results exclude sensing, physical display response, LTE and field power policy.
+
+The second test uses the replay feed's camera profile and three separate browser sessions. An Officer and a Maintenance user open the same deployment. A Viewer watches Overview. The test holds the Critical message for 18 seconds before sending it over HTTPS. This deliberate delay crosses a dashboard refresh interval and counts toward the 60-second target. The acknowledgement time includes the delay. The delay is a synthetic test input. Radio performance remains Open.
+
+Both JPEGs follow their alerts. The test uploads the Critical image twice and interrupts one image read for each authorized account. It checks that the earlier capture stays dated, the new photo can be retried independently and Viewer access stays restricted to Critical with no image access. To run only this scenario with the same environment, use `node --test --test-name-pattern="delayed telemetry" backend/checks/alert-display.test.mjs`.
