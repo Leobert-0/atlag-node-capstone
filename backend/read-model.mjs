@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 
 const statusSql = readFileSync(new URL('./queries/demo-status.sql', import.meta.url), 'utf8');
 const severity = ['CRITICAL', 'WARNING', 'MAINTENANCE_ALERT'];
+export const staleAfterSeconds = intervalMinutes => 2.5 * intervalMinutes * 60;
 
 function withUploadStatus({ pending_at, failed_at, no_photo_at, ...row }, now) {
   const received = time => time && time <= now;
@@ -27,8 +28,8 @@ function project(input, now) {
   if (silence === null) contact = 'NEVER_SEEN';
   else if (site.upload_plan === 'SUSPENDED') contact = 'SUSPENDED';
   else if (uploadMinutes) contact = silence >= 6 * uploadMinutes * 60 ? 'OFFLINE'
-    : silence >= 2.5 * uploadMinutes * 60 ? 'STALE' : 'ONLINE';
-  const reading = ageSeconds === null ? 'UNAVAILABLE' : ageSeconds >= 2.5 * sampleMinutes * 60 ? 'STALE' : 'FRESH';
+    : silence >= staleAfterSeconds(uploadMinutes) ? 'STALE' : 'ONLINE';
+  const reading = ageSeconds === null ? 'UNAVAILABLE' : ageSeconds >= staleAfterSeconds(sampleMinutes) ? 'STALE' : 'FRESH';
   const current = reading === 'FRESH' && contact === 'ONLINE' ? site.latest.state : null;
   const evidence = evidence_ref ? {
     status: expires_at <= now ? 'EXPIRED' : 'AVAILABLE',

@@ -153,6 +153,39 @@ function uploadText(plan, minutes) {
   return minutes + " min" + (plan === "BATCH_2" ? " · batched" : plan ? "" : " · assumed");
 }
 
+const notificationStatus = {
+  PENDING: "Queued", RETRY: "Retry scheduled", DELIVERED: "Delivered to simulator",
+  FAILED: "Delivery failed", UNCONFIRMED: "Delivery unconfirmed", CANCELLED: "Cancelled",
+};
+const notificationReason = {
+  UNAVAILABLE: "Simulator unavailable", REJECTED: "Simulator rejected the message",
+  REPLY_LOST: "Confirmation lost", INACTIVE: "Installation inactive",
+  ALERT_ENDED: "Critical alert ended", STALE: "Reading became stale",
+};
+
+function NotificationHistory({ notifications }) {
+  if (!notifications?.length) return null;
+  return <details className="notification-history">
+    <summary>Simulated Critical notifications · {notificationStatus[notifications[0].status]}</summary>
+    <small>No one was contacted. Showing up to 20 events, newest first.</small>
+    {notifications.map(n => <div key={n.record_id} className="event">
+      <div>
+        <strong>Record {n.record_id} · {notificationStatus[n.status]}</strong>
+        <small>Measured · <Time value={n.measured_at} seconds /></small>
+        <small>Queued · <Time value={n.queued_at} seconds /></small>
+        {n.delivered_at && <small>Simulated delivery · <Time value={n.delivered_at} seconds /> · {n.latency_ms} ms from receipt</small>}
+        {n.status === "RETRY" && <small>Next attempt · <Time value={n.next_attempt_at} seconds /></small>}
+        {n.cancelled_reason && <small>{notificationReason[n.cancelled_reason]}</small>}
+      </div>
+      <div>
+        {n.attempts.map(a => <small key={a.attempt}>
+          Attempt {a.attempt} · <Time value={a.attempted_at} seconds /> · {notificationReason[a.reason] || "Confirmed"}
+        </small>)}
+      </div>
+    </div>)}
+  </details>;
+}
+
 function HealthHistory({ events }) {
   if (!events?.length) return null;
   return <details className="health-history">
@@ -388,6 +421,7 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
       <div id="events">
         <Panel title="Alert history" icon={ClipboardList}>
           {s.actions && <OfficerActions key={s.route} site={s} />}
+          {role === "Officer" && <NotificationHistory notifications={s.notifications} />}
           {database && <small>Up to 50 most recent alert changes.</small>}
           {!s.transitions.length && (
             <p className="empty">No drainage alert events.</p>

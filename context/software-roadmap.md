@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-03 workstation checks](progress-tracker.md#device-health-and-connectivity--2026-12-20) are complete. The next software milestone is [SW-04](#sw-04-critical-notifications).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-04 simulation](progress-tracker.md#critical-notifications--2026-12-20) is verified. Real delivery awaits approved recipients and a channel. Next, confirm the [SW-05 escalation and review rules](#sw-05-escalation-and-officer-workflow).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -82,8 +82,8 @@ Build items 07, 08, 10, 11 · FR-13, FR-14, NFR-05–07
 
 Build items 10, 11, 13 · FR-15, FR-16, NFR-04, NFR-12 · [Notification decision](../docs/validation-plan.md#ui-fidelity-and-decision-gates)
 
-- [ ] Define eligible Critical events and record notification attempts, times, delivery outcomes and failure reasons.
-- [ ] Use a simulated provider to test retries, duplicate telemetry, restart and late historical records. Keep notification delivery separate from the device receipt and officer acknowledgement.
+- [x] Define [eligible Critical events](../docs/telemetry-contract.md#simulated-critical-notifications) and record notification attempts, times, delivery outcomes and failure reasons.
+- [x] Use a [simulated provider](../backend/checks/critical-notifications.test.mjs) to test retries, duplicate telemetry, restart and late historical records. Keep notification delivery separate from the device receipt and officer acknowledgement. See [workstation results](progress-tracker.md#critical-notifications--2026-12-20).
 - [ ] Once the team confirms authorized recipients and channel, integrate the selected provider and document an authorized delivery test.
 
 **Verify** one intended notification per eligible event across retries. Report notification latency separately from calculation-to-dashboard timing. Keep real delivery disabled until recipients and channel are agreed.

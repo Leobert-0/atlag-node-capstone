@@ -10,7 +10,7 @@ import {
   Radio,
   Pause,
 } from "lucide-react";
-import { stamp, levels } from "./data";
+import { stamp, preciseStamp, levels } from "./data";
 
 export const states = {
   NORMAL: ["Normal", Circle],
@@ -60,9 +60,9 @@ export function SiteName({ site }) {
     </>
   );
 }
-export function Time({ value }) {
+export function Time({ value, seconds = false }) {
   if (!value) return "Unavailable";
-  return <time dateTime={value}>{stamp(value)}</time>;
+  return <time dateTime={value}>{seconds ? preciseStamp(value) : stamp(value)}</time>;
 }
 export function Blockage({ record }) {
   return record.blockage ? levels[record.blockage] : "Unavailable";

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { trackCritical } from './critical-notifications.mjs';
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest();
 
@@ -10,7 +11,7 @@ export class IngestError extends Error {
 }
 
 // Lock the installation while checking its effective dates, including closed deployments.
-async function storeTelemetry(client, key, record, digest, version, { upload_plan, queued_readings }) {
+async function storeTelemetry(client, key, record, digest, version, { upload_plan, queued_readings }, fixtureReceipt) {
   const valid = await client.query(
     `SELECT 1 FROM deployments WHERE node_id=$1 AND dep=$2 AND lat=$3 AND lon=$4
        AND ($6 OR (start_at <= $5 AND (end_at IS NULL OR $5 < end_at))) FOR SHARE`,
@@ -23,9 +24,9 @@ async function storeTelemetry(client, key, record, digest, version, { upload_pla
     if (rows[0]?.version !== version) throw new IngestError(400, 'Revision does not match measurement time');
   }
   const inserted = await client.query(
-    `INSERT INTO observations (node_id, dep, id, measured_at, payload, digest, applied_version, upload_plan, queued_readings)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING`,
-    [...key, record.ts, record, digest, version, upload_plan, queued_readings]);
+    `INSERT INTO observations (node_id, dep, id, measured_at, payload, digest, applied_version, upload_plan, queued_readings, received_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,coalesce($10,clock_timestamp())) ON CONFLICT DO NOTHING`,
+    [...key, record.ts, record, digest, version, upload_plan, queued_readings, fixtureReceipt]);
   if (!inserted.rowCount) {
     const same = await client.query(
       `SELECT 1 FROM observations WHERE node_id=$1 AND dep=$2 AND id=$3 AND digest=$4
@@ -33,6 +34,7 @@ async function storeTelemetry(client, key, record, digest, version, { upload_pla
        AND queued_readings IS NOT DISTINCT FROM $7`, [...key, digest, version, upload_plan, queued_readings]);
     if (!same.rowCount) throw new IngestError(409, 'Record identity already has different content');
   }
+  return inserted.rowCount;
 }
 
 async function storeEvidence(client, key, part, value, digest) {
@@ -79,13 +81,17 @@ async function storeImage(client, key, image, digest) {
   }
 }
 
-export async function commitPart(pool, key, part, value, digest, version = null, report = {}) {
+export async function commitPart(pool, key, part, value, digest, version = null, report = {}, fixtureReceipt = null) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    if (part === 'telemetry') await storeTelemetry(client, key, value, digest, version, report);
+    let inserted;
+    if (part === 'telemetry') inserted = await storeTelemetry(client, key, value, digest, version, report, fixtureReceipt);
     else await storeEvidence(client, key, part, value, digest);
-    await client.query('UPDATE nodes SET last_contact_at=greatest(last_contact_at,clock_timestamp()) WHERE node_id=$1', [key[0]]);
+    const { rows: [node] } = await client.query(
+      'UPDATE nodes SET last_contact_at=greatest(last_contact_at,clock_timestamp()) WHERE node_id=$1 RETURNING simulated', [key[0]]);
+    // The contact row serializes competing receipts before we inspect the latest reading.
+    if (inserted && node.simulated && !value.q.includes('CLOCK_UNCERTAIN')) await trackCritical(client, key, value);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');

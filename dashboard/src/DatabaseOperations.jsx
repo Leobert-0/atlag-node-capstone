@@ -56,7 +56,8 @@ function MonitoringView({ data, page, role, back }) {
   const sites = useMemo(() => data.deployments?.map(row => asSite(row, role)) || [], [data, role]);
   if (page === "detail") {
     const site = { ...asSite(data.deployment), records: data.samples, transitions: data.transitions,
-      healthEvents: data.health_events, actions: data.actions, settings: data.settings, appliedVersion: data.deployment.applied_version };
+      healthEvents: data.health_events, notifications: data.notifications,
+      actions: data.actions, settings: data.settings, appliedVersion: data.deployment.applied_version };
     return <Detail site={site} role={role} now={data.evaluated_at} back={back} database />;
   }
   const byKey = new Map(sites.map(s => [s.route, s]));

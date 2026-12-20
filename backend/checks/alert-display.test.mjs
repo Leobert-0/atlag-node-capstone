@@ -13,6 +13,7 @@ import express from 'express';
 import { Pool } from 'pg';
 import { chromium } from 'playwright-core';
 import { createApp } from '../app.mjs';
+import { startNotificationWorker } from '../critical-notifications.mjs';
 import { initializeSimulation, loopbackCertificate } from '../live-workstation.mjs';
 import { migrate } from '../migrate.mjs';
 import { provisionAccount } from '../operator-auth.mjs';
@@ -33,8 +34,9 @@ const browserCheck = { skip: process.env.ATLAG_BROWSER_CHECK !== '1' && 'Set ATL
 async function setup(t, profile = 'fault') {
   const dir = await mkdtemp(join(tmpdir(), 'atlag-display-'));
   const web = join(dir, 'dashboard');
-  let db, reader, ingest, server, browser;
+  let db, reader, ingest, server, browser, stopNotifications;
   t.after(async () => {
+    await stopNotifications?.();
     await browser?.close();
     if (server?.listening) await new Promise(resolve => server.close(resolve));
     await reader?.end();
@@ -43,7 +45,9 @@ async function setup(t, profile = 'fault') {
     await db?.stop();
     await rm(dir, { recursive: true, force: true, maxRetries: 12, retryDelay: 150 });
   });
-  await promisify(execFile)(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', web], {
+  // Vite's project lock ignores --outDir. This test and operator-access
+  // build concurrently into separate, freshly allocated temp directories.
+  await promisify(execFile)(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--bypass-lock', '--outDir', web], {
     cwd: dashboard, env: { ...process.env, VITE_OPERATOR_SESSION: '1' }, windowsHide: true,
   });
   db = await startPostgres(dir);
@@ -55,6 +59,7 @@ async function setup(t, profile = 'fault') {
   ingest = new Pool({ ...db.pool.options, password: key, options: '-c role=replay_ingest' });
   const tls = await loopbackCertificate(dir);
   const app = createApp(ingest, { operatorPool: reader });
+  stopNotifications = startNotificationWorker(db.pool);
   app.use(express.static(web));
   server = createServer(tls, app);
   const port = await listenLoopback(server);
@@ -149,6 +154,7 @@ test('NFR-04 workstation replay from firmware decision to signed-in dashboard', 
     assert.equal(await strip.locator('time').getAttribute('datetime'), record.ts);
     assert.equal(await strip.getByText(label, { exact: true }).count(), 2);
     await phone.getByText(record.level_cm + ' cm · ' + record.level_pct + '%', { exact: true }).waitFor();
+    if (label === 'Critical') await checkNotification(t, phone, origin, record);
   }
   await desktop.close();
   await t.test('a failed refresh hides old readings and preserves the officer draft across recovery', async () => {
@@ -203,6 +209,10 @@ test('NFR-04 delayed telemetry and late evidence across three operator sessions'
     `pre-send ${critical.held.toFixed(1)} ms, ACK ${critical.ack.toFixed(1)} ms, ` +
     `Officer/Maintenance/Viewer ${times.map(ms => ms.toFixed(1)).join('/')} ms`);
   assert.equal(critical.reason, 'ESCALATION');
+  await checkNotification(t, officer, origin, critical.record);
+  assert.equal(await maintenance.locator('.notification-history').count(),0);
+  const restricted = await maintenance.request.get(origin + '/v1/operator' + detail);
+  assert.equal((await restricted.json()).notifications,undefined);
   await failUpload(critical);
   for (const [i, page] of readers.entries()) {
     const panel = page.locator('#evidence');
@@ -244,6 +254,24 @@ test('NFR-04 delayed telemetry and late evidence across three operator sessions'
   assert.equal((await viewer.request.get(newUrl)).status(), 403);
   assert.equal(await viewer.locator('#evidence').count(), 0);
 });
+
+async function checkNotification(t, page, origin, record) {
+  const history = page.locator('.notification-history');
+  await history.locator('summary').filter({hasText:'Delivered to simulator'}).waitFor({timeout:20000});
+  await history.locator('summary').click();
+  await history.getByText(/Attempt 1 .*Confirmed/).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const data = await (await page.request.get(origin + '/v1/operator' + detail)).json();
+  assert.equal(data.actions.length,0);
+  assert.equal(data.notifications.length,1);
+  const [notice] = data.notifications;
+  assert.equal(notice.record_id,record.id);
+  assert.equal(notice.status,'DELIVERED');
+  assert.equal(notice.attempts.length,1);
+  assert.ok(notice.latency_ms >= 0);
+  t.diagnostic(`Simulated Critical delivery from receipt: ${notice.latency_ms} ms, record ${notice.record_id}`);
+  await history.locator('summary').click();
+}
 
 async function checkImages(pages, { record, reason }) {
   return Promise.all(pages.map(async page => {

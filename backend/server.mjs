@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import express from 'express';
 import { createApp } from './app.mjs';
 import { startHealthScheduler } from './health-scheduler.mjs';
+import { startNotificationWorker } from './critical-notifications.mjs';
 
 const { DATABASE_URL, TLS_KEY_FILE, TLS_CERT_FILE, PORT = 8443 } = process.env;
 if (!DATABASE_URL || !TLS_KEY_FILE || !TLS_CERT_FILE) {
@@ -16,13 +17,14 @@ const operatorPool = process.env.OPERATOR_DATABASE_URL ? new Pool({ connectionSt
 const reads = { demoPool, operatorPool };
 const app = createApp(pool, reads);
 const stopHealth = startHealthScheduler(reads);
+const stopNotifications = operatorPool && startNotificationWorker(pool);
 if (operatorPool && process.env.OPERATOR_DASHBOARD_DIR) app.use(express.static(process.env.OPERATOR_DASHBOARD_DIR));
 const server = createServer({
   key: readFileSync(TLS_KEY_FILE), cert: readFileSync(TLS_CERT_FILE), minVersion: 'TLSv1.2',
 }, app);
 server.listen(Number(PORT), '127.0.0.1');
 async function stop() {
-  await stopHealth?.();
+  await Promise.all([stopHealth?.(), stopNotifications?.()]);
   server.close(() => Promise.all([pool.end(), demoPool?.end(), operatorPool?.end()]));
 }
 process.once('SIGTERM', stop);
