@@ -7,7 +7,6 @@ import { promisify } from 'node:util';
 import { Pool } from 'pg';
 import { createApp } from './app.mjs';
 import { purgeExpired } from './demo-retention.mjs';
-import { recordHealth } from './health-scheduler.mjs';
 import { provisionAccount } from './operator-auth.mjs';
 import { readPassword } from './provision-operator.mjs';
 import { deliver, deviceToken, fetchSettings, frame, replayDue } from './simulation-feed.mjs';
@@ -23,6 +22,7 @@ const offsets = [40, 34.5, 119, 17, 19, 21, 23, 25, 27, 29];
 export const operatorGrants = `GRANT SELECT ON demo_deployments,demo_observations,demo_alert_transitions,
     demo_evidence,operator_accounts,operator_simulated_images,simulation_settings TO demo_reader;
   GRANT SELECT,INSERT,DELETE ON operator_sessions TO demo_reader;
+  GRANT SELECT,INSERT ON demo_health_events TO demo_reader;
   GRANT UPDATE(salt,scrypt_v1,version) ON operator_accounts TO demo_reader;
   GRANT INSERT ON operator_accounts,simulation_nodes,site_thresholds TO demo_reader;
   GRANT SELECT,UPDATE(role,enabled,version) ON managed_accounts TO demo_reader;
@@ -127,7 +127,6 @@ export async function startSimulation(pool, dir, credentials = async () => ({
         if (error) console.error(node, 'ingest pending. Will retry.', error.message);
       }
       if (Date.now() >= maintenanceDue) {
-        await recordHealth(pool);
         await purgeExpired(pool);
         maintenanceDue = Date.now() + 60_000;
       }

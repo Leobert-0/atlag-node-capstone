@@ -67,16 +67,20 @@ async function put(connection, record, part, body, metadata = {}) {
     { 'Content-Type': part === 'evidence' ? 'image/jpeg' : 'application/json', ...metadata });
   if (ack.node_id !== record.node_id || ack.dep !== record.dep || ack.id !== record.id ||
       ack.part !== part || ack.sha256 !== sha256(body).toString('hex') ||
-      ack.applied_version !== metadata['X-Settings-Version']) throw Error('Mismatched ingest acknowledgement');
+      ack.applied_version !== metadata['X-Settings-Version'] || ack.upload_plan !== metadata['X-Upload-Plan'] ||
+      ack.queued_readings !== metadata['X-Queued-Readings']) throw Error('Mismatched ingest acknowledgement');
 }
 
 export function reportEvidence(connection, record, report) {
   return put(connection, record, 'evidence-status', encodeEvidenceStatus(report));
 }
 
-export async function deliverReading(connection, { record, reason, version }) {
-  await put(connection, record, 'telemetry', encodeObservation(record),
-    version === undefined ? {} : { 'X-Settings-Version':version });
+export async function deliverReading(connection, { record, reason, version, upload_plan, queued_readings }) {
+  const headers = {};
+  if (version !== undefined) headers['X-Settings-Version'] = version;
+  if (upload_plan !== undefined) headers['X-Upload-Plan'] = upload_plan;
+  if (queued_readings !== undefined) headers['X-Queued-Readings'] = queued_readings;
+  await put(connection, record, 'telemetry', encodeObservation(record), headers);
   await reportEvidence(connection, record, reason ? reports.expected : reports.noPhoto);
 }
 

@@ -47,3 +47,15 @@ test("power and LTE independently buffer data, then flush on permitted send", ()
   assert.equal(row.sent, 3);
   assert.equal(row.queued, 0);
 });
+
+test("degraded Normal batches two readings and suspension defers both until recovery", () => {
+  core.reset();
+  const input = { level_cm: 12, blockage: "CLEAR", conf: .91, connected: true };
+  let row = sample(core, null, { ...input, batt_v: 3.92 }, 0);
+  for (const [batt_v, sent, queued] of [
+    [3.92, 1, 0], [3.65, 0, 1], [3.65, 2, 0], [3.55, 0, 1], [3.55, 0, 2], [3.92, 3, 0],
+  ]) {
+    row = sample(core, row, { ...input, batt_v }, row.next_min);
+    assert.deepEqual([row.state, row.next_min, row.sent, row.queued], ["NORMAL", 15, sent, queued]);
+  }
+});

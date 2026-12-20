@@ -32,6 +32,20 @@ function evidenceStatus(req) {
   }
 }
 
+function deliveryReport(req, part, record) {
+  const upload_plan = req.get('X-Upload-Plan');
+  const queued = req.get('X-Queued-Readings');
+  if (upload_plan === undefined && queued === undefined) return {};
+  if (part !== 'telemetry' ||
+      (upload_plan !== undefined && !['EACH','BATCH_2','SUSPENDED'].includes(upload_plan)) ||
+      (upload_plan === 'BATCH_2' && (!record.degraded || record.state !== 'NORMAL')) ||
+      (upload_plan === 'SUSPENDED' && !record.degraded) ||
+      (queued !== undefined && (!/^(0|[1-9]\d{0,9})$/.test(queued) || Number(queued) > 2147483647))) {
+    throw new IngestError(400, 'Invalid delivery report');
+  }
+  return { upload_plan, queued_readings: queued === undefined ? undefined : Number(queued) };
+}
+
 function evidence(req) {
   const capturedAt = req.get('X-Captured-At');
   const reason = req.get('X-Event-Reason');
@@ -67,8 +81,9 @@ export function createApp(pool, { demoPool, operatorPool, clock, provisionToken 
         throw new IngestError(400, 'Invalid settings revision');
       }
       const applied_version = header === undefined ? undefined : Number(header);
-      await commitPart(pool, [node, dep, id], part, value, digest, applied_version);
-      res.json({ node_id: node, dep, id, part, sha256: digest.toString('hex'), applied_version });
+      const report = deliveryReport(req, part, value);
+      await commitPart(pool, [node, dep, id], part, value, digest, applied_version, report);
+      res.json({ node_id: node, dep, id, part, sha256: digest.toString('hex'), applied_version, ...report });
     });
   }
   accept('telemetry', 'application/json', payloadLimit, telemetry);

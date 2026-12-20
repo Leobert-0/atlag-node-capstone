@@ -66,6 +66,8 @@ npm.cmd --prefix backend run demo:signin
 
 Choose a temporary password of at least 12 characters at the terminal prompt, open the printed URL and sign in as `officer`. Open **Canal inlet → Review officer actions**, enter a note and click **Acknowledge alert**. Refresh the page, then filter History by **SIM-01**. The acknowledgement and note should remain beside the original observation. The held Critical alert stays open.
 
+Open **South inlet → Device health** to compare 15-minute sampling with 30-minute batched uploads and one earlier reading queued at measurement. **West drain** reports suspended uploads. Expand **Recent health changes** to see when the scheduler checked each site. Both examples use synthetic data with no voltage measurement.
+
 To try both roles in the same database, start the demo with `npm.cmd --prefix backend run demo:signin -- Administrator` instead.
 
 1. Sign in as `administrator`. In **Accounts**, create an `officer` account with the **Officer** role and a temporary password.

@@ -60,11 +60,15 @@ Registrations in `demo:live` use a per-node token derived from the private clust
 
 On startup the launcher upgrades existing cursors to one per deployment. It restores rule history from trusted earlier inputs and their recorded revisions. Only pending frames can finish delivery for a closed deployment. An older unversioned replay uses the original defaults for reconstruction and remains unreported in History. Health and JPEG expiry checks run every minute. History and audit rows persist, so monitor disk space on long runs.
 
+The continuous replay reports one upload per sample with zero earlier readings pending. Its cursor waits for the previous receipt. The disposable signed-in demo and the [delivery timelines](../contracts/fixtures/delivery.json) exercise batching, suspension and unknown counts. The [health scheduler](health-scheduler.mjs) runs independently of the replay loop and the browser.
+
 ## Run the local ingest service
 
 Supply `DATABASE_URL` for a dedicated PostgreSQL database, plus `TLS_CERT_FILE` and `TLS_KEY_FILE` for a certificate and its private key. Run `npm.cmd --prefix backend run migrate` with a database role able to install `btree_gist`. Use a separate role for the listener. The [integration test](checks/ingest.test.mjs) contains the exercised grants, including a column-level update grant for the deployment row lock and metadata-only reads on the evidence table. Keep the database, SSL key and plaintext credentials private.
 
 For SW-01, run `npm.cmd --prefix backend ci` to refresh the locally packaged contract, apply [migration 007](migrations/007_evidence_reports.sql) and grant `SELECT, INSERT ON evidence_reports` to the device-ingest role. Apply [migration 008](migrations/008_applied_settings.sql) and grant the ingest role `SELECT ON simulation_revisions` for SW-02. The simulation launchers apply migrations automatically. The existing read views continue to restrict access to simulated deployments.
+
+For SW-03, apply [migration 009](migrations/009_device_health.sql) and grant the configured reader `SELECT, INSERT ON demo_health_events`. This also applies to existing signed-in services. The [optional delivery reports](../docs/telemetry-contract.md#upload-plans-and-queued-readings) use the existing observation grants.
 
 For a fresh fixture database, set `DEMO_DEVICE_TOKEN` to a random 32-byte base64url token and run `npm.cmd --prefix backend run register:demo` once. The command registers SIM-01 / DEMO-A, stores the token digest and rejects an existing registration. Run `npm.cmd --prefix backend start`. The HTTPS listener binds to 127.0.0.1 on port 8443, overridable with `PORT`. Send the device token as a Bearer credential. The exact paths, headers and acknowledgement fields are in the [telemetry contract](../docs/telemetry-contract.md).
 
@@ -95,6 +99,7 @@ For the disposable local demonstration run `npm.cmd --prefix backend run demo:si
    GRANT SELECT ON demo_deployments, demo_observations, demo_alert_transitions,
        demo_evidence, operator_simulated_images, operator_accounts TO operator_web;
    GRANT SELECT, INSERT, DELETE ON operator_sessions TO operator_web;
+   GRANT SELECT, INSERT ON demo_health_events TO operator_web;
    GRANT UPDATE(salt, scrypt_v1, version) ON operator_accounts TO operator_web;
    GRANT INSERT ON operator_accounts, simulation_nodes, site_thresholds TO operator_web;
    GRANT SELECT, UPDATE(role, enabled, version) ON managed_accounts TO operator_web;

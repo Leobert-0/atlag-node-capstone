@@ -46,9 +46,14 @@ export async function checkDemoReads(t, { pool, put, tokens, tls, listen, ingest
     tokens[node] = randomBytes(32).toString('base64url');
     await registerDemo(pool, node, tokens[node]);
   }
-  async function observe(node, sample, received = sample.ts) {
+  async function observe(node, sample, received = sample.ts, { upload_plan, queued_readings } = {}) {
     const record = { ...sample, node_id: node };
-    assert.equal((await put(record)).status, 200);
+    const headers = {};
+    if (upload_plan !== undefined) headers['X-Upload-Plan'] = upload_plan;
+    if (queued_readings !== undefined) headers['X-Queued-Readings'] = queued_readings;
+    const reply = await put(record, { headers });
+    assert.equal(reply.status, 200);
+    assert.deepEqual([reply.body.upload_plan, reply.body.queued_readings], [upload_plan, queued_readings]);
     await pool.query('UPDATE observations SET received_at=$4 WHERE node_id=$1 AND dep=$2 AND id=$3',
       [node, record.dep, record.id, received]);
     await pool.query('UPDATE nodes SET last_contact_at=$2 WHERE node_id=$1', [node, received]);
@@ -62,13 +67,36 @@ export async function checkDemoReads(t, { pool, put, tokens, tls, listen, ingest
     for (const [i, scenario] of delivery.entries()) {
       const node = 'TIME-' + i;
       await addNode(node);
-      for (const r of scenario.receipts) await observe(node, records.find(o => o.id === r.id), r.received_at);
+      for (const r of scenario.receipts) {
+        await observe(node, { ...records.find(o => o.id === r.id), ...r.sample }, r.received_at, r);
+      }
       now = new Date(scenario.as_of);
       const site = (await snapshot()).deployments.find(s => s.node_id === node);
       assert.deepEqual([site.latest.id,site.contact,site.reading,site.last_contact_at],
         [scenario.expected.latest_id,scenario.expected.contact,scenario.expected.reading,iso(scenario.expected.last_contact_at)]);
-      if (site.reading === 'STALE') assert.equal(site.current_condition, null);
+      const latest = scenario.receipts.find(r => r.id === scenario.expected.latest_id);
+      assert.deepEqual([site.upload_plan,site.queued_readings], [latest.upload_plan ?? null,latest.queued_readings ?? null]);
+      assert.equal(site.expected_interval_min, site.latest.next_min);
+      assert.equal(site.expected_upload_min, 'expected_upload_min' in scenario.expected
+        ? scenario.expected.expected_upload_min : site.expected_interval_min);
+      if (site.reading === 'STALE' || site.contact === 'SUSPENDED') assert.equal(site.current_condition, null);
+      if (site.contact === 'SUSPENDED') assert.equal(site.held_alert, 'CRITICAL');
     }
+  });
+  await t.test('delivery metadata is bounded, telemetry-only and immutable on retry', async () => {
+    await addNode('PLAN');
+    const record = { ...records[1], node_id:'PLAN' };
+    for (const headers of [
+      { 'X-Upload-Plan':'UNKNOWN' }, { 'X-Upload-Plan':'BATCH_2' }, { 'X-Upload-Plan':'SUSPENDED' },
+      ...['-1','01','1.2','2147483648'].map(value => ({ 'X-Queued-Readings':value })),
+    ]) assert.equal((await put(record,{headers})).status,400);
+    const headers = { 'X-Upload-Plan':'EACH', 'X-Queued-Readings':0 };
+    assert.equal((await put(record,{ headers,part:'evidence-status',body:JSON.stringify(reports.noPhoto) })).status,400);
+    const accepted = await put(record,{headers});
+    assert.equal(accepted.status,200);
+    assert.deepEqual(await put(record,{headers}),accepted);
+    assert.equal((await put(record)).status,409);
+    assert.equal((await put(record,{headers:{ ...headers,'X-Queued-Readings':1 }})).status,409);
   });
   await t.test('scheduler records exact stale/offline boundaries once, then backlog and fresh recovery', async () => {
     const node = 'HEALTH';
