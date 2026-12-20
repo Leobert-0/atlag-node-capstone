@@ -28,7 +28,9 @@ export function DatabaseHistory({ nodeFilter = "", deploymentFilter = "" }) {
   const records = page.data?.observations;
   return (
     <>
-      <PageTitle title="Observation history" subtitle="Measurements by deployment and Philippine date.">
+      <PageTitle title="Observation history" subtitle={page.data?.viewer_scope === "ESCALATED"
+        ? "Simulation · Readings shared from each Officer escalation until the Critical alert ends."
+        : "Measurements by deployment and Philippine date."}>
         {!signedInMode && records?.length > 0 &&
           <a href={"/v1/demo/history.csv?" + filters} download>
             <Download size={16} /> Export demo CSV

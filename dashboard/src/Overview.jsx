@@ -72,7 +72,7 @@ function Tasks({ alerts, now, role }) {
     </Panel>
   );
 }
-export function Overview({ sites, now, role, counts, alerts = priorities(sites) }) {
+export function Overview({ sites, now, role, counts, alerts = priorities(sites), viewerScope }) {
   const online = counts?.online ?? sites.filter((s) => s.health === "ONLINE").length;
   const newest = sites
     .map((s) => s.lastContact)
@@ -83,7 +83,8 @@ export function Overview({ sites, now, role, counts, alerts = priorities(sites) 
     <>
       <PageTitle
         title="Monitoring overview"
-        subtitle="Barangay Atlag, City of Malolos"
+        subtitle={viewerScope === "ESCALATED" ? "Simulation · Critical alerts shared by Officers"
+          : viewerScope === "HELD" ? "Simulation · All held Critical alerts" : "Barangay Atlag, City of Malolos"}
       >
         <span className="date-line">
           <Clock3 size={15} />

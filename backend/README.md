@@ -70,6 +70,17 @@ Run `npm.cmd --prefix backend run demo:signin` and open **Canal inlet → Alert 
 
 From the root, run `node --test backend/checks/critical-notifications.test.mjs` for deterministic failures, a lost confirmation, a PostgreSQL restart, concurrent retries, backfill and retirement. The [HTTPS check](checks/ingest.test.mjs) verifies that notification retries leave the original device receipt unchanged. The [browser check](checks/alert-display.test.mjs) measures simulated delivery separately from dashboard latency.
 
+## Rehearse Officer escalation
+
+From the root, run `npm.cmd --prefix backend run demo:escalation`. This disposable simulation uses [migration 011](migrations/011_simulated_escalation.sql). Apply it to existing databases with the regular migration command before upgrading the service. The launcher grants its own temporary reader access to the scoped view. The standalone service and other demos keep escalation disabled.
+
+1. Enter distinct temporary passwords of at least 12 characters each for `officer` and `viewer`. In unattended tests use `ATLAG_NEW_PASSWORD` and `ATLAG_VIEWER_PASSWORD`. Open the printed loopback address in separate browser profiles.
+2. Check that the Viewer sees no tasks. As Officer, review **Canal inlet → Alert history**. The sample clock starts at 10:25 PHT, five minutes after Critical observation 000004. This exercise stops before the next probe fault. The sample becomes stale at 10:32:30 PHT. Restart the demo to repeat the exercise.
+3. Acknowledge the alert. Refresh the Viewer page and check it is still empty. Select **Review simulated escalation**, enter a synthetic reason and confirm **Escalate to Viewer**. Add a separate follow-up note. Both actions appear in Officer History beside the reviewed reading.
+4. Refresh the Viewer overview. Open Canal inlet and check that only the Critical reading appears. Officer names, reasons, notes, notifications and images stay private. Type `q` and press Enter to discard the database.
+
+The [API exercise](checks/escalation.mjs) runs with `node --test backend/checks/ingest.test.mjs`. For the [two-browser exercise](checks/alert-display.test.mjs), set `ATLAG_BROWSER_CHECK=1` with the same prerequisites as the [timing check](#measure-alert-display-time) and run `node --test --test-name-pattern="SW-05" backend/checks/alert-display.test.mjs`. The [provisional rules](../docs/telemetry-contract.md#simulated-officer-escalation) require team confirmation before field use.
+
 ## Run the local ingest service
 
 Supply `DATABASE_URL` for a dedicated PostgreSQL database, plus `TLS_CERT_FILE` and `TLS_KEY_FILE` for a certificate and its private key. Run `npm.cmd --prefix backend run migrate` with a database role able to install `btree_gist`. Use a separate role for the listener. The [integration test](checks/ingest.test.mjs) contains the exercised grants, including a column-level update grant for the deployment row lock and metadata-only reads on the evidence table. Keep the database, SSL key and plaintext credentials private.

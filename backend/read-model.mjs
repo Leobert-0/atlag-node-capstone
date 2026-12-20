@@ -41,12 +41,27 @@ function project(input, now) {
     held_alert: site.latest?.alert ?? null, open_seconds: age(site.opened_at), evidence };
 }
 
-export async function overview(db, now = new Date(), escalatedOnly = false) {
-  const { rows } = await db.query(statusSql, [now, null, null]);
-  const deployments = rows.filter(row => !escalatedOnly || row.latest?.alert === 'CRITICAL')
+// Apply the same simulation scope before counting, listing or paging rows.
+// Public demo roles have no permissions on the escalation view.
+export const escalationJoin = scope => scope === 'ESCALATED'
+  ? 'JOIN demo_escalated_observations shared USING (node_id,dep,id)' : '';
+
+export async function isShared(db, node, dep, id) {
+  const result = await db.query(`SELECT 1 FROM demo_escalated_observations
+    WHERE (node_id,dep,id)=($1,$2,$3)`, [node,dep,id]);
+  return result.rowCount > 0;
+}
+
+export async function overview(db, now = new Date(), viewerScope = null) {
+  const sql = viewerScope === 'ESCALATED'
+    ? `SELECT s.* FROM (${statusSql}) s JOIN demo_escalated_observations shared
+       ON (shared.node_id,shared.dep,shared.id)=(s.node_id,s.dep,s.latest->>'id') ORDER BY s.node_id,s.dep`
+    : statusSql;
+  const { rows } = await db.query(sql, [now, null, null]);
+  const deployments = rows.filter(row => !viewerScope || row.latest?.alert === 'CRITICAL')
     .map(row => {
       const site = project(row, now);
-      if (escalatedOnly) {
+      if (viewerScope) {
         // An earlier image or last valid state may come from outside this alert.
         site.evidence = { status: 'UNAVAILABLE' };
         delete site.evidence_status;
@@ -54,6 +69,7 @@ export async function overview(db, now = new Date(), escalatedOnly = false) {
         delete site.queued_readings;
         delete site.upload_plan;
         delete site.expected_upload_min;
+        delete site.last_received_flags;
         site.last_valid_state = null;
         site.last_valid_at = null;
       }
@@ -64,7 +80,7 @@ export async function overview(db, now = new Date(), escalatedOnly = false) {
   const key = ({ node_id, dep }) => ({ node_id, dep });
   const health = deployments.filter(site => site.contact !== 'ONLINE' || site.reading !== 'FRESH' ||
     site.latest?.degraded || site.latest?.q.length || site.last_received_flags?.length || site.queued_readings > 0);
-  return { source: 'SIMULATED', evaluated_at: now, deployments, priority: priority.map(key), health: health.map(key),
+  return { source: 'SIMULATED', viewer_scope: viewerScope ?? undefined, evaluated_at: now, deployments, priority: priority.map(key), health: health.map(key),
     counts: { registered: deployments.length, online: deployments.filter(s => s.contact === 'ONLINE').length,
       open_alerts: priority.length, stale_or_offline: deployments.filter(s => ['STALE','OFFLINE'].includes(s.contact)).length } };
 }
@@ -95,13 +111,14 @@ export async function deploymentDetail(db, node, dep, now) {
     samples: samples.reverse(), transitions: transitions.reverse(), health_events };
 }
 
-const historySql = `
+const historySql = scope => `
   SELECT o.payload, o.measured_at, o.received_at, o.clock_trusted, d.site, d.end_at,
          o.pending_at, o.failed_at, o.no_photo_at, o.applied_version,
          t.id IS NOT NULL AS alert_changed, t.prior_alert,
          e.captured_at, e.reason AS evidence_reason, e.expires_at,
          CASE WHEN e.expires_at > $5 THEN e.evidence_ref END AS evidence_ref
   FROM demo_observations o JOIN demo_deployments d USING (node_id,dep)
+  ${escalationJoin(scope)}
   LEFT JOIN demo_alert_transitions t USING (node_id,dep,id)
   LEFT JOIN demo_evidence e ON (e.node_id,e.dep,e.id)=(o.node_id,o.dep,o.id) AND NOT $11::boolean
     AND e.received_at <= $5 AND e.captured_at <= $5
@@ -113,14 +130,16 @@ const historySql = `
       AND o.payload->>'alert' = 'CRITICAL'))
   ORDER BY o.measured_at DESC,o.node_id DESC,o.dep DESC,o.id DESC LIMIT $10`;
 
-export async function history(db, { node, dep, from, until, cursor, limit }, now = new Date(), escalatedOnly = false) {
-  const result = await db.query(historySql, [node, dep, from, until, now,
-    ...(cursor ?? [null,null,null,null]), limit + 1, escalatedOnly]);
+export async function history(db, { node, dep, from, until, cursor, limit }, now = new Date(), viewerScope = null) {
+  const result = await db.query(historySql(viewerScope), [node, dep, from, until, now,
+    ...(cursor ?? [null,null,null,null]), limit + 1, Boolean(viewerScope)]);
   const rows = result.rows.slice(0, limit).map(row => {
     const { payload, end_at, ...extra } = withUploadStatus(row, now);
-    if (escalatedOnly) {
+    if (viewerScope) {
       delete extra.evidence_status;
       delete extra.applied_version;
+      delete extra.prior_alert;
+      delete extra.alert_changed;
     }
     return { ...payload, ...extra, closed: end_at !== null && end_at <= now };
   });

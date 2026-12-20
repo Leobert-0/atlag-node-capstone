@@ -2,7 +2,7 @@ import express from 'express';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { validTimestamp } from 'atlag-telemetry-contract';
-import { deploymentDetail, history, historyCsv, overview } from './read-model.mjs';
+import { deploymentDetail, escalationJoin, history, historyCsv, isShared, overview } from './read-model.mjs';
 import { IngestError } from './store.mjs';
 import { authorize } from './operator-auth.mjs';
 import { operatorActions } from './operator-actions.mjs';
@@ -49,17 +49,18 @@ async function* csvExport(pool, filter, now) {
   }
 }
 
-export function demoReads(pool, clock = () => new Date(), { authenticated = false, provisionToken } = {}) {
+export function demoReads(pool, clock = () => new Date(), { authenticated = false, provisionToken, simulateEscalation = false } = {}) {
   const router = express.Router();
+  const viewerScope = req => req.operator?.role === 'Viewer' ? (simulateEscalation ? 'ESCALATED' : 'HELD') : null;
   const allow = (...roles) => authenticated ? authorize(...roles) : (req, res, next) => next();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
   router.get('/overview', allow('Officer','Viewer'), async (req, res) =>
-    res.json(await overview(pool, clock(), req.operator?.role === 'Viewer')));
+    res.json(await overview(pool, clock(), viewerScope(req))));
   if (authenticated) {
-    router.use(operatorActions(pool, clock, provisionToken));
+    router.use(operatorActions(pool, clock, provisionToken, simulateEscalation));
     router.get('/maintenance', allow('Officer','Maintenance'), async (req, res) => res.json(await overview(pool, clock())));
     router.get('/evidence/:ref', allow('Officer','Maintenance'), async (req, res) => {
       const { ref } = req.params;
@@ -80,6 +81,11 @@ export function demoReads(pool, clock = () => new Date(), { authenticated = fals
       data.settings = rows[0];
     }
     if (req.operator?.role === 'Officer') {
+      if (simulateEscalation) {
+        data.escalation_simulation = true;
+        data.shared_with_viewer = data.deployment.held_alert === 'CRITICAL' &&
+          await isShared(pool,node,dep,data.deployment.latest.id);
+      }
       const notifications = await pool.query(`SELECT * FROM demo_critical_notifications
         WHERE node_id=$1 AND dep=$2 AND queued_at <= $3 ORDER BY queued_at DESC,record_id DESC LIMIT 20`,
       [node,dep,data.evaluated_at]);
@@ -91,16 +97,19 @@ export function demoReads(pool, clock = () => new Date(), { authenticated = fals
     res.json(data);
   });
   async function registry(req, res) {
+    const scope = viewerScope(req);
     const { rows } = await pool.query(`SELECT node_id, dep, site, start_at, end_at,
       coalesce(end_at <= $1,false) AS closed FROM demo_deployments d WHERE start_at <= $1
-      AND (NOT $2::boolean OR EXISTS (SELECT 1 FROM demo_observations o WHERE (o.node_id,o.dep)=(d.node_id,d.dep)
+      AND (NOT $2::boolean OR EXISTS (SELECT 1 FROM demo_observations o ${escalationJoin(scope)}
+        WHERE (o.node_id,o.dep)=(d.node_id,d.dep)
         AND o.clock_trusted AND o.received_at <= $1 AND o.measured_at <= $1 AND o.payload->>'alert' = 'CRITICAL'))
-      ORDER BY node_id,start_at`, [clock(),req.operator?.role === 'Viewer']);
+      ORDER BY node_id,start_at`, [clock(),Boolean(scope)]);
     res.json({ source: 'SIMULATED', deployments: rows });
   }
   router.get('/deployments', allow('Officer','Viewer'), registry);
   router.get('/history', allow('Officer','Viewer'), async (req, res) => {
-    const page = await history(pool, filters(req.query, false), clock(), req.operator?.role === 'Viewer');
+    const scope = viewerScope(req);
+    const page = await history(pool, filters(req.query, false), clock(), scope);
     if (req.operator?.role === 'Officer' && page.rows.length) {
       const keys = page.rows.map(({node_id, dep, id}) => ({node_id, dep, id}));
       const { rows } = await pool.query(`SELECT a.* FROM officer_actions a JOIN
@@ -112,7 +121,7 @@ export function demoReads(pool, clock = () => new Date(), { authenticated = fals
         (record.actions ??= []).push(action);
       }
     }
-    res.json({ source: 'SIMULATED', observations: page.rows, next_cursor: page.next && token(page.next) });
+    res.json({ source: 'SIMULATED', viewer_scope: scope ?? undefined, observations: page.rows, next_cursor: page.next && token(page.next) });
   });
   router.get('/history.csv', allow(), async (req, res) => {
     const filter = filters(req.query, true);

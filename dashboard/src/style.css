@@ -799,6 +799,10 @@ figcaption {
   flex: 1;
   min-width: 160px;
 }
+.escalation-review {
+  flex-basis: 100%;
+  margin: 0;
+}
 .filters {
   background: var(--idle);
   border: 1px solid var(--soft);

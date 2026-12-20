@@ -1,7 +1,7 @@
 import express from 'express';
 import { randomBytes } from 'node:crypto';
 import { authorize, provisionAccount, roles } from './operator-auth.mjs';
-import { deploymentDetail } from './read-model.mjs';
+import { deploymentDetail, isShared } from './read-model.mjs';
 import { IngestError, sha256 } from './store.mjs';
 
 const id = /^[A-Za-z0-9_-]{1,8}$/;
@@ -45,11 +45,13 @@ function write(pool, clock, operation) {
   };
 }
 
-async function officerAction(db, req, now) {
+async function officerAction(db, req, now, simulateEscalation) {
   const { node, dep } = req.params;
   const actor = req.operator.username;
-  checkFields(req.body, ['request_id','transition_id','record_id','acknowledged','note']);
-  const { request_id, transition_id, record_id, acknowledged, note } = req.body;
+  checkFields(req.body, ['request_id','transition_id','record_id','acknowledged','note','escalated']);
+  const { request_id, transition_id, record_id, acknowledged, note, escalated = false } = req.body;
+  if (typeof escalated !== 'boolean' || (escalated && acknowledged)) throw invalid('Escalation is a separate action.');
+  if (escalated && !simulateEscalation) throw new IngestError(403, 'Escalation simulation is disabled.');
   if (typeof request_id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(request_id) ||
       typeof acknowledged !== 'boolean' || typeof note !== 'string' || note.length > 300 || note.includes('\0') ||
       (!acknowledged && !note.trim())) throw invalid('Enter a note of up to 300 characters or acknowledge the alert.');
@@ -57,16 +59,26 @@ async function officerAction(db, req, now) {
   const { rows: [saved] } = await db.query('SELECT * FROM officer_actions WHERE request_id=$1', [request_id]);
   if (saved) {
     if (saved.actor !== actor || saved.node_id !== node || saved.dep !== dep || saved.record_id !== record_id ||
-        saved.transition_id !== transition_id || saved.acknowledged !== acknowledged || saved.note !== note.trim()) throw conflict();
+        saved.transition_id !== transition_id || saved.acknowledged !== acknowledged ||
+        saved.escalated !== escalated || saved.note !== note.trim()) throw conflict();
     return saved;
   }
   const detail = await deploymentDetail(db, node, dep, now);
   const transition = detail?.transitions.at(-1);
   if (!transition?.alert || transition.id !== transition_id || detail.deployment.latest?.id !== record_id) throw conflict();
+  if (escalated) {
+    if (transition.alert !== 'CRITICAL' || detail.deployment.current_condition !== 'CRITICAL' ||
+        detail.deployment.held_alert !== 'CRITICAL') throw conflict();
+    const review = await db.query(`SELECT 1 FROM officer_actions
+      WHERE (node_id,dep,transition_id)=($1,$2,$3) AND acknowledged AND severity='CRITICAL'`,
+    [node,dep,transition_id]);
+    // Backfill may move the transition ID without ending the shared episode.
+    if (!review.rowCount || await isShared(db,node,dep,record_id)) throw conflict();
+  }
   const result = await db.query(`INSERT INTO officer_actions
-    (request_id,node_id,dep,transition_id,record_id,severity,actor,acknowledged,note)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-  [request_id,node,dep,transition_id,record_id,transition.alert,actor,acknowledged,note.trim()]);
+    (request_id,node_id,dep,transition_id,record_id,severity,actor,acknowledged,note,escalated)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+  [request_id,node,dep,transition_id,record_id,transition.alert,actor,acknowledged,note.trim(),escalated]);
   return result.rows[0];
 }
 
@@ -141,10 +153,11 @@ async function thresholds(db, req, now) {
   return audit(db, req, 'thresholds', node, dep, version+1, { warning_pct,critical_pct,warning_rise_cm,critical_rise_cm,effective_at:now });
 }
 
-export function operatorActions(pool, clock, provisionToken) {
+export function operatorActions(pool, clock, provisionToken, simulateEscalation) {
   const router = express.Router();
   const json = express.json({ limit: '5kb' });
-  router.post('/deployments/:node/:dep/actions', authorize('Officer'), json, write(pool, clock, officerAction));
+  router.post('/deployments/:node/:dep/actions', authorize('Officer'), json,
+    write(pool, clock, (db,req,now) => officerAction(db,req,now,simulateEscalation)));
   router.use('/administration', authorize('Administrator'));
   router.get('/administration/deployments', async (req, res) => {
     const { rows: deployments } = await pool.query(`SELECT s.*,d.site,d.lat,d.lon,coalesce(s.end_at <= $1,false) AS closed,

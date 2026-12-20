@@ -78,6 +78,10 @@ To try both roles in the same database, start the demo with `npm.cmd --prefix ba
 
 Use synthetic notes and credentials. Type `q` and press Enter in the terminal to close the demo and discard the temporary database, including all changes. The [operator access contract](docs/telemetry-contract.md#signed-in-operator-api) lists permissions for all four roles.
 
+### Try the escalation simulation
+
+Run `npm.cmd --prefix backend run demo:escalation` for a separate [two-account exercise](backend/README.md#rehearse-officer-escalation). Choose different temporary passwords and sign in as `officer` and `viewer` in separate browser profiles. The Viewer starts with an empty list. As Officer, open **Canal inlet → Review officer actions**, acknowledge the alert, select **Review simulated escalation**, enter a private reason and choose **Escalate to Viewer**. Refresh the Viewer overview and open Canal inlet to see the shared reading. No message or dispatch leaves the demo.
+
 ## Plan the field prototype
 
 The [Design 3 parts list](docs/hardware/README.md) includes public price references, monthly costs and a supplier checklist. Review the [power and signal diagrams](docs/hardware/wiring.md) before selecting a board revision. Run `node contracts/evaluation/parts.mjs` for the provisional estimate. Physical compatibility and delivered prices remain open.

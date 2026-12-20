@@ -11,6 +11,7 @@ import { chromium, request } from 'playwright-core';
 import { provisionAccount, roles } from '../operator-auth.mjs';
 import { createApp } from '../app.mjs';
 import { startHealthScheduler } from '../health-scheduler.mjs';
+import { checkEscalation } from './escalation.mjs';
 import atlag from '../../contracts/fixtures/atlag.json' with { type: 'json' };
 
 async function replaySettings(directory, initial, configured) {
@@ -202,6 +203,7 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
       }
     }
     assert.equal((await submit({ ...action, actor: 'other' })).status(), 400);
+    assert.equal((await submit({ ...action, acknowledged:false, escalated:true })).status(), 403);
     assert.equal((await context.post(path + '/actions', { data:action, headers:{Origin:'https://different.invalid'} })).status(), 403);
     assert.equal((await submit({ ...action, record_id: 'older' })).status(), 409);
     assert.equal((await context.post(api + '/deployments/PRIVATE/DEMO-A/actions', { data:action })).status(), 404);
@@ -284,6 +286,8 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
     assert.ok(!JSON.stringify(registry).includes(password) && !JSON.stringify(registry).includes(device_token));
     await assert.rejects(webPool.query('DELETE FROM administration_events'), { code:'42501' });
   });
+  await t.test('opt-in simulated escalation and Viewer access', async session =>
+    checkEscalation(session, { pool, webPool, ingestPool, tls, listen, passwords, addNode, observe, records }));
   if (process.env.ATLAG_BROWSER_CHECK !== '1') return;
   await t.test('signed-in desktop and phone workflows for the four roles', async () => {
     const dashboard = fileURLToPath(new URL('../../dashboard/', import.meta.url));
