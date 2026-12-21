@@ -70,6 +70,7 @@ struct Profile {
     uint32_t pattern_crc = 0;
     char bars[9]{};
     const int8_t* quantize = nullptr;
+    BarsProbe* probe = nullptr;
 
     void report_alignment(const char* source, int64_t start, int64_t frame) {
         const auto a = atlag::bench::inspect_target(tensor, scratch);
@@ -150,6 +151,13 @@ int64_t capture(bool preview, bool stamp, Pattern* pattern, bool inject_init_fai
                 bytes = frame->len;
                 if (profile) {
                     decoded = profile->measure(*frame);
+                    if (auto* probe = profile->probe) {
+                        if (decoded && probe->while_held && pid == 0x26 &&
+                            !std::strcmp(profile->bars, "76325410")) {
+                            decoded = probe->while_held(probe->context);
+                        }
+                        probe->release_us = esp_timer_get_time();
+                    }
                 } else {
                     const Crop qvga(false);
                     auto* rgb = psram(qvga.rgb_bytes());
@@ -258,9 +266,11 @@ void camera_profile(bool vga) {
     run_profile(vga, false, nullptr);
 }
 
-int64_t camera_bars_input(uint8_t* rgb, uint8_t* scratch, int8_t* tensor, const int8_t* quantize) {
+int64_t camera_bars_input(uint8_t* rgb, uint8_t* scratch, int8_t* tensor,
+                          const int8_t* quantize, BarsProbe* probe) {
     Profile profile{Crop(false), rgb, scratch, tensor};
     profile.quantize = quantize;
+    profile.probe = probe;
     return capture(false, false, nullptr, false, &profile);
 }
 

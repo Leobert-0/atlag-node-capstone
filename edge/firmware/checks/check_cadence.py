@@ -7,7 +7,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from bench_usb import command, connect, read_reply
+from bench_usb import command, connect, read_reply, supported
 
 # Synthetic height, current condition, held alert and next interval in minutes.
 ADAPTIVE = [
@@ -63,9 +63,11 @@ def measure(port, mode):
     if mode == "adaptive":
         states = [step[1] for step in ADAPTIVE]
         minutes = [step[3] for step in ADAPTIVE]
-    version = "(?:[4-9]|1[0-2])" if mode == "adaptive" else "(?:[3-9]|1[0-2])"
-    status = rf"BENCH version=0\.{version}\.0-bench .* wake={{}} replay_at_boot={{}} probe=disabled model=(?:none|patch-v1) network=off"
     boot = command(port, "RESTART", timeout=8)
+    if not supported(boot, 4 if mode == "adaptive" else 3):
+        raise RuntimeError("Unsupported firmware or model for cadence test")
+    version = re.escape(boot.split()[1])
+    status = rf"BENCH {version} .* wake={{}} replay_at_boot={{}} probe=disabled model=(?:none|patch-v1) network=off"
     expect(boot, status.format("other", "fresh"))
     starts = []
     port.write(f"CADENCE {mode.upper()}\n".encode("ascii"))

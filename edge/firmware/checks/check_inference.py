@@ -71,7 +71,7 @@ def check(name):
     with connect(name) as port:
         boot = command(port, "STATUS")
         require(supported(boot, 12) and boot.endswith("probe=disabled model=patch-v1 network=off"),
-                "Use the offline 0.12.0-bench firmware")
+                "Use the offline 0.12 or 0.13 bench firmware")
         journal = status(port)
         for bad in ("INFER", "INFER FRAME", "INFER RED EXTRA", "INFER TARGET", "INFER UNKNOWN"):
             require(command(port, bad) == "REJECT", "Unexpected inference source accepted")

@@ -32,12 +32,14 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 | ESP-08 · Awaiting probe | [Synthetic echo checks](#dual-usb-header-review-and-echo-replay) passed on COM5. Next identify the groupmate's actual probe revision and mode, check signal levels and complete ESP-07 before connection. Field calibration, clock tolerance, authorized images, model, LTE and power measurements remain Open. |
 | ESP-14 · Awaiting site authorization | [Physical screen target](#physical-screen-target-alignment) passed on QVGA after [synthetic checks](#synthetic-alignment-and-image-quality) at both resolutions. Next obtain permission, document the fixed camera pose and reference marker, version the site ROI and confirm the opening is assessable without identifying details. |
 | ESP-17 · Practice inference verified | [Offline INT8 practice CNN](#offline-practice-inference) matched all 50 fixed vectors. Resume with authorized ESP-15/16 data and a release candidate. Repeat parity with deployment cropping, real quality decisions and the candidate's operators and quantization. |
-| ESP-18 · Bench preparation | [Practice timing and arena use](#offline-practice-inference) available. Peak internal RAM and PSRAM across capture and inference, energy, release timing and held-out evaluation remain Open. |
-| Latest board check | [0.12.0-bench](#offline-practice-inference) on COM5, model=patch-v1, probe disabled, network off. Both queues empty, sequence 69, Warning 50% at revision 6. |
+| ESP-18 · Practice profiling verified | [350 measured calls](#practice-inference-memory-and-latency) across two software restarts. Repeat with the release model, approved view and calibrated energy instrumentation. Held-out study evaluation remains Open. |
+| Latest board check | [0.13.0-bench](#practice-inference-memory-and-latency) on COM5, model=patch-v1, probe disabled, network off. Both queues empty, sequence 69, Warning 50% at revision 6. |
 
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**ESP-18 · Items 06 and 14 · 2026-12-21** · **Verified** for the [practice CNN](#practice-inference-memory-and-latency). After warm-up both heaps returned to baseline on every measured call, including 50 with a camera frame held through inference. Each boot showed a 104-byte decrease in free internal memory at first camera use. Release performance, accuracy and energy remain **Open**.
 
 **ESP-17 · Items 06 and 07 · 2026-12-21** · **Verified** for [offline practice inference](#offline-practice-inference) with an artificial color classifier. All 50 deterministic inputs matched the workstation checksums and signed output vectors. The camera used color bars only. Study classification, field quality checks and release performance remain **Open**.
 
@@ -158,6 +160,10 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Practice profiling controls · 2026-12-21
+
+**ESP-18 · Items 06/14 · NFR-02** · Windows, bench Python 3.12.5 and pyserial 3.5. From the repository root, `python -m unittest discover -s edge/firmware/checks` passed 34/34 including [frame timing, heap recovery and percentile tests](../edge/firmware/checks/test_performance.py). `python -m unittest discover -s edge/firmware/tools` passed 14/14 and `python edge/firmware/checks/check_rules.py <zig.exe> c++` passed 14/14 with Zig 0.14.1. Node 24.11.1 ran `npm.cmd --prefix contracts test` (33/33). [Physical measurements](#practice-inference-memory-and-latency) are separate from these controls.
 
 ### Practice CNN controls · 2026-12-21
 
@@ -427,7 +433,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs), [simulated escalation](#officer-escalation--2026-12-20) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions and review policy |
 | FR-17 | [Filtered archive, paging and CSV](../dashboard/checks/database-history.js) and [persisted actions](../backend/checks/operator-access.mjs) | Approved signed-in export roles and field audit review |
 | NFR-01 | [Held-out scoring arithmetic](../edge/ml/test_manifest.py) | Authorized originals, actual accuracy and severe recall |
-| NFR-02 | [Bench preprocessing](#camera-input-preparation) and [practice CNN timing, size and arena](#offline-practice-inference) | Released model timing, size, peak memory and energy |
+| NFR-02 | [Practice CNN size and parity](#offline-practice-inference) and [latency and memory with camera buffers held](#practice-inference-memory-and-latency) | Released model timing, size, peak memory and energy |
 | NFR-03 | [MAE, bias, invalid fraction and repeatability](../edge/firmware/tools/test_calibrate.py) | Synchronized reference levels under site conditions |
 | NFR-04 | [Browser refresh after recovery](../backend/checks/dashboard-browser.mjs) and [separate dashboard and delivery timings](#critical-notifications--2026-12-20) | Synchronized calculation-to-display latency over LTE |
 | NFR-05 | [Cadence traces](../edge/firmware/checks/check_rules.py) | Agreed evaluation period, scheduled denominator and availability |
@@ -444,6 +450,34 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log
+
+### Practice inference memory and latency
+
+**2026-12-21 · Codex · ESP-18 · Items 06/14 · NFR-02 preparation** · Windows, branch `feature/esp32-s3-inference-profiling`, base `861c115`. USB-powered dual-USB ESP32-S3 on COM5, 16 MiB flash, 8 MiB octal PSRAM, attached OV2640. Same [11,072-byte practice model](#offline-practice-inference) and locked ESP-IDF 5.5.0, esp-tflite-micro 1.4.4 and esp-nn 1.6.0 with ESP-NN enabled. No site images, network, probe, study data or energy monitor.
+
+**Installation** · Saved the previous application and verified it against flash. Built from `edge/firmware` with the bench Python and `D:\atlag-idf-bench\run_idf.py build`. Used esptool 4.14.0 at 460800 baud for `write_flash` and `verify_flash` of the application alone at 0x10000. The digest matched. 0.13.0-bench, 506,192 bytes, SHA-256 `03e11ead92728d063628d1a906013378c1487efccad408dfb8ed7ef03591f837`. Bootloader, partition table, settings and queues retained.
+
+**Procedure** · After a short smoke test, issued RESTART before each of two [profiling runs](../edge/firmware/README.md#profile-practice-inference). From the root used bench Python with `edge/firmware/checks/check_performance.py COM5` at the default 25 rounds. Each run excluded one warm-up round of seven calls. Each call allocated and released a new workspace and interpreter. Camera order alternated between rounds. The five generated inputs had to match the workstation checksums, signed outputs and cutoff decisions. The camera paths required fresh QVGA color bars and timestamps proving the order of inference and frame cleanup. Local diagnostic logs under `D:\atlag-idf-bench` are `v13-first.log` and `v13-repeat.log`.
+
+**Verified for practice inputs** · 250 fixed vectors, 50 captures released before Invoke and 50 held through Invoke passed. Both runs rejected all six malformed or disallowed requests. The table pools the two runs. Each row has 50 samples. Times in milliseconds are minimum / median / nearest-rank p95 / maximum. Total spans allocation through workspace release, including camera startup, capture, processing and shutdown where applicable. It excludes reporting, USB transfer and a two-tick wait before checking recovery.
+
+| Input | Invoke (ms) | Total (ms) |
+|---|---|---|
+| Red | 10.242 / 10.244 / 10.248 / 10.251 | 140.760 / 140.774 / 140.782 / 140.783 |
+| Green | 10.243 / 10.244 / 10.250 / 10.261 | 140.754 / 140.758 / 140.763 / 140.774 |
+| Blue | 10.243 / 10.244 / 10.249 / 10.266 | 140.761 / 140.765 / 140.771 / 140.785 |
+| Gray | 10.243 / 10.244 / 10.245 / 10.251 | 140.754 / 140.758 / 140.760 / 140.763 |
+| Ramp | 10.417 / 10.438 / 10.461 / 10.462 | 18.062 / 18.083 / 18.106 / 18.112 |
+| Camera frame released | 10.640 / 10.641 / 10.644 / 10.664 | 473.337 / 480.709 / 482.205 / 482.251 |
+| Camera frame held | 10.290 / 10.300 / 10.302 / 10.303 | 473.544 / 480.077 / 481.584 / 481.639 |
+
+**Memory** · After warm-up all 350 calls started and ended with 331,959 free internal bytes and 8,384,036 free PSRAM bytes. Largest free blocks remained 237,568 and 8,257,536 bytes respectively. Camera calls reached conservative additional heap estimates of 21,996 internal bytes and 403,728 PSRAM bytes in either mode. At Invoke the held path used 21,996 more internal bytes and 16,556 more PSRAM bytes than the released path. The 56,924 bytes used in the 98,304-byte tensor arena are already within the workspace. Minimum reported free main task stack was 1,492 bytes. The local heap monitor includes other allocation activity and sums per-region minima, which may occur at different times.
+
+**First camera use** · Both profiling runs went from 332,063 to 331,959 free internal bytes during the first BARS warm-up. To isolate the camera path, restarted twice more. On each boot sent `MEASURE RAMP` twice, then repeated `CAMERA` followed by `MEASURE RAMP` four times. The two initial readings were 333,795 bytes. The first ordinary OV2640 color-bar capture left 333,691 bytes and the remaining three readings stayed there. This reproduces the 104-byte decrease without running inference on a camera frame. Its allocation source remains Open. See local `v13-camera-control.log`.
+
+**Regression checks** · Alongside the [host checks](#practice-profiling-controls--2026-12-21), ran the following scripts from `edge/firmware/checks` with bench Python and COM5. `check_inference.py` passed 25 exact vectors, five rejections, five patterns and 90 synthetic decisions. `check_vision.py` passed five captures per resolution, `check_alignment.py` passed synthetic targets and rule replay, and `check_board.py` passed 24/24. `check_cadence.py` completed four quick cycles with three timer wakes and USB start intervals of 8.035, 8.019 and 8.025 s. The final journal still had revision 6, Warning 50%, sequence 69 and both queues empty.
+
+**Open** · Results cover bounded practice runs only. Repeat with the frozen model and chosen camera configuration. Measure energy independently and reserve the authorized held-out data for the study evaluation (NFR-01). No study accuracy, long-term leak or release performance claim.
 
 ### Offline practice inference
 

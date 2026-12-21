@@ -200,7 +200,8 @@ Build items 06, 07 · FR-03, NFR-02
 
 Build items 06, 14 · NFR-01, NFR-02
 
-- [ ] Profile model size, peak RAM and PSRAM, latency distribution and energy with camera buffers active.
+- [x] Measure the [practice CNN on USB power](progress-tracker.md#practice-inference-memory-and-latency) with the frame held and released. Compare per-call heap minima, latency and memory recovery across repeated calls.
+- [ ] Profile the released model's size, peak RAM and PSRAM, latency distribution and energy with camera buffers active.
 - [ ] Evaluate the frozen INT8 candidate once on held-out data. Report confusion matrix, per-class counts, macro-F1 and rejected severe cases.
 
 **Verify** against [release targets](../docs/edge-ai-spec.md#evaluation-and-release-decision) of ≥85% overall accuracy, ≥90% severe recall, ≤3 s per classification and measured memory fit.

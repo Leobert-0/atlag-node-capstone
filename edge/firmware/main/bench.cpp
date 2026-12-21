@@ -213,8 +213,8 @@ bool dispatch(char* line) {
     const auto cmd = fields[0];
     if (count == 1 && !std::strcmp(cmd, "STATUS")) {
         status();
-    } else if (count == 2 && !std::strcmp(cmd, "INFER")) {
-        return practice_inference(fields[1]);
+    } else if (count == 2 && (!std::strcmp(cmd, "INFER") || !std::strcmp(cmd, "MEASURE"))) {
+        return practice_inference(fields[1], !std::strcmp(cmd, "MEASURE"));
     } else if (count == 1 && !std::strcmp(cmd, "CLOCK")) {
         clock_reply();
     } else if (count == 1 && !std::strcmp(cmd, "STAMP")) {
