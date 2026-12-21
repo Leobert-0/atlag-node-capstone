@@ -217,9 +217,11 @@ bool dispatch(char* line) {
         clock_reply();
     } else if (count == 1 && !std::strcmp(cmd, "STAMP")) {
         camera_check(false, true);
-    } else if (count == 2 && !std::strcmp(cmd, "PROFILE")) {
+    } else if ((count == 2 && !std::strcmp(cmd, "PROFILE")) ||
+               (count == 3 && !std::strcmp(cmd, "ALIGN"))) {
         const bool vga = !std::strcmp(fields[1], "VGA");
         if (!vga && std::strcmp(fields[1], "QVGA")) return false;
+        if (count == 3) return camera_alignment(vga, fields[2]);
         camera_profile(vga);
     } else if (count == 1 && !std::strcmp(cmd, "RESTART")) {
         std::fflush(stdout);

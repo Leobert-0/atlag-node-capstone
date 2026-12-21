@@ -1,5 +1,5 @@
 #include "bench.hpp"
-#include "bench_vision.hpp"
+#include "bench_alignment.hpp"
 #include "esp_camera.h"
 #include "esp_crc.h"
 #include "driver/uart.h"
@@ -39,6 +39,7 @@ camera_config_t bench_camera() {
 }
 
 using atlag::bench::Crop;
+using atlag::bench::Target;
 
 uint8_t* psram(size_t bytes) {
     return static_cast<uint8_t*>(heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
@@ -68,6 +69,14 @@ struct Profile {
     size_t free_psram = 0;
     uint32_t pattern_crc = 0;
     char bars[9]{};
+
+    void report_alignment(const char* source, int64_t start, int64_t frame) {
+        const auto a = atlag::bench::inspect_target(tensor, scratch);
+        std::printf("ATLAG ALIGN source=%s width=%d height=%d start_us=%lld frame_us=%lld end_us=%lld "
+                    "result=%s low=%d high=%d x=%d y=%d w=%d h=%d edges=%d\n",
+                    source, crop.width, crop.height, start, frame, esp_timer_get_time(),
+                    a.result, a.low, a.high, a.x, a.y, a.width, a.height, a.edges);
+    }
 
     bool measure(const camera_fb_t& frame) {
         free_psram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
@@ -150,7 +159,7 @@ int64_t capture(bool preview, bool stamp, Pattern* pattern, bool inject_init_fai
                     std::memcpy(pattern->jpeg, frame->buf, bytes);
                     pattern->bytes = bytes;
                 }
-                if (preview && decoded && bytes > 0 && bytes <= 40000) {
+                if (preview && !profile && decoded && bytes > 0 && bytes <= 40000) {
                     jpeg = static_cast<uint8_t*>(heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
                     if (jpeg) std::memcpy(jpeg, frame->buf, bytes);
                 }
@@ -164,8 +173,12 @@ int64_t capture(bool preview, bool stamp, Pattern* pattern, bool inject_init_fai
     if (profile) {
         const auto end = esp_timer_get_time();
         if (!decoded || pid != 0x26 || stopped != ESP_OK || frame_us < start || frame_us > end) {
-            std::puts("ATLAG PROFILE FAIL");
+            std::puts(preview ? "ATLAG ALIGN FAIL" : "ATLAG PROFILE FAIL");
             return 0;
+        }
+        if (preview) {
+            profile->report_alignment("TARGET", start, frame_us);
+            return frame_us;
         }
         const auto& crop = profile->crop;
         std::printf("ATLAG PROFILE width=%d height=%d jpeg=%u start_us=%lld frame_us=%lld end_us=%lld "
@@ -214,19 +227,50 @@ int64_t capture(bool preview, bool stamp, Pattern* pattern, bool inject_init_fai
                 decoded, unsigned(stopped), (esp_timer_get_time() - start) / 1000);
     return 0;
 }
-} // namespace
-
-void camera_profile(bool vga) {
+void run_profile(bool vga, bool scene, const Target* fixture) {
     const Crop crop(vga);
-    auto* buffer = psram(crop.rgb_bytes() + crop.scratch_bytes() + Crop::tensor_bytes);
+    const int size = crop.rgb_bytes() + crop.scratch_bytes() + Crop::tensor_bytes;
+    auto* buffer = psram(size);
     if (!buffer) {
-        std::puts("ATLAG PROFILE FAIL allocation");
+        std::puts(scene || fixture ? "ATLAG ALIGN FAIL allocation" : "ATLAG PROFILE FAIL allocation");
         return;
     }
     auto* scratch = buffer + crop.rgb_bytes();
     Profile profile{crop, buffer, scratch, reinterpret_cast<int8_t*>(scratch + crop.scratch_bytes())};
-    capture(false, false, nullptr, false, &profile);
+    if (fixture) {
+        const auto start = esp_timer_get_time();
+        fixture->render(crop, buffer);
+        crop.prepare(buffer, scratch, profile.tensor);
+        profile.report_alignment(fixture->name, start, 0);
+    } else {
+        capture(scene, false, nullptr, false, &profile);
+    }
+    if (scene) std::memset(buffer, 0, size);
     heap_caps_free(buffer);
+}
+} // namespace
+
+void camera_profile(bool vga) {
+    run_profile(vga, false, nullptr);
+}
+
+bool camera_alignment(bool vga, const char* source) {
+    static constexpr Target fixtures[] = {
+        {"CENTER"}, {"LIMIT", 10, -10}, {"RIGHT", 12}, {"UP", 0, -32},
+        {"CLIPPED", -80}, {"DARK", 0, 0, 2, 24}, {"BRIGHT", 0, 0, 225, 252},
+        {"FLAT", 0, 0, 110, 130}, {"BLUR", 0, 0, 20, 235, 6},
+        {"SOLID", 0, 0, 20, 235, 0, true}
+    };
+    for (const auto& fixture : fixtures) {
+        if (!std::strcmp(source, fixture.name)) {
+            run_profile(vga, false, &fixture);
+            return true;
+        }
+    }
+    // Only this explicit source may request a scene. No JPEG over USB.
+    if (std::strcmp(source, "TARGET")) return false;
+    run_profile(vga, true, nullptr);
+    return true;
 }
 
 int64_t camera_check(bool preview, bool stamp) {

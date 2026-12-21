@@ -15,6 +15,7 @@ bool journal_cycle(atlag::Monitor& monitor, unsigned cycle, int64_t& synthetic_u
 // STAMP returns the selected frame's boot-relative driver timestamp, or zero.
 int64_t camera_check(bool preview, bool stamp = false);
 void camera_profile(bool vga);
+bool camera_alignment(bool vga, const char* source);
 void clock_reply();
 bool autonomous_cycle(atlag::Monitor& replay, unsigned cycle, unsigned period_s,
                       int64_t& origin_us, int64_t& sleep_us);

@@ -161,8 +161,9 @@ Use the same dataset, release identifiers and results as [SW-10](software-roadma
 Build items 05, 06 · FR-02, NFR-13
 
 - [x] Check timestamped QVGA and VGA color-bar captures and exercise centered bench crops with the camera attached. [USB results](progress-tracker.md#camera-input-preparation).
+- [x] Replay centered, shifted and degraded synthetic markers in both crops on the board. [USB results](progress-tracker.md#synthetic-alignment-and-image-quality).
 - [ ] Obtain site authorization. Document the fixed camera pose, reference marker and versioned region of interest (ROI) at each installation.
-- [ ] Check the crop on a timestamped frame and deliberately misalign a bench fixture.
+- [x] Check the crop on a timestamped frame and deliberately misalign a bench fixture. The [physical screen target trial](progress-tracker.md#physical-screen-target-alignment) recorded centered, shifted and restored QVGA views.
 
 **Verify** the intended drainage opening is assessable and identifying details are excluded. Record how a changed view affects validity.
 

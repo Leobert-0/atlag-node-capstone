@@ -33,7 +33,7 @@ def start_trial(port, full, power_on):
     # with the normal software restart. Never arm on a timer or brownout boot.
     boot = command(port, "STATUS" if power_on else "RESTART", timeout=8)
     require(supported(boot, 6) and "wake=other replay_at_boot=fresh" in boot,
-            "Expected bench firmware 0.6 through 0.10 with fresh history")
+            "Expected bench firmware 0.6 through 0.11 with fresh history")
     if power_on:
         require(" reset=power_on " in boot, "Expected power_on after operator USB reconnection")
     uptime = command(port, "CLOCK")
