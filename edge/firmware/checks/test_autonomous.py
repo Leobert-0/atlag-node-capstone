@@ -1,7 +1,34 @@
 """Check timing limits and expected results for the autonomous 12/13/12 cm trace."""
 import unittest
+from unittest.mock import patch
 
-from check_autonomous import compare, decisions
+from check_autonomous import compare, decisions, start_trial
+
+
+class AutonomousStart(unittest.TestCase):
+    boot = "BENCH version=0.9.0-bench reset={} wdt_ms=8000 wake=other replay_at_boot=fresh"
+
+    @patch("check_autonomous.command")
+    def test_power_on_keeps_the_original_boot(self, command):
+        command.side_effect = [self.boot.format("power_on"), "CLOCK boot_us=123", "armed"]
+        self.assertEqual(start_trial(None, full=True, power_on=True), "armed")
+        self.assertEqual([call.args[1] for call in command.call_args_list],
+                         ["STATUS", "CLOCK", "AUTO FULL"])
+
+    @patch("check_autonomous.command")
+    def test_default_still_restarts(self, command):
+        command.side_effect = [self.boot.format("software"), "CLOCK boot_us=234", "armed"]
+        start_trial(None, full=False, power_on=False)
+        self.assertEqual([call.args[1] for call in command.call_args_list],
+                         ["RESTART", "CLOCK", "AUTO QUICK"])
+
+    def test_power_on_rejects_other_boot_causes_before_arming(self):
+        for cause in ("software", "task_wdt", "brownout", "deep_sleep", "other"):
+            with self.subTest(cause=cause), patch("check_autonomous.command") as command:
+                command.return_value = self.boot.format(cause)
+                with self.assertRaisesRegex(RuntimeError, "power_on"):
+                    start_trial(None, full=True, power_on=True)
+                command.assert_called_once_with(None, "STATUS", timeout=8)
 
 
 class AutonomousTiming(unittest.TestCase):

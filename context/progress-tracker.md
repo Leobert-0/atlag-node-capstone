@@ -24,15 +24,19 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 
 | Handoff | Current position · 2026-12-21 |
 |---|---|
-| Next · ESP-03 | [Clock accuracy](esp32-roadmap.md#esp-03-clock-accuracy) · Items 05/07, FR-01/05/07. Compare long timer intervals after cold starts with an independent clock under available power conditions. Keep exact matching as the default. |
-| Then · ESP-04 | [Camera fault recovery](esp32-roadmap.md#esp-04-camera-fault-recovery) · Injected failure is covered. Physical camera disconnection and restoration still need an operator. |
+| ESP-04 · blocked on physical disconnection | [Camera fault recovery](esp32-roadmap.md#esp-04-camera-fault-recovery) · Items 05/07, FR-02/06 and NFR-06. The [attached control](#camera-recovery-with-injected-failures) passed. Resume with a fresh [prepare, detached and restored trial](../edge/firmware/README.md#test-physical-camera-recovery) when an operator can disconnect the camera with power removed. |
+| Clock follow-up | [ESP-03 USB trials](#power-on-clock-comparison) · One long run and one short control from separate power-on boots. Repeat full trials on field supplies when available. Exact matching remains the default. The ±6 s allowance is Provisional. |
 | Photo check · verified | [ESP-05](esp32-roadmap.md#esp-05-persistent-image-storage) · [The pattern survived a power cut](#usb-power-interruption) with its identity, time and reason. The original image remained after the parent receipt. Field event storage and delivery remain Open. |
-| Last verified board run | [0.9.0-bench on COM5](#usb-power-interruption) · ESP-02 and ESP-05 verified on USB. [ESP-01 and ESP-06](#usb-journal-and-recovery) verified on 0.8.0-bench. Both queues empty, local Warning setting 50% at revision 6. |
-| Open | Confirm the actual PCB revision and [GPIO assignments](esp32-roadmap.md#esp-07-board-specific-gpio-mapping) before adding peripherals. Field clock tolerance, calibration, authorized images, model, LTE and power measurements remain Open. |
+| Last verified board run | [ESP-04 attached control on 0.9.0-bench](#camera-recovery-with-injected-failures) · COM5, OV2640 attached, both queues empty, last local ID 69, Warning 50% at revision 6. [ESP-02/05](#usb-power-interruption) and [ESP-01/06](#usb-journal-and-recovery) have separate bench evidence. |
+| Next independent check · ESP-07 | Confirm the actual PCB revision and [GPIO assignments](esp32-roadmap.md#esp-07-board-specific-gpio-mapping) before adding peripherals. Field clock tolerance, calibration, authorized images, model, LTE and power measurements remain Open. |
 
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**ESP-04 · Items 05 and 07 · 2026-12-21** · **In progress**. [Two attached-camera trials](#camera-recovery-with-injected-failures) verified automatic recovery after repeated injected initialization failures, correct high-water decisions and unchanged older JPEG evidence. The camera remained connected throughout. Physical disconnection and restoration remain **Open**.
+
+**ESP-03 · Items 05 and 07 · 2026-12-21** · **Verified** for the [USB clock comparison](#power-on-clock-comparison). Across separate power-on boots, six scheduled timer wakes produced six timestamped test patterns. Over the long run the PC measured 1795.012603 s against 1800 s planned. Both 15-minute intervals fit the provisional matching window. Exact replay withheld both changes. UTC, field power and the field tolerance remain **Open**.
 
 **ESP-02 and ESP-05 · 2026-12-21** · **Verified** across [operator-controlled USB power interruptions](#usb-power-interruption). The three pending records matched byte for byte after power returned. A lost Critical receipt produced no duplicate effects. A separate test-pattern JPEG survived the first cut and its parent receipt. Power loss during an active flash write and LTE delivery remain **Open**.
 
@@ -141,6 +145,14 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](..
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Camera recovery controls · 2026-12-21
+
+[ESP-04 USB trial](#camera-recovery-with-injected-failures) · On Windows with bench Python 3.12.5 and Pillow 12.3.0, `python -m unittest discover -s edge/firmware/checks` passed 16/16. Four [host controls](../edge/firmware/checks/test_camera_recovery.py) rejected a software restart for the physical phases, an attached camera in the detached step, an injected response to a real capture request and repeated frame timestamps. These checks used mocked replies. `python -m unittest discover -s edge/firmware/tools` passed 14/14 and `npm.cmd --prefix contracts test` passed 31/31.
+
+### Power-on timing controls · 2026-12-21
+
+For [ESP-03](#power-on-clock-comparison), Windows with Python 3.12.5, Zig 0.14.1, Node 24.11.1 and npm 11.6.2. From the root, `python -m unittest discover -s edge/firmware/checks` passed 12/12, including power-on gating, software restart compatibility, transport bounds and uncertain intervals. `python -m unittest discover -s edge/firmware/tools` passed 14/14. `python edge/firmware/checks/check_rules.py <zig.exe> c++` passed 14/14 with both clocks from both runs. `npm.cmd --prefix contracts test` passed 31/31.
 
 ### USB reconnect controls · 2026-12-21
 
@@ -372,7 +384,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 
 | ID | Workstation or bench evidence | Open check unless marked Verified |
 |---|---|---|
-| FR-01 | [Autonomous and PC-assisted frame timing](#device-qa-log) on USB power | Repeated accuracy under field power, field inputs and operation across unplanned resets |
+| FR-01 | [Autonomous power-on trials](#power-on-clock-comparison) and [PC-assisted frame timing](#device-qa-log) on USB | Repeated accuracy under field power, field inputs and operation across unplanned resets |
 | FR-02 | [OV2640 QVGA test frames with driver timestamps](#device-qa-log) | Authorized camera pose, crop and misalignment test |
 | FR-03 | [Manifest and scoring checks](../edge/ml/test_manifest.py) and [INT8 round trip](../edge/ml/check_training.py) | Frozen INT8 release and disconnected board parity |
 | FR-04 | [Five synthetic echo slots on board](../edge/firmware/core/echo.hpp) with outliers and probe failure | Physical calibration and blind zone |
@@ -394,7 +406,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-03 | [MAE, bias, invalid fraction and repeatability](../edge/firmware/tools/test_calibrate.py) | Synchronized reference levels under site conditions |
 | NFR-04 | [Browser refresh after recovery](../backend/checks/dashboard-browser.mjs) and [separate dashboard and delivery timings](#critical-notifications--2026-12-20) | Synchronized calculation-to-display latency over LTE |
 | NFR-05 | [Cadence traces](../edge/firmware/checks/check_rules.py) | Agreed evaluation period, scheduled denominator and availability |
-| NFR-06 | [Power loss and fresh history](#usb-power-interruption), [watchdog recovery](#device-qa-log) and [injected camera failure](#usb-journal-and-recovery) | Physical camera and probe disconnections and field fault reporting |
+| NFR-06 | [Power loss and fresh history](#usb-power-interruption), [watchdog recovery](#device-qa-log) and [repeated injected camera failures](#camera-recovery-with-injected-failures) | Physical camera and probe disconnections and field fault reporting |
 | NFR-07 | [Retry and replay](../backend/checks/ingest.test.mjs) | First-attempt LTE rate and recovery within measured capacity |
 | NFR-08 | [Energy comparison](../docs/chapter-3-comparison.md) prepared | Three-day trial without solar, measured Wh/day and separate charging trials |
 | NFR-09 | [Body sizes and monthly projections](../docs/chapter-3-comparison.md) | Actual device payloads and total modem traffic |
@@ -407,6 +419,61 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log
+
+### Camera recovery with injected failures
+
+**2026-12-21 · Codex · ESP-04 · Items 05 and 07 · [FR-02/06 and NFR-06](../docs/validation-plan.md#functional-requirements)** · Windows COM5, USB-powered ESP32-S3 with the OV2640 attached. Branch `feature/esp32-s3-power-loss-recovery`, base `a10fe84`, unchanged [0.9.0-bench](#usb-power-interruption), esp32-camera 2.1.4, Warning 50% revision 6, 50 cm reference. Synthetic seconds, water levels, 3.92 V and Clear at 0.91 when a test pattern passed. No probe, classifier or scene preview.
+
+**Procedure** · Confirmed the attached camera decoded QVGA color bars in 375 ms. Used bench Python 3.12.5 with pyserial 3.5 and Pillow 12.3.0. The first run used `check_journal.faults`, `check_power_photo.py COM5 prepare` and the new injected phase. Repeated from the root with `python edge/firmware/checks/check_camera_recovery.py COM5 prepare <comparison.json>` then `injected` with the same path. See the [attached control](../edge/firmware/README.md#test-physical-camera-recovery). Preparation included the shorter injected control (IDs 46–49 and 58–61). Each extended run preserved one earlier Critical JPEG and restarted once to start fresh history. No restart or separate camera command occurred between the four injected failures and the three recovery captures.
+
+| Synthetic s | Level cm | Camera | Change cm/15 min | Expected and observed condition | Held | Next min |
+|---|---:|---|---:|---|---|---:|
+| 0 | 12 | INIT_INJECTED | unavailable | Undetermined | none | 15 |
+| 900 | 12 | INIT_INJECTED | 0 | Undetermined | none | 15 |
+| 1800 | 40 | INIT_INJECTED | +28 | Critical | Critical | 2 |
+| 2700 | 12 | INIT_INJECTED | −28 | Undetermined | Critical | 2 |
+| 3600 | 12 | PATTERN | 0 | Normal | Critical | 15 |
+| 4500 | 12 | PATTERN | 0 | Normal | Critical | 15 |
+| 5400 | 12 | PATTERN | 0 | Normal | none | 15 |
+
+**Verified on USB** · Both traces (IDs 51–57 and 63–69) reported CAM_FAULT with no class, frame time or new photo on each failure. The first successful pattern cleared CAM_FAULT. The held alert cleared only after 1800 synthetic seconds of supported Normal. The three recovery frame times were 1240647/1650119/2090117 µs and 1250649/1660117/2100117 µs relative to each run's boot. The test scheduled samples at 900 s increments to exercise the rule window independently of the reported next interval.
+
+**Earlier evidence** · Original ID 50 (5,843 bytes, frame 270647 µs) and ID 62 (5,883 bytes, frame 270650 µs) retained their own parent rows, NEW_ALERT reasons, timestamps and JPEG digests throughout their respective trials. The test acknowledged those images separately after confirming all eight rows in order. Local metadata and logs under `D:\atlag-idf-bench` include `v09-camera-20261221.json`, `v09-camera-injected.log`, `v09-camera-repeat-20261221.json` and `v09-camera-repeat-injected.log`. Both queues ended empty. Final camera diagnostic passed in 372 ms.
+
+**Open** · Operator deferred physical detachment. No disconnected sensor was observed. Keep the combined ESP-04 checklist item unchecked until the separate physical phases pass. No previous test rows remain pending. Start with a new comparison file.
+
+### Power-on clock comparison
+
+**2026-12-21 · Codex with operator · ESP-03 · Items 05 and 07 · [FR-01/05/07](../docs/validation-plan.md#functional-requirements)** · Windows COM5, USB-powered ESP32-S3, internal RC clock, attached OV2640, branch `feature/esp32-s3-power-loss-recovery` at base `a10fe84`. No firmware change from [0.9.0-bench](#usb-power-interruption). Test patterns only. Clear at 0.91, 3.92 V and levels 12/13/12 cm are synthetic. The autonomous experiment uses a fixed timer schedule regardless of the synthetic Warning. No probe, classifier, network or field deployment.
+
+**Procedure** · Used [check_autonomous.py](../edge/firmware/checks/check_autonomous.py) with Python 3.12.5 and pyserial 3.5. Both starts reported `reset=power_on wake=other replay_at_boot=fresh`. The new `--power-on` option preserves the operator's boot. One command armed each run. The board scheduled the captures. The PC queried the clock five times on each side of each capture to establish a new offset per boot. All six timer wakes restored the RTC snapshot, decoded a QVGA test pattern and returned the expected decision. Both runs ended in USB command mode.
+
+- **Long run** · At 12:23:23.178 UTC+08 ran `python -u edge/firmware/checks/check_autonomous.py COM5 --full --power-on` from the root. The board was 207.903031 s into the second operator power-on from ESP-02. A 60 s settling sleep preceded the first frame. The final report arrived at 12:54:19.536. Local log `D:\atlag-idf-bench\v09-clock-20261221-122322.log`.
+- **Short control** · The operator disconnected and reconnected USB again. Windows recorded 19.797 s from disappearance to stable port return, including enumeration. At 12:55:21.095 UTC+08, 2.716237 s into the new boot, the reconnect monitor called `measure(device, full=False, passive=False, power_on=True)`, equivalent to the same command without `--full`. A 5 s settling sleep preceded the first frame. Local log `D:\atlag-idf-bench\v09-clock-quick-20261221-125429.log`.
+
+| Run and frame | Driver µs since wake boot | PC monotonic µs ± USB radius | RTC elapsed µs | Next sleep request µs | Synthetic decision / held alert |
+|---|---:|---:|---:|---:|---|
+| Long 1 | 510633 | 753492158302 ±2225 | 0 | 898470499 | Undetermined / none |
+| Long 2 | 510641 | 754389136291 ±2243 | 900003647 | 898466842 | Warning (+1 cm) / Warning |
+| Long 3 | 510629 | 755287170905 ±2246 | 1800010830 | Stop | Normal (−1 cm) / Warning |
+| Short 1 | 510633 | 755355259785 ±2239 | 0 | 6470501 | Undetermined / none |
+| Short 2 | 510629 | 755363248052 ±2452 | 8010218 | 6460278 | Undetermined / none |
+| Short 3 | 510631 | 755371230359 ±2240 | 16010097 | Stop | Undetermined / none |
+
+| Pair | Target s | Board elapsed s | PC elapsed s | PC error s | USB radius ms |
+|---|---:|---:|---:|---:|---:|
+| Long 1–2 | 900 | 900.003647 | 896.977989 | −3.022011 | 4.468 |
+| Long 2–3 | 900 | 900.007183 | 898.034614 | −1.965386 | 4.489 |
+| Long 1–3 | 1800 | 1800.010830 | 1795.012603 | −4.987397 | 4.471 |
+| Short 1–2 | 8 | 8.010218 | 7.988267 | −0.011733 | 4.691 |
+| Short 2–3 | 8 | 7.999879 | 7.982307 | −0.017693 | 4.692 |
+| Short 1–3 | 16 | 16.010097 | 15.970574 | −0.029426 | 4.479 |
+
+**Interpretation** · Recomputed the six offset intersections from 60 logged exchanges and checked every midpoint and radius. Each difference uses only its two endpoint radii. These bounds cover USB transport under a short-term constant offset assumption. They exclude oscillator calibration, exposure uncertainty and UTC error. Both long intervals were early but fully inside the **Provisional** ±6 s range. The board clock exceeded the independent PC estimate by 4.998227 s across the long run. The earlier software-started 0.6.0-bench run was 5.762459 s early against target. These trials cannot establish an improvement or a calibrated correction.
+
+**Rule replay** · Ran four [BoardChecks](../edge/firmware/checks/check_board.py) cases on COM5 using the [shared tests](../edge/firmware/checks/check_rules.py) for the power-on traces, drift validity, subsecond bounds and adjacent windows. All four passed. Exact matching returned Undetermined with no change for every measured sample on both clocks. Only the provisional drift replay of the long run supplied +1 and −1 cm. Missing, ambiguous and uncertain baselines stayed unavailable. Restored exact mode with `RESET`. Both queues were empty. See [host controls](#power-on-timing-controls--2026-12-21).
+
+**Open** · USB was the only supply available. The short control checks a second boot and cannot demonstrate repeatability over another 30 minutes. Repeat the full trial across field supplies and temperatures, compare a synchronized reference and measure energy before adopting any field clock policy.
 
 ### USB power interruption
 

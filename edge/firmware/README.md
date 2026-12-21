@@ -48,6 +48,30 @@ The check stops if another trial has pending parts. It uses only synthetic level
 
 **Provisional capacity** · Eight local rows and one pattern JPEG up to 8,192 bytes on the existing NVS partition. A ninth row is rejected before history advances. A new alert or escalation can claim an empty image slot. A second eligible frame reports `FULL` and leaves the first intact. Oversize and image-write failures are recorded separately when telemetry storage succeeds. A storage error can stop the run. Inspect the journal before retrying. The board writes the pattern before publishing its metadata, so an interrupted write can leave unreferenced bytes until the next pattern replaces them. Field capacity, retention, power interruption and durable server receipts need separate trials.
 
+### Test physical camera recovery
+
+Use the [ESP-04 check](checks/check_camera_recovery.py) with the USB-powered 0.9.0-bench board, removable OV2640, pyserial 3.5 and Pillow. Keep the same PowerShell session, COM port and comparison path for all phases. Start with the camera attached, an empty local journal and a 50% Warning threshold. From the repository root run
+
+```powershell
+$benchPython = 'D:\atlag-idf-bench\idf-env\Scripts\python.exe'
+$check = 'edge/firmware/checks/check_camera_recovery.py'
+$comparison = Join-Path $env:TEMP ("atlag-camera-" + [guid]::NewGuid() + ".json")
+& $benchPython $check COM5 prepare $comparison
+```
+
+The first phase runs the injected error control and leaves one Critical test-pattern JPEG pending. Only metadata, the JPEG digest and synthetic rows go to local comparison files. Wait for the command to finish before changing the hardware.
+
+**Attached control** · To keep the camera attached, run `& $benchPython $check COM5 injected $comparison` after `prepare`. The script checks the pending JPEG, restarts once for fresh history and simulates four initialization failures. Three subsequent pattern requests use the real driver on the same boot. Expect fresh Normal decisions with Critical held twice, then released after 1800 simulated seconds. This finishes the attached trial and acknowledges its data. Start a new `prepare` with a new path for a later physical test.
+
+**Physical trial** · After a separate `prepare`, follow these steps with the operator.
+
+1. Remove USB and all other power. Note the cable orientation. Detach the removable camera only if you can identify and release the connector without force. Reconnect USB with the camera detached, then run `& $benchPython $check COM5 detached $comparison`.
+2. After the detached checks finish, remove all power again. Restore the camera in the original orientation and reconnect USB. Run `& $benchPython $check COM5 restored $comparison`.
+
+The detached phase uses real pattern requests for synthetic 12/12/40/12 cm observations at 0/900/1800/2700 s. Require CAM_FAULT with no class or frame timestamp. Steady low water stays Undetermined even with a valid zero change. High water produces Critical. The subsequent fall leaves Critical held. On the next power-on boot, two fresh patterns must clear the camera fault. The synthetic 12 cm observations start Undetermined and reach Normal only after a new 900 s pair. History and held alerts in this bench trace are volatile across power loss.
+
+The checker compares the earlier JPEG, parent record and capture timestamp through each stage. It acknowledges its seven test rows and the original image separately after verification. If a phase fails, inspect `JOURNAL` and `ROW` before repeating it. Retain the comparison files until verification finishes.
+
 ### Test watchdog recovery
 
 The ESP-IDF task watchdog monitors both idle tasks and the main bench task. The main loop services it between commands and polls the UART every 250 ms while idle. The **Provisional** eight-second timeout allows for camera setup and serial transfer. Keep the ESP-IDF startup watchdog and automatic panic reboot enabled as in [sdkconfig.defaults](sdkconfig.defaults).
@@ -124,11 +148,21 @@ D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_autonom
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_autonomous.py COM5 --full
 ```
 
-After a software restart, one AUTO command arms the [board](main/autonomous.cpp). A 5 s or 60 s settling sleep puts the first capture on a timer wake just like the following two. Each wake opens two fixed 250 ms windows for CLOCK queries, one before and one after the OV2640 color-bar check. Capture proceeds independently of the PC. The board carries the first frame's time and monitor snapshot across timer sleeps. It adjusts the sleep request for elapsed work, the observed delay from the application wake marker to the frame and a **Provisional** 640 ms allowance for restart and serial output.
+For the ESP-03 cold-start comparison, have the operator disconnect USB power and reconnect to the same port with no other supply. Confirm the operator's action and run the following command before any test that restarts the board. Repeat from a separate power-on boot for each independent trial. Keep USB connected and the PC awake until all three frames finish.
+
+```powershell
+D:\atlag-idf-bench\idf-env\Scripts\python.exe -u edge/firmware/checks/check_autonomous.py COM5 --full --power-on
+```
+
+`--power-on` checks for `reset=power_on` with fresh history and skips the software restart. It logs the pre-arm uptime so a board that has been powered for several minutes is distinguishable from one that just started. The boot flag alone does not establish a physical power cut. Without the option the script requests a software restart. Use the short control without `--full` to test the procedure separately.
+
+One AUTO command arms the [board](main/autonomous.cpp). A 5 s or 60 s settling sleep puts the first capture on a timer wake just like the following two. Each wake opens two fixed 250 ms windows for CLOCK queries, one before and one after the OV2640 color-bar check. Capture proceeds independently of the PC. The board carries the first frame's time and monitor snapshot across timer sleeps. It adjusts the sleep request for elapsed work, the observed delay from the application wake marker to the frame and a **Provisional** 640 ms allowance for restart and serial output.
 
 The board uses its RTC-backed system clock and the driver's boot-relative frame timestamps to evaluate the same synthetic 12/13/12 cm trace as the PC-assisted test. Both targets are fixed offsets from frame one, 8/16 s in the control or 900/1800 s in the full run. The fixed experiment continues through a Warning. The board clears synthetic history and restores exact matching after three frames. No telemetry or images are queued. The trial provides no UTC or energy measurement.
 
 In passive mode the host only listens after arming. In measured mode CLOCK exchanges use the [same USB comparison](#compare-synchronized-camera-timestamps) as the PC-assisted run. Compare the board's `rtc_gap_us` with the independent `frame_gap_us`. The USB timing range can lie inside, outside or across the provisional limit. A range crossing the boundary is uncertain. The checker reports midpoint agreement and a second comparison that withholds a change unless the full USB interval fits the provisional window. Successful completion verifies the protocol and rule decisions against the board's clock. Inspect the reference results before judging timing accuracy.
+
+Keep the log for each run. It includes the boot-relative wake, camera start, frame and end times, the independent PC frame estimate and radius, and all ten clock exchanges per measured frame. Each triple gives the PC send time, board clock and PC receive time in µs. The PC counter has no UTC origin. Subtract estimates within a run only. Add the two endpoint radii for each difference. For the full span use frames 1 and 3, since the shared middle timestamp cancels. Compare the span error with the individual interval errors, especially when both intervals drift in the same direction.
 
 ### Build and install
 

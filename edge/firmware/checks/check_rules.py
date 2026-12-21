@@ -43,6 +43,22 @@ class RuleReplay(unittest.TestCase):
             rows = self.replay(["0 12 CLEAR 4 0", f"{ts} 13 CLEAR 4 0"], "DRIFT")
             self.assertEqual(rows[-1][:3], expected)
 
+    def test_power_on_camera_windows(self):
+        # 2026-12-21 ESP-03. Elapsed microseconds per clock, never mixed across boots.
+        unknown = ["UNDETERMINED", "-", "-"]
+        supported = [unknown, ["WARNING", "WARNING", "1"], ["NORMAL", "WARNING", "-1"]]
+        for clock, times, drift in [
+            ("full RTC", (0, 900_003_647, 1_800_010_830), supported),
+            ("full USB", (0, 896_977_989, 1_795_012_603), supported),
+            ("short RTC", (0, 8_010_218, 16_010_097), [unknown] * 3),
+            ("short USB", (0, 7_988_267, 15_970_574), [unknown] * 3),
+        ]:
+            lines = [f"{ts} {level} CLEAR 3.92 0 0.91" for ts, level in zip(times, (12, 13, 12))]
+            for mode, expected in [((), [unknown] * 3), (("DRIFT",), drift)]:
+                with self.subTest(clock=clock, mode=mode):
+                    rows = self.replay(lines, *mode, micros=True)
+                    self.assertEqual([row[:3] for row in rows], expected)
+
     def test_drift_limits_and_validity(self):
         for gap, delta in [(893, "-"), (894, "-2"), (906, "-2"), (907, "-"), (1800, "-")]:
             with self.subTest(gap=gap):
