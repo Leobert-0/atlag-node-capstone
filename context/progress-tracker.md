@@ -27,12 +27,19 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 | ESP-04 · blocked on physical disconnection | [Camera fault recovery](esp32-roadmap.md#esp-04-camera-fault-recovery) · Items 05/07, FR-02/06 and NFR-06. The [attached control](#camera-recovery-with-injected-failures) passed. Resume with a fresh [prepare, detached and restored trial](../edge/firmware/README.md#test-physical-camera-recovery) when an operator can disconnect the camera with power removed. |
 | Clock follow-up | [ESP-03 USB trials](#power-on-clock-comparison) · One long run and one short control from separate power-on boots. Repeat full trials on field supplies when available. Exact matching remains the default. The ±6 s allowance is Provisional. |
 | Photo check · verified | [ESP-05](esp32-roadmap.md#esp-05-persistent-image-storage) · [The pattern survived a power cut](#usb-power-interruption) with its identity, time and reason. The original image remained after the parent receipt. Field event storage and delivery remain Open. |
-| Last verified board run | [ESP-04 attached control on 0.9.0-bench](#camera-recovery-with-injected-failures) · COM5, OV2640 attached, both queues empty, last local ID 69, Warning 50% at revision 6. [ESP-02/05](#usb-power-interruption) and [ESP-01/06](#usb-journal-and-recovery) have separate bench evidence. |
-| Next independent check · ESP-07 | Confirm the actual PCB revision and [GPIO assignments](esp32-roadmap.md#esp-07-board-specific-gpio-mapping) before adding peripherals. Field clock tolerance, calibration, authorized images, model, LTE and power measurements remain Open. |
+| Earlier board runs | [ESP-04 attached control](#camera-recovery-with-injected-failures), [ESP-02/05](#usb-power-interruption) and [ESP-01/06](#usb-journal-and-recovery) have separate bench evidence. |
+| ESP-07 · In progress | [Dual-USB header review](../docs/hardware/bench-pins.md) · Six provisional GPIOs for nine external signals. Obtain the matching PCB schematic/revision or trace nets unpowered. Resolve modem UART, power key and power paths before adding peripherals. |
+| ESP-08 · Awaiting probe | [Synthetic echo checks](#dual-usb-header-review-and-echo-replay) passed on COM5. Next identify the groupmate's actual probe revision and mode, check signal levels and complete ESP-07 before connection. Field calibration, clock tolerance, authorized images, model, LTE and power measurements remain Open. |
+| ESP-14/17 · Bench preparation | [Two resolutions and two synthetic RGB references](#camera-input-preparation) passed. Next use a non-identifying alignment target to test a shifted crop. Site authorization, the deployment ROI and a released model remain Open. |
+| Latest board check | [0.10.0-bench](#camera-input-preparation) on COM5. 10/10 profiles, 24/24 USB checks and four quick cycles passed. Camera attached, both queues empty, sequence 69, Warning 50% at revision 6. |
 
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**ESP-14 and ESP-17 preparation · Items 05–07 · 2026-12-21** · **Verified** on the [USB bench](#camera-input-preparation). The ESP32-S3 prepared 96 × 96 × 3 INT8 inputs from two camera resolutions. Two synthetic tensor checksums matched the workstation. Site framing, image quality and inference remain **Open**.
+
+**ESP-07 and ESP-08 preparation · Items 05, 07 and 08 · 2026-12-21** · [Provisional header map and verified synthetic echo replay](#dual-usb-header-review-and-echo-replay). PCB revision, electrical compatibility and physical probe tests remain **Open**. ESP-04 physical detachment deferred at the operator's request.
 
 **ESP-04 · Items 05 and 07 · 2026-12-21** · **In progress**. [Two attached-camera trials](#camera-recovery-with-injected-failures) verified automatic recovery after repeated injected initialization failures, correct high-water decisions and unchanged older JPEG evidence. The camera remained connected throughout. Physical disconnection and restoration remain **Open**.
 
@@ -385,9 +392,9 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | ID | Workstation or bench evidence | Open check unless marked Verified |
 |---|---|---|
 | FR-01 | [Autonomous power-on trials](#power-on-clock-comparison) and [PC-assisted frame timing](#device-qa-log) on USB | Repeated accuracy under field power, field inputs and operation across unplanned resets |
-| FR-02 | [OV2640 QVGA test frames with driver timestamps](#device-qa-log) | Authorized camera pose, crop and misalignment test |
-| FR-03 | [Manifest and scoring checks](../edge/ml/test_manifest.py) and [INT8 round trip](../edge/ml/check_training.py) | Frozen INT8 release and disconnected board parity |
-| FR-04 | [Five synthetic echo slots on board](../edge/firmware/core/echo.hpp) with outliers and probe failure | Physical calibration and blind zone |
+| FR-02 | [OV2640 QVGA and VGA color bars with driver timestamps](#camera-input-preparation) | Authorized camera pose, crop and misalignment test |
+| FR-03 | [Manifest checks](../edge/ml/test_manifest.py), [INT8 round trip](../edge/ml/check_training.py) and [synthetic board inputs](#camera-input-preparation) | Frozen INT8 release and disconnected board parity |
+| FR-04 | [1,024 synthetic combinations and probe loss replay](#dual-usb-header-review-and-echo-replay) on the ESP32-S3 | Physical probe, calibration and blind zone |
 | FR-05 | [Exact and provisional ±6 s board replay](../edge/firmware/checks/check_rules.py) with microsecond boundaries, measured wake offsets, ties and missing levels | Trusted time, field matching tolerance, timestamp audit and relocation |
 | FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) on host and board | Confirm sustained-rise observations with physical inputs |
 | FR-07 | [15/5/2-minute bench timing](#device-qa-log), night and power limits on synthetic board traces | Measured night and low-power scheduling, physical battery policy |
@@ -402,7 +409,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs), [simulated escalation](#officer-escalation--2026-12-20) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions and review policy |
 | FR-17 | [Filtered archive, paging and CSV](../dashboard/checks/database-history.js) and [persisted actions](../backend/checks/operator-access.mjs) | Approved signed-in export roles and field audit review |
 | NFR-01 | [Held-out scoring arithmetic](../edge/ml/test_manifest.py) | Authorized originals, actual accuracy and severe recall |
-| NFR-02 | [Timing comparison](../docs/chapter-3-comparison.md) prepared | ESP32 inference distribution, model size and peak memory |
+| NFR-02 | [Timing comparison](../docs/chapter-3-comparison.md) and [bench preprocessing times](#camera-input-preparation) | ESP32 inference distribution, model size and peak memory |
 | NFR-03 | [MAE, bias, invalid fraction and repeatability](../edge/firmware/tools/test_calibrate.py) | Synchronized reference levels under site conditions |
 | NFR-04 | [Browser refresh after recovery](../backend/checks/dashboard-browser.mjs) and [separate dashboard and delivery timings](#critical-notifications--2026-12-20) | Synchronized calculation-to-display latency over LTE |
 | NFR-05 | [Cadence traces](../edge/firmware/checks/check_rules.py) | Agreed evaluation period, scheduled denominator and availability |
@@ -419,6 +426,37 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log
+
+### Camera input preparation
+
+**2026-12-21 · Codex · ESP-14/17 preparation · Items 05–07 · FR-02/03, NFR-02/13** · Windows, branch `feature/esp32-s3-clock-and-camera-recovery`, base `f666c0c`. USB-powered dual-USB ESP32-S3 on COM5, 16 MiB flash, 8 MiB PSRAM, attached OV2640. Probe disabled, network off, no model. ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2.
+
+**Application update** · Saved the previous 0.9.0-bench binary outside the repository and verified it against flash. Built 0.10.0-bench with the bench Python and `D:\atlag-idf-bench\run_idf.py build` in `edge/firmware`. Used esptool on COM5 at 460800 baud for `write_flash` and `verify_flash` of the application alone at 0x10000. Digest matched. Artifact `atlag_bench.bin`, 386,848 bytes, SHA-256 `537d03331606c1f5e091878aee4b0d2aecf061cc2a69e24d3f1b4aa5e8887ec3`. Bootloader, partition table and saved settings retained.
+
+**Procedure** · Used the [two checker commands](../edge/firmware/README.md#check-camera-input-preparation) with Python 3.12.5, Pillow 12.3.0, NumPy 2.5.5 in the ML environment and pyserial 3.5 in the USB environment. After two exploratory pairs, alternated five QVGA/VGA pairs with JPEG quality setting 15 and two startup frames discarded per capture. Expected ordered driver timestamps and eight RGB bars. All ten produced white, yellow, cyan, green, magenta, red, blue and black at the sampled positions (high bits `76325410`). All three malformed commands were rejected. No scene preview, storage or transmission.
+
+| Input | JPEG bytes, range | Median decode | Median crop, resize and INT8 | Median initialization through shutdown (range) | Free PSRAM before decode |
+|---|---:|---:|---:|---:|---:|
+| 320 × 240 | 5,585–5,852 | 112.803 ms | 88.504 ms | 465.356 ms (465.184–465.982) | 8,047,992 B |
+| 640 × 480 | 13,089–13,143 | 434.452 ms | 263.411 ms | 1,055.150 ms (1,055.068–1,055.221) | 7,240,056 B |
+
+**Verified for the two synthetic inputs** · After each capture the board replaced decoded pixels with a deterministic RGB fixture and repeated the same transformation outside the timed interval. The [workstation pipeline](../edge/ml/frames.py) used lossless copies of the fixtures. CRC32 across all 27,648 INT8 bytes matched in 5/5 runs per resolution, `938fab26` for QVGA and `bd236a7b` for VGA. The separate camera tensor CRCs varied. Center crops, scale 1/128 and zero point 0 are **Provisional**. Measurements exclude workspace allocation, serial transfer and inference. PSRAM readings are snapshots. Field quality, misalignment behavior, model parity, inference timing and peak memory remain **Open**.
+
+**Regression checks** · From the root, `python edge/firmware/checks/check_board.py COM5` passed 24/24 in 45.730 s. `python edge/firmware/checks/check_cadence.py COM5` passed four quick cycles with start intervals of 8.010, 8.002 and 8.002 s. After RESTART, JOURNAL, PEEK, CAMERA and STATUS confirmed both queues empty, sequence 69, 50% Warning at revision 6 and a 5,595-byte QVGA pattern in 378 ms. `python -m unittest discover -s edge/firmware/checks` passed 19/19, `python -m unittest discover -s edge/firmware/tools` passed 14/14 and `npm.cmd --prefix contracts test` passed 33/33.
+
+### Dual-USB header review and echo replay
+
+**2026-12-21 · Codex · ESP-07/08 · Items 05, 07, 08 · FR-02/04–06/08/11 and NFR-06 preparation** · Windows, branch `feature/esp32-s3-clock-and-camera-recovery`, base `f666c0c`. Same 0.9.0-bench on COM5 via USB-UART, OV2640 attached. No firmware write, probe, model, external GPIO exercise or network. Initial power-on status gave 16 MiB flash and 8 MiB PSRAM. The first color-bar JPEG decoded in 375 ms including camera initialization and shutdown.
+
+**ESP-07 · Provisional** · Compared both supplied photos, the [driver](../edge/firmware/main/camera.cpp) and the [reference sources and header map](../docs/hardware/bench-pins.md). The two 20-position headers match the comparison layout. The photos show no readable revision. The FireBeetle map conflicts with camera D3, D0, D4, PCLK, XCLK, D7, D6 and D5 respectively on GPIO10–13 and 15–18. Under the documented reservations only GPIO1, 14, 21, 41, 42 and 47 remain candidates. Leave modem TX, RX and power key unassigned. Check the schematic and supply paths and review a bridge or different board if the shortage remains. No wiring approved.
+
+**ESP-08 · Verified with simulated distances** · Bench Python 3.12.5 and pyserial 3.5, from the root. The initial board suite reported 22/22 OK. PowerShell returned a nonzero pipeline status while logging unittest stderr. Reran directly with `python edge/firmware/checks/check_board.py COM5` after adding [two cases](../edge/firmware/checks/check_board.py). Passed 24/24 in 45.586 s, exit 0. Three QVGA color-bar checks took 368/375/376 ms. No scene was requested.
+
+- Each of five slots took its assigned distance (68, 450, 67, 25, 69 cm in order), timeout, 24.99 or 450.01 cm. With the synthetic 80 cm mount and 50 cm reference, all 106 combinations with at least three valid echoes matched the Python median, height and percentage. The other 918 returned PROBE_INVALID. Counts describe constructed cases only.
+- At synthetic seconds 0/900/1200/1320/2220/3120/4020/4920, the PC relayed the board's ECHO heights 12/13/40/missing/12/12/12/12 cm to SAMPLE with Clear at 0.91 and 3.92 V. A +1 cm change gave Warning. 80% gave Critical. All timeouts and then a missing baseline gave Undetermined with Critical held. Three valid Normal results released Critical only at 4920 s. The test used fixed synthetic times independent of the suggested cadence.
+- Final STATUS, JOURNAL, PEEK and CAMERA confirmed a responsive board after software restart, both queues empty, sequence 69 and 50% Warning revision 6 unchanged, and a decoded 5,015-byte pattern in 370 ms. Physical pulse timing, range, repeatability, power and disconnect behavior remain **Open**.
+
+**Host controls** · Windows Node 24.11.1 and npm 11.6.2 ran `npm.cmd --prefix contracts test` (33/33 including [map checks](../contracts/evaluation/hardware.test.mjs)). Bench Python ran `python -m unittest discover -s edge/firmware/checks` (16/16) and `python -m unittest discover -s edge/firmware/tools` (14/14).
 
 ### Camera recovery with injected failures
 

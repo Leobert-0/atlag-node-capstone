@@ -49,6 +49,8 @@ Capture one frame on wake. Check quality, crop the deployment ROI, resize and co
 
 **Provisional:** initial confidence cutoff `C_MIN = 0.60`. An otherwise usable frame below the cutoff can generate one review event, with an unavailable class in fusion. An unassessable frame carries its rejection reason. Always run valid ultrasonic rules independently. A camera fault cannot erase a valid high-water Critical or establish recovery of an existing alert.
 
+The [ESP32-S3 bench check](../edge/firmware/README.md#check-camera-input-preparation) compares two synthetic RGB inputs with the workstation crop, resize and normalization code. It uses fixed center crops and a **Provisional** INT8 scale. [Bench results](../context/progress-tracker.md#camera-input-preparation) cover preprocessing only. Repeat the comparison with the deployment orientation, ROI, released model metadata and expected classifier outputs before accepting model parity.
+
 ## Evaluation and Release Decision
 
 The [workstation tools](../edge/ml/README.md#train-and-export) check labels, group original frames, train candidates and compare float and integer validation decisions. The synthetic checks exercise export and interpreter inference on artificial patches. Candidate preprocessing uses EXIF-upright RGB, a versioned pixel crop, bilinear resize and normalization by x/127.5 − 1. The private report pairs a synthetic parity vector with INT8 outputs. Authorized training, held-out accuracy, a quality gate, board parity and profiling remain Open.

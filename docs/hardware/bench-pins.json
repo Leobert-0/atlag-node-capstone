@@ -1,0 +1,26 @@
+{
+  "board": "Dual-USB ESP32-S3 with OV2640",
+  "pcb_revision": null,
+  "status": "Provisional",
+  "orientation": "Camera facing up, antenna at top, USB at bottom. Count from 1 at the antenna.",
+  "headers": {
+    "left": ["3V3", "EN", 4, 5, 6, 7, 15, 16, 17, 18, 8, 3, 46, 9, 10, 11, 12, 13, 14, "5V"],
+    "right": [43, 44, 1, 2, 42, 41, 40, 39, 38, 37, 36, 35, 0, 45, 48, 47, 21, 20, 19, "GND"]
+  },
+  "camera": {
+    "sccb_sda": 4, "sccb_scl": 5, "vsync": 6, "href": 7, "pclk": 13, "xclk": 15,
+    "d0": 11, "d1": 9, "d2": 8, "d3": 10, "d4": 12, "d5": 18, "d6": 17, "d7": 16
+  },
+  "reserved": {
+    "boot": [0, 3, 45, 46],
+    "usb": [19, 20],
+    "console": [43, 44],
+    "memory": [26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37],
+    "possible_sd": [38, 39, 40],
+    "possible_leds": [2, 48]
+  },
+  "candidates": {
+    "TRIG": 47, "ECHO": 1, "SDA": 41, "SCL": 42,
+    "SW1": 14, "SW2": 21, "TX": null, "RX": null, "PWR": null
+  }
+}

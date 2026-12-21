@@ -1,10 +1,43 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import bench from '../../docs/hardware/bench-pins.json' with { type: 'json' };
 import pins from '../../docs/hardware/pins.json' with { type: 'json' };
 import plan from '../../docs/hardware/plan.json' with { type: 'json' };
 import template from './costs.json' with { type: 'json' };
 import { costSummary } from './costs.mjs';
 import { estimate } from './parts.mjs';
+
+test('dual-USB camera map follows the bench driver and identifies FireBeetle conflicts', () => {
+  const source = readFileSync(new URL('../../edge/firmware/main/camera.cpp', import.meta.url), 'utf8');
+  const assignments = [...source.matchAll(/c\.pin_(\w+)\s*=\s*(\d+);/g)];
+  assert.equal(assignments.length, 14);
+  assert.deepEqual(Object.fromEntries(assignments.map(([, signal, pin]) => [signal, Number(pin)])),
+    bench.camera);
+  assert.match(source, /c\.pin_pwdn = c\.pin_reset = -1;/);
+  const camera = Object.values(bench.camera);
+  const conflicts = Object.entries(pins.external).filter(([, pin]) => camera.includes(pin.gpio));
+  assert.deepEqual(Object.fromEntries(conflicts.map(([key, pin]) => [key, pin.gpio])),
+    { SW1: 10, SW2: 11, TRIG: 12, ECHO: 13, SDA: 15, SCL: 16, TX: 17, RX: 18 });
+});
+
+test('bench candidates fit the two headers and leave the modem unresolved', () => {
+  const { headers, camera, candidates, reserved } = bench;
+  assert.equal(bench.status, 'Provisional');
+  assert.equal(headers.left.length, 20);
+  assert.equal(headers.right.length, 20);
+  const header = Object.values(headers).flat().filter(Number.isInteger);
+  assert.equal(new Set(header).size, 36);
+  const used = [...Object.values(camera), ...Object.values(reserved).flat()];
+  assert.equal(new Set(used).size, used.length);
+  for (const pin of Object.values(camera)) assert.ok(header.includes(pin));
+  const available = header.filter(pin => !used.includes(pin)).sort((a, b) => a - b);
+  assert.deepEqual(available, [1, 14, 21, 41, 42, 47]);
+  assert.deepEqual(Object.keys(candidates).sort(), Object.keys(pins.external).sort());
+  assert.deepEqual(Object.values(candidates).filter(pin => pin !== null).sort((a, b) => a - b), available);
+  for (const signal of ['SW1', 'SW2']) assert.ok([1, 14, 21].includes(candidates[signal]));
+  for (const signal of ['TX', 'RX', 'PWR']) assert.equal(candidates[signal], null);
+});
 
 test('DFR0975 V1.0 camera and external signals occupy distinct pins', () => {
   // DFRobot P1 data lines Y2–Y9, followed by clock, timing and shared PMIC bus.
