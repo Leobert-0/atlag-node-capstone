@@ -69,6 +69,7 @@ struct Profile {
     size_t free_psram = 0;
     uint32_t pattern_crc = 0;
     char bars[9]{};
+    const int8_t* quantize = nullptr;
 
     void report_alignment(const char* source, int64_t start, int64_t frame) {
         const auto a = atlag::bench::inspect_target(tensor, scratch);
@@ -83,7 +84,7 @@ struct Profile {
         const auto before = esp_timer_get_time();
         if (!decode(frame, crop, rgb)) return false;
         const auto decoded = esp_timer_get_time();
-        crop.prepare(rgb, scratch, tensor);
+        crop.prepare(rgb, scratch, tensor, quantize);
         prepare_us = esp_timer_get_time() - decoded;
         decode_us = decoded - before;
         pattern_crc = checksum();
@@ -126,7 +127,7 @@ int64_t capture(bool preview, bool stamp, Pattern* pattern, bool inject_init_fai
             pattern->init_failed = true;
             return 0;
         }
-        std::printf("ATLAG CAMERA FAIL init=0x%x\n", unsigned(err));
+        if (!profile || !profile->quantize) std::printf("ATLAG CAMERA FAIL init=0x%x\n", unsigned(err));
         return 0;
     }
     auto* sensor = esp_camera_sensor_get();
@@ -173,9 +174,12 @@ int64_t capture(bool preview, bool stamp, Pattern* pattern, bool inject_init_fai
     if (profile) {
         const auto end = esp_timer_get_time();
         if (!decoded || pid != 0x26 || stopped != ESP_OK || frame_us < start || frame_us > end) {
-            std::puts(preview ? "ATLAG ALIGN FAIL" : "ATLAG PROFILE FAIL");
+            if (!profile->quantize) std::puts(preview ? "ATLAG ALIGN FAIL" : "ATLAG PROFILE FAIL");
             return 0;
         }
+        // Keep the prepared bars in the interpreter input. PROFILE normally
+        // overwrites this buffer with its second, deterministic reference.
+        if (profile->quantize) return !std::strcmp(profile->bars, "76325410") ? frame_us : 0;
         if (preview) {
             profile->report_alignment("TARGET", start, frame_us);
             return frame_us;
@@ -252,6 +256,12 @@ void run_profile(bool vga, bool scene, const Target* fixture) {
 
 void camera_profile(bool vga) {
     run_profile(vga, false, nullptr);
+}
+
+int64_t camera_bars_input(uint8_t* rgb, uint8_t* scratch, int8_t* tensor, const int8_t* quantize) {
+    Profile profile{Crop(false), rgb, scratch, tensor};
+    profile.quantize = quantize;
+    return capture(false, false, nullptr, false, &profile);
 }
 
 bool camera_alignment(bool vga, const char* source) {

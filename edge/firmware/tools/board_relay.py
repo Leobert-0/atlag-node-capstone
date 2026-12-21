@@ -73,7 +73,7 @@ def power_cycle(device):
     device.reset_input_buffer()
     boot = command(device, "STATUS")
     require(supported(boot, 9) and "wake=other replay_at_boot=fresh" in boot,
-            "Expected a fresh 0.9 through 0.11 boot after USB power removal")
+            "Expected a fresh 0.9 through 0.12 boot after USB power removal")
     cause = boot.split(" reset=")[1].split()[0]
     print(f"Boot after USB return: reset={cause}", flush=True)
     require(cause in ("power_on", "brownout"), "Unexpected reset cause after power removal")
@@ -145,11 +145,11 @@ def relay(name, port, certificate):
 
     with connect(name) as device:
         if power_cut:
-            require(supported(command(device, "STATUS"), 9), "Power check requires 0.9 through 0.11 bench")
+            require(supported(command(device, "STATUS"), 9), "Power check requires 0.9 through 0.12 bench")
             require(command(device, "PEEK") == "QUEUE 0", "Inspect pending work before a power trial")
         elif watchdog:
             require(supported(command(device, "STATUS"), 7),
-                    "Watchdog check requires bench firmware 0.7 through 0.11")
+                    "Watchdog check requires bench firmware 0.7 through 0.12")
         # A prior process may have stopped mid-batch. Drain that suffix first.
         # A fresh complete replay then fills the new, empty database idempotently.
         for attempt in range(2):

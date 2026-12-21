@@ -190,6 +190,7 @@ Build item 06 · FR-03, NFR-01, NFR-02
 Build items 06, 07 · FR-03, NFR-02
 
 - [x] Compare the [two synthetic input checksums](progress-tracker.md#camera-input-preparation) against the workstation pipeline and measure preprocessing time with a provisional quantizer.
+- [x] Run an [offline practice CNN](progress-tracker.md#offline-practice-inference) with the matching quantizer, check all three synthetic output indices, low confidence, injected rejection and OV2640 color bars. Keep study acceptance separate.
 - [ ] Run the exported model offline on the ESP32-S3 with the deployment crop and matching preprocessing.
 - [ ] Replay Clear, Partially Blocked, Severely Blocked, low-confidence and unassessable examples.
 

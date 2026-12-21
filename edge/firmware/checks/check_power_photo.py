@@ -53,7 +53,7 @@ if __name__ == "__main__":
     parser.add_argument("comparison", type=Path, help="Local metadata and hash only")
     args = parser.parse_args()
     with connect(args.port) as device:
-        require(supported(command(device, "STATUS"), 9), "Use firmware 0.9 through 0.11 bench")
+        require(supported(command(device, "STATUS"), 9), "Use firmware 0.9 through 0.12 bench")
         (prepare if args.action == "prepare" else verify)(device, args.comparison)
     if args.action == "prepare":
         print("Keep USB connected until the relay prompt.")

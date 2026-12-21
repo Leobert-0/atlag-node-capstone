@@ -143,7 +143,7 @@ static void status() {
     uint32_t flash = 0;
     const auto result = esp_flash_get_physical_size(nullptr, &flash);
     std::printf("ATLAG BENCH version=%s flash_bytes=%lu psram_bytes=%u reset=%s wdt_ms=%u wake=%s "
-                "replay_at_boot=%s probe=disabled model=none network=off\n",
+                "replay_at_boot=%s probe=disabled model=patch-v1 network=off\n",
                 esp_app_get_description()->version,
                 result == ESP_OK ? static_cast<unsigned long>(flash) : 0UL,
                 static_cast<unsigned>(esp_psram_get_size()),
@@ -213,6 +213,8 @@ bool dispatch(char* line) {
     const auto cmd = fields[0];
     if (count == 1 && !std::strcmp(cmd, "STATUS")) {
         status();
+    } else if (count == 2 && !std::strcmp(cmd, "INFER")) {
+        return practice_inference(fields[1]);
     } else if (count == 1 && !std::strcmp(cmd, "CLOCK")) {
         clock_reply();
     } else if (count == 1 && !std::strcmp(cmd, "STAMP")) {

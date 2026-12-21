@@ -29,7 +29,13 @@ def read_reply(port, timeout=4):
 
 
 def supported(status, minimum=2):
-    return status.startswith(tuple(f"BENCH version=0.{minor}.0-bench " for minor in range(minimum, 12)))
+    versions = tuple(f"BENCH version=0.{minor}.0-bench " for minor in range(minimum, 13))
+    if not status.startswith(versions):
+        return False
+    if "model=" in status:
+        model = "patch-v1" if status.startswith("BENCH version=0.12.0-bench ") else "none"
+        return status.endswith(f"probe=disabled model={model} network=off")
+    return True
 
 
 @contextmanager

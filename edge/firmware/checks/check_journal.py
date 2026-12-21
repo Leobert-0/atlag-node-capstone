@@ -181,7 +181,7 @@ if __name__ == "__main__":
     parser.add_argument("port")
     args = parser.parse_args()
     with connect(args.port) as device:
-        require(supported(command(device, "STATUS"), 8), "Requires bench firmware 0.8 through 0.11")
+        require(supported(command(device, "STATUS"), 8), "Requires bench firmware 0.8 through 0.12")
         first = status(device)["sequence"]
         revision = settings(device)
         faults(device, revision)
