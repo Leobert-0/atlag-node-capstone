@@ -71,7 +71,7 @@ def measure(port, full):
     period, sleep_s = (900, 880) if full else (8, 5)
     restart = command(port, "RESTART", timeout=8)
     require(supported(restart, 5) and "wake=other replay_at_boot=fresh" in restart,
-            "Expected a fresh restart on bench firmware 0.5 through 0.12")
+            "Expected a fresh restart on bench firmware 0.5 through 0.13")
     require(command(port, "RESET DRIFT") == "SYNTHETIC RESET", "Drift mode unavailable")
     origin = now_us() + 300_000
     first = previous = None

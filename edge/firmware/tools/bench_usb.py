@@ -28,12 +28,16 @@ def read_reply(port, timeout=4):
     raise TimeoutError("No reply from the Atlag bench firmware")
 
 
+LATEST_MINOR = 13
+
+
 def supported(status, minimum=2):
-    versions = tuple(f"BENCH version=0.{minor}.0-bench " for minor in range(minimum, 13))
-    if not status.startswith(versions):
+    minor = next((v for v in range(minimum, LATEST_MINOR + 1)
+                  if status.startswith(f"BENCH version=0.{v}.0-bench ")), None)
+    if minor is None:
         return False
     if "model=" in status:
-        model = "patch-v1" if status.startswith("BENCH version=0.12.0-bench ") else "none"
+        model = "patch-v1" if minor >= 12 else "none"
         return status.endswith(f"probe=disabled model={model} network=off")
     return True
 

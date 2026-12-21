@@ -12,6 +12,7 @@ import check_rules
 
 sys.path.insert(0, str(check_rules.FIRMWARE / "tools"))
 from calibrate import water_reading
+from bench_usb import supported
 
 
 class BoardChecks(check_rules.RuleReplay):
@@ -40,9 +41,8 @@ class BoardChecks(check_rules.RuleReplay):
     def test_board(self):
         status = self.reply("STATUS")
         print(status, flush=True)
-        for field in ("BENCH version=", "flash_bytes=16777216", "psram_bytes=8388608",
-                      "probe=disabled", "network=off",
-                      "model=patch-v1" if "version=0.12.0-bench " in status else "model=none"):
+        self.assertTrue(supported(status))
+        for field in ("flash_bytes=16777216", "psram_bytes=8388608", "model="):
             self.assertIn(field, status)
 
     def test_camera(self):
