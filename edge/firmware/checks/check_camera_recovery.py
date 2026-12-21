@@ -68,7 +68,7 @@ def finish(port, saved, rows, trace):
 
 def trial(port, phase, path):
     boot = command(port, "STATUS")
-    require(supported(boot, 9), "Use firmware 0.9 through 0.13 bench")
+    require(supported(boot, 9), "Use firmware 0.9 through 0.14 bench")
     fault_path = path.with_suffix(".faults.json")
     if phase == "prepare":
         require(not path.exists() and not fault_path.exists(), "Choose a new comparison file")

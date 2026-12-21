@@ -95,6 +95,8 @@ For the workstation portion of FR-13–15/17, run the [synthetic read checks](..
 
 ## Rule and Replay Fixtures
 
+For ESP-19 (FR-03–07 and NFR-06 preparation), run the [offline fusion check](../edge/firmware/README.md#check-offline-sensor-fusion). Compare device class and score with the practice vectors, level with the independent five-echo reducer, and condition, held alert, change and next interval with the traces below. Check two adjacent windows against overlapping windows, an invalid middle observation, recovery around the 30-minute boundary, and a dark frame during Maintenance Alert. Verify that a missing image leaves water-based rules available. Record accelerated timer wakes separately from full-duration scheduling. Repeat with a calibrated probe, approved camera view and frozen model before accepting integrated results.
+
 Unless specified, the deployment is active, the link is healthy, measurements are valid, the image is assessable and confidence qualifies. Inputs are intentionally synthetic. **P** is percent of reference height. **Δ** is signed cm over the preceding 15 minutes.
 
 | Input trace | Expected result |
@@ -108,6 +110,8 @@ Unless specified, the deployment is active, the link is healthy, measurements ar
 | Same trace with a missing middle observation or low-confidence severe at the current time | No sustained-rise Critical. Valid elevated water still yields Warning. |
 | P=24, Δ unavailable or image unavailable, with no qualifying higher rule | Undetermined. Prior valid result remains in history. |
 | Open Warning, then lower valid readings across the hold, with one Undetermined between them | Record each current result. Undetermined neither resets nor confirms the hold. Apply the 30-minute hold with at least two supporting valid observations before lowering the alert. |
+| Start Critical at 40 cm, then Clear at 12 cm every two minutes for an hour with a 50 cm reference and no prior history | No two samples are exactly 15 minutes apart. Change remains unavailable, the current result is Undetermined and Critical stays held. |
+| Repeat with an extra 12 cm water reading and unavailable image at minute 15. Follow the two-minute grid through minute 30, then sample at 45 and 60 minutes. | A valid zero change at minute 30 permits Normal. Critical stays held through minute 45 and clears at minute 60. The extra reference is a test input. |
 | Backfill yesterday's Critical after today's fresh Normal | Yesterday's event is historical. Today's current display and alert timeline remain correctly ordered. |
 | Simulated link lost after last Normal | Stale/offline and data age are prominent. The last Normal is identified by its historical timestamp. |
 

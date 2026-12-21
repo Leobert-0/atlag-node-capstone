@@ -239,11 +239,17 @@ int64_t capture(bool preview, bool stamp, Pattern* pattern, bool inject_init_fai
                 decoded, unsigned(stopped), (esp_timer_get_time() - start) / 1000);
     return 0;
 }
-void run_profile(bool vga, bool scene, const Target* fixture) {
+constexpr Target dark_target{"DARK", 0, 0, 2, 24};
+
+void run_profile(bool vga, bool scene, const Target* fixture, const char** quality = nullptr) {
     const Crop crop(vga);
     const int size = crop.rgb_bytes() + crop.scratch_bytes() + Crop::tensor_bytes;
     auto* buffer = psram(size);
     if (!buffer) {
+        if (quality) {
+            *quality = "allocation";
+            return;
+        }
         std::puts(scene || fixture ? "ATLAG ALIGN FAIL allocation" : "ATLAG PROFILE FAIL allocation");
         return;
     }
@@ -253,7 +259,8 @@ void run_profile(bool vga, bool scene, const Target* fixture) {
         const auto start = esp_timer_get_time();
         fixture->render(crop, buffer);
         crop.prepare(buffer, scratch, profile.tensor);
-        profile.report_alignment(fixture->name, start, 0);
+        if (quality) *quality = atlag::bench::inspect_target(profile.tensor, scratch).result;
+        else profile.report_alignment(fixture->name, start, 0);
     } else {
         capture(scene, false, nullptr, false, &profile);
     }
@@ -261,6 +268,12 @@ void run_profile(bool vga, bool scene, const Target* fixture) {
     heap_caps_free(buffer);
 }
 } // namespace
+
+const char* dark_fixture_quality() {
+    const char* result = nullptr;
+    run_profile(false, false, &dark_target, &result);
+    return result;
+}
 
 void camera_profile(bool vga) {
     run_profile(vga, false, nullptr);
@@ -277,7 +290,7 @@ int64_t camera_bars_input(uint8_t* rgb, uint8_t* scratch, int8_t* tensor,
 bool camera_alignment(bool vga, const char* source) {
     static constexpr Target fixtures[] = {
         {"CENTER"}, {"LIMIT", 10, -10}, {"RIGHT", 12}, {"UP", 0, -32},
-        {"CLIPPED", -80}, {"DARK", 0, 0, 2, 24}, {"BRIGHT", 0, 0, 225, 252},
+        {"CLIPPED", -80}, dark_target, {"BRIGHT", 0, 0, 225, 252},
         {"FLAT", 0, 0, 110, 130}, {"BLUR", 0, 0, 20, 235, 6},
         {"SOLID", 0, 0, 20, 235, 0, true}
     };

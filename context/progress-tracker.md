@@ -33,11 +33,15 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 | ESP-14 · Awaiting site authorization | [Physical screen target](#physical-screen-target-alignment) passed on QVGA after [synthetic checks](#synthetic-alignment-and-image-quality) at both resolutions. Next obtain permission, document the fixed camera pose and reference marker, version the site ROI and confirm the opening is assessable without identifying details. |
 | ESP-17 · Practice inference verified | [Offline INT8 practice CNN](#offline-practice-inference) matched all 50 fixed vectors. Resume with authorized ESP-15/16 data and a release candidate. Repeat parity with deployment cropping, real quality decisions and the candidate's operators and quantization. |
 | ESP-18 · Practice profiling verified | [350 measured calls](#practice-inference-memory-and-latency) across two software restarts. Repeat with the release model, approved view and calibrated energy instrumentation. Held-out study evaluation remains Open. |
-| Latest board check | [0.13.0-bench](#practice-inference-memory-and-latency) on COM5, model=patch-v1, probe disabled, network off. Both queues empty, sequence 69, Warning 50% at revision 6. |
+| ESP-19 · Practice fusion verified | [On-board decisions and timer wakes](#offline-practice-fusion) on synthetic inputs. Resume physical fusion after ESP-07–10 calibration and ESP-14–18 release work. ESP-20 needs the modem and power path. The next independent USB checks can exercise simulated power limits and buffering under ESP-12. |
+| ESP-19 · Recovery scheduling Open | [Two-minute sampling alone](#two-minute-recovery-after-critical) can leave Critical held indefinitely after a fall. Evaluate a separately timed reference reading with a calibrated probe and measured power budget. Keep exact matching until the field policy is agreed. |
+| Latest board check | [0.14.0-bench](#two-minute-recovery-after-critical) on COM5, model=patch-v1, probe disabled, network off. Both queues empty, sequence 69, Warning 50% at revision 6. |
 
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**ESP-19 · Items 05–07 · 2026-12-21** · **Verified** for [offline practice fusion](#offline-practice-fusion). The board reduced five simulated echoes and applied its own INT8 results to the ordered rules. All five outcomes and six autonomous cycles passed. Physical fusion and field scheduling remain **Open**.
 
 **ESP-18 · Items 06 and 14 · 2026-12-21** · **Verified** for the [practice CNN](#practice-inference-memory-and-latency). After warm-up both heaps returned to baseline on every measured call, including 50 with a camera frame held through inference. Each boot showed a 104-byte decrease in free internal memory at first camera use. Release performance, accuracy and energy remain **Open**.
 
@@ -160,6 +164,10 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Practice fusion controls · 2026-12-21
+
+**ESP-19 · Items 05–07 · FR-03–07, NFR-06** · Windows, bench Python 3.12.5. From the repository root ran `python -m unittest discover -s edge/firmware/checks` (38/38 including [fusion reply controls](../edge/firmware/checks/test_fusion.py)), `python -m unittest discover -s edge/firmware/tools` (14/14), `python edge/firmware/checks/check_rules.py <zig.exe> c++` (14/14, Zig 0.14.1) and `npm.cmd --prefix contracts test` (33/33, Node 24.11.1). The controls reject inconsistent measurements, invented classes, stale camera timestamps, incorrect alert holds and zero-filled missing levels. See [device results](#offline-practice-fusion).
 
 ### Practice profiling controls · 2026-12-21
 
@@ -420,8 +428,8 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-03 | [Manifest checks](../edge/ml/test_manifest.py), [INT8 round trip](../edge/ml/check_training.py) and [offline practice inference](#offline-practice-inference) | Frozen study release, quality gate and offline parity on deployment examples |
 | FR-04 | [1,024 synthetic combinations and probe loss replay](#dual-usb-header-review-and-echo-replay) on the ESP32-S3 | Physical probe, calibration and blind zone |
 | FR-05 | [Exact and provisional ±6 s board replay](../edge/firmware/checks/check_rules.py) with microsecond boundaries, measured wake offsets, ties and missing levels | Trusted time, field matching tolerance, timestamp audit and relocation |
-| FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) on host and board | Confirm sustained-rise observations with physical inputs |
-| FR-07 | [15/5/2-minute bench timing](#device-qa-log), night and power limits on synthetic board traces | Measured night and low-power scheduling, physical battery policy |
+| FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) and [on-board practice fusion](#offline-practice-fusion) | Confirm sustained-rise observations with physical inputs |
+| FR-07 | [15/5/2-minute bench timing](#device-qa-log), [accelerated fusion wakes](#offline-practice-fusion), night and power limits on synthetic board traces | Measured night and low-power scheduling, physical battery policy |
 | FR-08 | [Autonomous journal and USB replay](#usb-journal-and-recovery), [host power gating](../edge/firmware/tools/test_outbox.py) | Field telemetry per cycle, batching and LTE |
 | FR-09 | [Stored OV2640 pattern and overflow](#usb-journal-and-recovery), [host event policy](../edge/firmware/tools/test_outbox.py) | Actual event eligibility, delivery, size and timing |
 | FR-10 | [USB power cut, duplicate Critical receipt and local JPEG recovery](#usb-power-interruption), [database restart after lost reply](../backend/checks/live-workstation.test.mjs) | Field queue and capacity, interruption during a write and chronological LTE replay |
@@ -450,6 +458,36 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log
+
+### Offline practice fusion
+
+**2026-12-21 · Codex · ESP-19 · Items 05–07 · FR-03–07, NFR-06 preparation** · Windows, branch `feature/esp32-s3-offline-fusion`, base `31c39af`. USB-powered ESP32-S3 on COM5 with OV2640, 16 MiB flash and 8 MiB PSRAM. ESP-IDF 5.5.0, esp32-camera 2.1.4, esp-tflite-micro 1.4.4, ESP-NN 1.6.0 and [patch-v1](#offline-practice-inference). No field images, physical probe, battery measurement or network.
+
+**Installation** · Saved 0.13.0-bench outside the repository and verified it against flash. From `edge/firmware` ran the bench Python with `D:\atlag-idf-bench\run_idf.py build`. Flashed and verified only the application at 0x10000 using esptool 4.14.0 at 460800 baud. Firmware 0.14.0-bench, 509,312 bytes, SHA-256 `39240a85c4eda9b1fee007ee1aaf0c7a1db4cd66177f792424cde84947205a94`.
+
+**Procedure** · Ran [check_fusion.py COM5](../edge/firmware/README.md#check-offline-sensor-fusion) from the root with bench Python. The PC supplied fixture names, synthetic seconds and five raw echo slots for interactive traces. The board computed the classifier output, median distance, level, change, condition, held alert and next interval. Compared against workstation vectors, the Python five-echo reference and [expected rules](../docs/validation-plan.md#rule-and-replay-fixtures). Used exact 900 s windows, the synthetic 80/50 cm geometry, 50% Warning, 80% Critical and provisional 0.60 confidence cutoff. Kept voltage unknown.
+
+**Verified on the bench** · The first 62-step run passed. The expanded run passed all 67 steps in 19 traces, including five additional boundary checks. It produced 6 Normal, 4 Maintenance Alert, 30 Warning, 6 Critical and 21 Undetermined results. All 16 invalid requests were rejected. An independent SAMPLE trace retained its original 40 cm baseline and Critical alert across interactive FUSE calls.
+
+- Severe at 25, 27 and 29 cm at 0, 900 and 1800 s first reached Critical at 1800 s. Overlapping +2 cm changes at 1200 and 1500 s remained Warning. A missing level, rejected class or insufficient rise in the required windows prevented that escalation. One window ending at 79.9% remained Warning.
+- Without imagery, a 1 cm rise or 50% water gave Warning and 80% gave Critical. Losing both inputs left the condition Undetermined with Critical held. With Maintenance Alert held, a low score left the interval at five minutes while the rendered dark target allowed 15 minutes. Valid elevated water overrode darkness.
+- After Critical, the first Normal at 900 s began the recovery hold. The dark frame at 1800 s did not establish recovery. Normal at 2699 s retained Critical, then Normal at 2700 s cleared it. Probe loss left level and change unavailable. The first subsequent low reading could not establish Normal.
+
+**Accelerated trial** · Each run issued one `FUSE QUICK` command. The ESP32-S3 restored history on five timer wakes. It reported Undetermined → Normal → Maintenance Alert → Warning → Critical → Undetermined with Critical held. Two OV2640 color-bar frames exercised the camera path. The final synthetic dark frame bypassed inference. One second represented one scheduled minute. For targets 15/15/5/5/2 s, measured USB start gaps were 15.016/15.000/5.016/5.031/2.031 s and 15.000/15.000/5.032/5.031/2.031 s. Minimum reported free stack was 1,292 bytes. Local logs under `D:\atlag-idf-bench` are `v14-fusion.log` and `v14-final.log`. Both queues stayed empty. Journal revision 6, Warning 50% and sequence 69 remained unchanged.
+
+**Regression checks** · Alongside [99 host checks](#practice-fusion-controls--2026-12-21), ran the firmware checkers on COM5. `check_performance.py --rounds 3` passed 21 calls after warm-up. `check_inference.py` passed 25 vectors, five rejections, five patterns and 90 synthetic decisions. `check_vision.py` passed five captures per resolution. `check_alignment.py` passed the synthetic targets and rule replay. `check_board.py` passed 24/24. `check_cadence.py` passed four quick cycles with 8.035/8.021/8.015 s intervals.
+
+**Open** · Repeat with the approved view, real quality decisions, released model and physically calibrated probe. Injected FAULT and rendered DARK cover bench behavior only. The accelerated trial measures scheduling logic separately from clock accuracy, energy, persistent delivery and field availability.
+
+### Two-minute recovery after Critical
+
+**2026-12-21 · ESP-19 follow-up · Items 05–07 · FR-05–07** · Same [0.14.0-bench build, branch, model and setup](#offline-practice-fusion). Ran `python edge/firmware/checks/check_fusion.py COM5` again with two additional [reference traces](../docs/validation-plan.md#rule-and-replay-fixtures). All 117 steps in 21 scenarios, 16 rejected requests and six autonomous cycles passed. Accelerated USB intervals were 15.016/15.016/5.015/5.032/2.046 s. Both queues remained empty and settings and sequence were unchanged. Local log `D:\atlag-idf-bench\v14-grid.log`. Repeated the [host commands](#practice-fusion-controls--2026-12-21) with an additional exact-window test. Firmware checks passed 39/39, tools 14/14, rule tests 14/14 and contracts 33/33.
+
+**Verified scheduling limitation** · At synthetic minute zero, 40 cm of 50 cm established Critical with an injected camera fault. The next 30 samples had valid Clear results and 12 cm water at two-minute intervals. Every change remained unavailable, each current condition was Undetermined and Critical was still held at minute 60. Even a perfect clock cannot provide a 900 s difference using only multiples of 120 s. The closest pairs differ from the target by 60 s. The provisional ±6 s drift allowance cannot address this case.
+
+**Comparison** · Added one simulated water reading at minute 15 with the image unavailable. The change was −28 cm and the current condition remained Undetermined. At minute 30 the 12 cm reading now had an exact baseline and zero change. Normal began the recovery hold. Further Normal readings at minutes 45 and 60 retained then cleared Critical. These two hour-long scenarios used synthetic timestamps over USB, separate from the real timer wakes.
+
+**Provisional resolution** · Test an additional timed water reference during Critical monitoring while preserving the regular two-minute observations, exact 15-minute change and 30-minute hold. Check clock precision, missing references and the additional energy cost before adopting a schedule. Only the test supplied the extra reference. Automatic scheduling and field acceptance remain **Open**.
 
 ### Practice inference memory and latency
 

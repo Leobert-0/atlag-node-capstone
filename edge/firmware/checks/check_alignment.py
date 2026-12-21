@@ -184,7 +184,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with connect(args.port) as device:
         boot = command(device, "STATUS")
-        require(supported(boot, 11) and "model=" in boot, "Use 0.11 through 0.13 bench")
+        require(supported(boot, 11) and "model=" in boot, "Use 0.11 through 0.14 bench")
         before = status(device)
         if args.target:
             physical(device)

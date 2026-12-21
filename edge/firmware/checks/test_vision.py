@@ -10,7 +10,7 @@ class VisionChecks(unittest.TestCase):
              "pattern=deadbeef reference=938fab26")
 
     def test_bench_version(self):
-        for minor, allowed in ((9, False), (10, True), (11, True), (12, True), (13, True), (14, False)):
+        for minor, allowed in ((9, False), (10, True), (11, True), (12, True), (13, True), (14, True), (15, False)):
             self.assertEqual(supported(f"BENCH version=0.{minor}.0-bench reset=software", 10), allowed)
 
     def test_dimensions_and_timing(self):
