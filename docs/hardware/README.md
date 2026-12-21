@@ -4,7 +4,8 @@
 
 **₱12,733.23 for one node** is **₱2,733.23 over** the ₱10,000 ceiling before freight and additional tax. The total combines ₱9,263.23 in public price references and ₱3,470.00 in unquoted allowances. The paper's ₱8,000 midpoint remains the [comparison baseline](../chapter-3-comparison.md).
 
-- [Wiring diagrams, header map and bench tests](wiring.md) cover the conditional board choice, changes from Chapter 2 and the checks needed before deployment.
+- [Dual-USB bench board](bench-pins.md) covers the photographed ESP32-S3, its working camera and the unresolved modem pins. Keep external devices disconnected during the review.
+- [FireBeetle wiring diagrams, header map and bench tests](wiring.md) cover the conditional board choice, changes from Chapter 2 and the checks needed before deployment.
 - [Price inputs](plan.json) and the [proposed pin assignments](pins.json) are public planning data. Keep quotes, supplier contacts and completed worksheets under the ignored `private/` directory.
 - The local `private/hardware/Atlag-BOM.xlsx` has **Budget**, **Parts**, **Records** and **Sources** sheets. Edit the blue inputs in a copy. Records holds group totals for the actual quantities. Changing a spreadsheet scenario leaves the repository snapshot unchanged.
 

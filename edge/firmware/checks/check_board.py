@@ -1,12 +1,17 @@
 """Exercise the Atlag ESP32-S3 bench firmware over USB-UART, without flashing."""
 import argparse
+from itertools import product
 import json
+import sys
 import time
 import unittest
 
 import serial
 
 import check_rules
+
+sys.path.insert(0, str(check_rules.FIRMWARE / "tools"))
+from calibrate import water_reading
 
 
 class BoardChecks(check_rules.RuleReplay):
@@ -73,6 +78,49 @@ class BoardChecks(check_rules.RuleReplay):
                 self.assertAlmostEqual(float(distance), session["geometry"]["mount_cm"] - float(level))
         self.assertEqual(self.reply("ECHO 25 25 25 450 450"), "ECHO SYNTHETIC 25 55 110")
         self.assertEqual(self.reply("ECHO 25 26 28 29 -"), "ECHO SYNTHETIC 27 53 106")
+
+    def test_echo_slot_combinations(self):
+        """Compare the board's median with the Python reference for every slot order."""
+        session = json.loads((check_rules.FIRMWARE / "fixtures/calibration-demo.json").read_text())
+        self.assertEqual(session["source"], "synthetic")
+        # One valid distance per position, including both range endpoints.
+        slots = [(cm, None, 24.99, 450.01) for cm in (68, 450, 67, 25, 69)]
+        valid = invalid = 0
+        for echoes in product(*slots):
+            expected = water_reading(list(echoes), session["geometry"])
+            line = "ECHO " + " ".join("-" if cm is None else str(cm) for cm in echoes)
+            result = self.reply(line)
+            if expected["level_cm"] is None:
+                self.assertEqual(result, "ECHO SYNTHETIC PROBE_INVALID", line)
+                invalid += 1
+            else:
+                fields = result.split()
+                self.assertEqual(fields[:2], ["ECHO", "SYNTHETIC"], line)
+                self.assertEqual(list(map(float, fields[2:])), [
+                    expected["distance_cm"], expected["level_cm"], expected["level_pct"]
+                ], line)
+                valid += 1
+        self.assertEqual((valid, invalid), (106, 918))
+        print(f"Synthetic echo combinations: {valid} valid, {invalid} unavailable", flush=True)
+
+    def test_echo_loss_and_recovery(self):
+        """Feed the board's own ECHO results back through SAMPLE at synthetic times."""
+        self.assertEqual(self.reply("RESET"), "SYNTHETIC RESET")
+        for sec, echoes, level, decision in [
+            (0,    "68 68 68 - -",      "12", "UNDETERMINED - - 15"),
+            (900,  "67 67 67 25 450",   "13", "WARNING WARNING 1 5"),
+            (1200, "40 40 40 24 451",   "40", "CRITICAL CRITICAL - 2"),
+            (1320, "- - - - -",         "-",  "UNDETERMINED CRITICAL - 2"),
+            (2220, "68 68 68 24 451",   "12", "UNDETERMINED CRITICAL - 2"),
+            (3120, "68 68 68 - -",      "12", "NORMAL CRITICAL 0 15"),
+            (4020, "68 68 68 - -",      "12", "NORMAL CRITICAL 0 15"),
+            (4920, "68 68 68 - -",      "12", "NORMAL - 0 15"),
+        ]:
+            echo = self.reply("ECHO " + echoes)
+            actual = "-" if echo == "ECHO SYNTHETIC PROBE_INVALID" else echo.split()[3]
+            self.assertEqual(actual, level, sec)
+            result = self.reply(f"SAMPLE {sec} {actual} CLEAR 3.92 0 0.91")
+            self.assertEqual(result, f"SYNTHETIC {decision} no send", sec)
 
     def test_invalid_lines(self):
         self.replay(["0 12 CLEAR 4 0"])

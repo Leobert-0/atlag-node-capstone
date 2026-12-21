@@ -90,6 +90,7 @@ Build items 05, 07, 08 · FR-01, FR-02, FR-06–08
 Build items 05, 08 · FR-02, FR-04, FR-08, FR-11
 
 - [x] Identify [eight conflicts](progress-tracker.md#current-status) between the working camera and the proposed FireBeetle assignments.
+- [x] Compare the two photographed headers with a reference pinout and the working driver. [Six provisional GPIOs](../docs/hardware/bench-pins.md) remain after exclusions. The modem UART and power key are unassigned. [USB and host evidence](progress-tracker.md#dual-usb-header-review-and-echo-replay).
 - [ ] Confirm the actual PCB revision. Map camera, probe, monitors, modem, switching and power connections against the board documentation and available headers.
 
 **Verify** every proposed peripheral has a compatible supply and nonconflicting signal assignment before connection. Keep the [FireBeetle plan](../docs/hardware/wiring.md) separate and GPIO38 unassigned until the camera and microSD circuits are confirmed.
@@ -100,6 +101,7 @@ Build items 05, 08 · FR-02, FR-04, FR-08, FR-11
 
 Build items 05, 07 · FR-04, NFR-06
 
+- [x] Compare all 1,024 synthetic five-slot combinations with the workstation reference and replay loss and recovery through USB. [Board results](progress-tracker.md#dual-usb-header-review-and-echo-replay).
 - [ ] Confirm the probe revision, mode and signal levels against ESP-07. Record raw echoes at known distances, including blind-zone and out-of-range cases.
 - [ ] Exercise outliers, insufficient valid echoes, physical disconnection and recovery.
 
@@ -158,6 +160,7 @@ Use the same dataset, release identifiers and results as [SW-10](software-roadma
 
 Build items 05, 06 · FR-02, NFR-13
 
+- [x] Check timestamped QVGA and VGA color-bar captures and exercise centered bench crops with the camera attached. [USB results](progress-tracker.md#camera-input-preparation).
 - [ ] Obtain site authorization. Document the fixed camera pose, reference marker and versioned region of interest (ROI) at each installation.
 - [ ] Check the crop on a timestamped frame and deliberately misalign a bench fixture.
 
@@ -185,6 +188,7 @@ Build item 06 · FR-03, NFR-01, NFR-02
 
 Build items 06, 07 · FR-03, NFR-02
 
+- [x] Compare the [two synthetic input checksums](progress-tracker.md#camera-input-preparation) against the workstation pipeline and measure preprocessing time with a provisional quantizer.
 - [ ] Run the exported model offline on the ESP32-S3 with the deployment crop and matching preprocessing.
 - [ ] Replay Clear, Partially Blocked, Severely Blocked, low-confidence and unassessable examples.
 

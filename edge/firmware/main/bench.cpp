@@ -217,6 +217,10 @@ bool dispatch(char* line) {
         clock_reply();
     } else if (count == 1 && !std::strcmp(cmd, "STAMP")) {
         camera_check(false, true);
+    } else if (count == 2 && !std::strcmp(cmd, "PROFILE")) {
+        const bool vga = !std::strcmp(fields[1], "VGA");
+        if (!vga && std::strcmp(fields[1], "QVGA")) return false;
+        camera_profile(vga);
     } else if (count == 1 && !std::strcmp(cmd, "RESTART")) {
         std::fflush(stdout);
         esp_restart();
