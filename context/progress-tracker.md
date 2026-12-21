@@ -30,12 +30,15 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 | Earlier board runs | [ESP-04 attached control](#camera-recovery-with-injected-failures), [ESP-02/05](#usb-power-interruption) and [ESP-01/06](#usb-journal-and-recovery) have separate bench evidence. |
 | ESP-07 · In progress | [Dual-USB header review](../docs/hardware/bench-pins.md) · Six provisional GPIOs for nine external signals. Obtain the matching PCB schematic/revision or trace nets unpowered. Resolve modem UART, power key and power paths before adding peripherals. |
 | ESP-08 · Awaiting probe | [Synthetic echo checks](#dual-usb-header-review-and-echo-replay) passed on COM5. Next identify the groupmate's actual probe revision and mode, check signal levels and complete ESP-07 before connection. Field calibration, clock tolerance, authorized images, model, LTE and power measurements remain Open. |
-| ESP-14/17 · Bench preparation | [Two resolutions and two synthetic RGB references](#camera-input-preparation) passed. Next use a non-identifying alignment target to test a shifted crop. Site authorization, the deployment ROI and a released model remain Open. |
-| Latest board check | [0.10.0-bench](#camera-input-preparation) on COM5. 10/10 profiles, 24/24 USB checks and four quick cycles passed. Camera attached, both queues empty, sequence 69, Warning 50% at revision 6. |
+| ESP-14 · Awaiting site authorization | [Physical screen target](#physical-screen-target-alignment) passed on QVGA after [synthetic checks](#synthetic-alignment-and-image-quality) at both resolutions. Next obtain permission, document the fixed camera pose and reference marker, version the site ROI and confirm the opening is assessable without identifying details. |
+| ESP-17 · Bench preparation | [Two synthetic input checksums](#camera-input-preparation) matched. Released model, inference and field quality thresholds remain Open. |
+| Latest board check | [0.11.0-bench](#physical-screen-target-alignment) on COM5. ALIGNED → SHIFTED → ALIGNED with the attached OV2640. Both queues empty, sequence 69, Warning 50% at revision 6. |
 
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**ESP-14 · Items 05 and 06 · 2026-12-21** · **Verified** for the [physical screen target](#physical-screen-target-alignment). The camera registered a 13-pixel horizontal shift in the 96 × 96 crop and a return within tolerance. In [synthetic replay](#synthetic-alignment-and-image-quality), a rejected view withheld simulated Clear while 80% water still established Critical. Marker thresholds remain **Provisional**. Authorized site framing remains **Open**.
 
 **ESP-14 and ESP-17 preparation · Items 05–07 · 2026-12-21** · **Verified** on the [USB bench](#camera-input-preparation). The ESP32-S3 prepared 96 × 96 × 3 INT8 inputs from two camera resolutions. Two synthetic tensor checksums matched the workstation. Site framing, image quality and inference remain **Open**.
 
@@ -152,6 +155,12 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](..
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Camera alignment controls · 2026-12-21
+
+**ESP-14 · Items 05/06 · FR-02, NFR-13** · Windows, Python 3.12.5, Pillow 12.3.0 and pyserial 3.5. From the root, the bench Python ran `-m unittest discover -s edge/firmware/checks` (23/23) and `-m unittest discover -s edge/firmware/tools` (14/14). [Checker tests](../edge/firmware/checks/test_alignment.py) reject inconsistent positions, timestamps and sources. An additional hidden Tk 8.6 rehearsal with simulated replies completed after NO_TARGET, ALIGNED, SHIFTED and ALIGNED. No real frames requested.
+
+Zig 0.14.1 ran `python edge/firmware/checks/check_rules.py <zig.exe> c++` (14/14). In a separate local C++17 harness (`D:\atlag-idf-bench\v11-host.cpp` and `v11-host.py`), Pillow generated and decoded JPEGs at quality 75. At both resolutions the portable crop and marker check accepted the center and two size changes with ±2° rotation, flagged two offsets, rejected Gaussian blur and rejected a blank bright frame (14/14). These controlled fixtures give no field accuracy estimate. The ML environment repeated `edge/firmware/checks/check_vision.py --reference` with both expected checksums. Node 24.11.1 ran `npm.cmd --prefix contracts test` (33/33). [Board results](#synthetic-alignment-and-image-quality).
 
 ### Camera recovery controls · 2026-12-21
 
@@ -392,7 +401,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | ID | Workstation or bench evidence | Open check unless marked Verified |
 |---|---|---|
 | FR-01 | [Autonomous power-on trials](#power-on-clock-comparison) and [PC-assisted frame timing](#device-qa-log) on USB | Repeated accuracy under field power, field inputs and operation across unplanned resets |
-| FR-02 | [OV2640 QVGA and VGA color bars with driver timestamps](#camera-input-preparation) | Authorized camera pose, crop and misalignment test |
+| FR-02 | [OV2640 color bars](#camera-input-preparation), [synthetic shifts](#synthetic-alignment-and-image-quality) and [physical shift and restoration](#physical-screen-target-alignment) | Authorized camera pose, reference marker, versioned site crop and installation check |
 | FR-03 | [Manifest checks](../edge/ml/test_manifest.py), [INT8 round trip](../edge/ml/check_training.py) and [synthetic board inputs](#camera-input-preparation) | Frozen INT8 release and disconnected board parity |
 | FR-04 | [1,024 synthetic combinations and probe loss replay](#dual-usb-header-review-and-echo-replay) on the ESP32-S3 | Physical probe, calibration and blind zone |
 | FR-05 | [Exact and provisional ±6 s board replay](../edge/firmware/checks/check_rules.py) with microsecond boundaries, measured wake offsets, ties and missing levels | Trusted time, field matching tolerance, timestamp audit and relocation |
@@ -426,6 +435,43 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log
+
+### Physical screen target alignment
+
+**2026-12-21 · Operator and Codex · ESP-14 · Items 05/06 · FR-02, NFR-13** · Windows, branch `feature/esp32-s3-camera-preprocessing-and-echo-tests`, base `0043b60`. Same [0.11.0-bench binary and USB setup](#synthetic-alignment-and-image-quality) on COM5. From the root ran `D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_alignment.py COM5 --target` with Python 3.12.5, Tk 8.6, pyserial 3.5 and Pillow 12.3.0. The operator aimed the attached OV2640 at the screen marker, shifted the view sideways and returned it to center. Each reading used a fresh 320 × 240 frame after five startup frames. The fixed crop (64, 24) to (256, 216) exclusive was resized to 96 × 96.
+
+**Procedure and retries** · The first session ended incomplete after 15 NO_TARGET results. Added an optional local USB snapshot with the crop and nominal marker outlines. Each preview clears before a separate timed measurement. The second session returned 16 NO_TARGET results before the three consecutive readings below. Several detected boxes exceeded 60 pixels. A failed detection alone cannot establish why a marker was missed. No firmware, crop or acceptance threshold changed between trials.
+
+| Expected and observed | Driver time since boot (µs) | Box origin (x, y) | Width × height | Center offset (px) |
+|---|---:|---:|---:|---:|
+| ALIGNED | 562030087 | 22, 18 | 57 × 59 | +2.5, −0.5 |
+| SHIFTED | 565730087 | 9, 17 | 57 × 59 | −10.5, −1.5 |
+| ALIGNED | 568000086 | 23, 14 | 58 × 60 | +4, −4 |
+
+**Verified on the bench** · The second session ended with `PASS physical screen target` and exit 0. Replayed all 34 diagnostic lines through the [checker](../edge/firmware/checks/check_alignment.py) to verify ordered timestamps, bounds and final outcomes. Diagnostic logs under `D:\atlag-idf-bench` are `v11-target-20261221-173232.log` and `v11-target-20261221-173420.log`. No images were saved or uploaded. STATUS, JOURNAL and PEEK confirmed sequence 69, 50% Warning revision 6, empty queues, no model and network off. Bench Python ran `-m unittest discover -s edge/firmware/checks` (24/24 including preview geometry).
+
+**Open** · This demonstrates one deliberate displacement and recovery with the **Provisional** ±5 pixel limit. The repeated framing failures limit any claim about robustness. Site permission, camera pose, versioned ROI, privacy review and field image quality remain Open.
+
+### Synthetic alignment and image quality
+
+**2026-12-21 · Codex · ESP-14 · Items 05/06 · FR-02, NFR-13 and FR-06 regression** · Windows, branch `feature/esp32-s3-camera-preprocessing-and-echo-tests`, base `0043b60`. Dual-USB ESP32-S3 on COM5, 16 MiB flash, 8 MiB PSRAM and attached OV2640. No probe, model or network. Initial 0.10.0-bench status reported a brownout, cause unknown. A color-bar check passed in 375 ms and ten profiles passed before the update. No unexpected reset observed during the trials.
+
+**Build and installation** · Saved the 0.10.0-bench application outside the repo and verified it against flash. From `edge/firmware` used the bench Python with `D:\atlag-idf-bench\run_idf.py build` (ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2). Used esptool 4.14.0 on COM5 at 460800 baud for `write_flash` and `verify_flash` of the application alone at 0x10000. Digest matched. 0.11.0-bench, `atlag_bench.bin`, 388,944 bytes, SHA-256 `963d9e7295564a5b71681101f4cdb96ddf9e2ffb91ce6cf47b682b3105bb9186`. Bootloader, partitions and configuration retained.
+
+**Verified on USB with synthetic inputs** · Two runs of [check_alignment.py COM5](../edge/firmware/README.md#check-camera-alignment) from the root using bench Python. Per run, five malformed commands rejected and 22/22 target checks passed. The board generated full RGB frames in RAM at 320 × 240 and 640 × 480, used the same fixed crops and 96 × 96 INT8 conversion as PROFILE and returned `frame_us=0` for every fixture. No scene capture, file, upload or classification. Logs under `D:\atlag-idf-bench` include `v11-alignment.log` and `v11-repeat.log`.
+
+| Synthetic target in crop pixels | Expected and observed at both resolutions |
+|---|---|
+| Center, (+5, −5), restored center | ALIGNED. A 48 × 48 box at (24, 24), (29, 19) and (24, 24) respectively. |
+| (+6, 0), (0, −16) | SHIFTED. Crop stayed fixed. |
+| Clipped left, solid square without opening | NO_TARGET in both cases. |
+| Dark, overexposed, low contrast, box blur | DARK, BRIGHT, LOW_CONTRAST and BLUR respectively. The blurred square retained its outline with zero strong edges against 288 for the sharp center. |
+
+**Rule replay** · For each target the PC relayed the result as the unassessable flag to SAMPLE. Synthetic Clear at 0.91, 3.92 V, 50 cm reference, seconds 0/900/1800/2700 and levels 12/12/40/12 cm. All 88 decisions per run matched. The first reading was Undetermined. At 900 s only an aligned marker allowed Normal. High water gave Critical every time. After the fall, Critical remained held with Normal for accepted views and Undetermined for rejected views.
+
+**Regression** · From `edge/firmware/checks` with bench Python and COM5, `check_vision.py` passed 10/10 profiles, `check_board.py` passed 24/24 in 45.628 s and `check_cadence.py` passed four quick cycles with gaps 8.009/8.000/8.008 s. After RESTART and the repeat alignment run, STATUS, JOURNAL, PEEK and CAMERA confirmed 0.11.0-bench, revision 6 at 50%, sequence 69, both queues empty and a 5,813-byte color-bar JPEG in 371 ms. See [host controls](#camera-alignment-controls--2026-12-21).
+
+**Follow-up** · The ±5 pixel tolerance and image checks are **Provisional** for this square marker. The subsequent [operator trial](#physical-screen-target-alignment) covers timestamped real frames. Field quality, privacy and classifier performance remain Open.
 
 ### Camera input preparation
 
