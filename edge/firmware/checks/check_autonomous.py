@@ -32,7 +32,7 @@ def measure(port, full, passive):
     period, settle = (900, 60) if full else (8, 5)
     restart = command(port, "RESTART", timeout=8)
     require(supported(restart, 6) and "wake=other replay_at_boot=fresh" in restart,
-            "Expected bench firmware 0.6 through 0.8 with fresh history")
+            "Expected bench firmware 0.6 through 0.9 with fresh history")
     arm = command(port, "AUTO FULL" if full else "AUTO QUICK")
     require(arm == f"AUTO settle_s={settle} inputs=synthetic", "Trial did not start")
     print(datetime.now().astimezone().isoformat(timespec="milliseconds"), arm, flush=True)

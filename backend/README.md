@@ -31,7 +31,7 @@ The [launcher](board-demo.mjs) registers a temporary simulated node, runs a rest
 
 For a repeatable physical test, set `$env:ATLAG_BOARD_PORT = 'COM5'` and run `node --test backend/checks/board.test.mjs` in the same terminal. The test withholds a receipt, tries invalid acknowledgements, restarts the board, compares the pending bytes, completes the batch and repeats it. Expect six unique observations, two transitions, no images and no field nodes. Remove the environment setting with `Remove-Item Env:ATLAG_BOARD_PORT` when finished. Without it the normal backend suite skips this hardware test.
 
-To include [watchdog recovery](../edge/firmware/README.md#test-watchdog-recovery) on 0.7.0-bench, run the following from the repository root. This deliberately stalls the firmware once during the first pass. Keep USB connected. The host waits for an automatic reboot with three records pending, compares the Critical bytes and checks the duplicate receipt before advancing. The interactive dashboard demo never requests a stall.
+To include [watchdog recovery](../edge/firmware/README.md#test-watchdog-recovery) on bench versions 0.7 through 0.9, run the following from the repository root. This deliberately stalls the firmware once during the first pass. Keep USB connected. The host waits for an automatic reboot with three records pending, compares the Critical bytes and checks the duplicate receipt before advancing. The interactive dashboard demo never requests a stall.
 
 ```powershell
 $env:PYTHON = 'D:\atlag-idf-bench\idf-env\Scripts\python.exe'
@@ -43,6 +43,8 @@ try {
     Remove-Item Env:ATLAG_BOARD_PORT, Env:ATLAG_BOARD_WATCHDOG
 }
 ```
+
+For an [operator-controlled power test](../edge/firmware/README.md#test-usb-power-interruption) on 0.9.0-bench, set `ATLAG_BOARD_POWER_CUT=1` in place of the watchdog option. The first replay allows up to 15 minutes for the port to disappear and return. The relay checks every pending body before acknowledging the retried Critical record. Both options are disabled during the interactive dashboard demo.
 
 ## Continuous workstation simulation
 

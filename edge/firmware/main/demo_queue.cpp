@@ -85,7 +85,13 @@ bool matches(char** fields, const char* body) {
 
 bool queue_command(char** fields, size_t count) {
     const bool generate = count == 1 && !std::strcmp(fields[0], "DEMO");
-    const bool read = count == 1 && !std::strcmp(fields[0], "PEEK");
+    const bool read = (count == 1 || count == 2) && !std::strcmp(fields[0], "PEEK");
+    // Read a pending suffix without moving its cursor. Only ACK advances it.
+    size_t offset = 0;
+    if (read && count == 2) {
+        if (fields[1][1] || fields[1][0] < '0' || fields[1][0] > '9') return false;
+        offset = fields[1][0] - '0';
+    }
     const bool ack = count == 6 && !std::strcmp(fields[0], "ACK");
     if (!generate && !read && !ack) return false;
     static const auto init = nvs_flash_init();
@@ -113,7 +119,12 @@ bool queue_command(char** fields, size_t count) {
     if (result == ESP_OK && !read) result = nvs_commit(handle);
     nvs_close(handle);
     if (result != ESP_OK) return false;
-    if (read && !empty) std::printf("ATLAG RECORD %s\n", batch.bodies[batch.first]);
+    if (read && count == 2 && offset >= total - batch.first) return false;
+    if (read && !empty) {
+        const auto& body = batch.bodies[batch.first + offset];
+        if (!body[0] || body[512]) return false;
+        std::printf("ATLAG RECORD %s\n", body);
+    }
     else std::printf("ATLAG QUEUE %u\n", unsigned(total - batch.first));
     return true;
 }

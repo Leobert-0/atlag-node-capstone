@@ -44,7 +44,7 @@ Build items 07, 11, 13 · NFR-14 · [SW-02](software-roadmap.md#sw-02-dynamic-co
 Build items 07, 08, 11 · FR-10, NFR-06
 
 - [x] Retain three pending synthetic records across two [watchdog recovery trials](progress-tracker.md#device-qa-log).
-- [ ] Repeat with a controlled power interruption while a Critical receipt is outstanding. Compare queue identities and bytes before and after power returns.
+- [x] Repeat with a controlled power interruption while a Critical receipt is outstanding. Compare queue identities and bytes before and after power returns.
 
 **Verify** all pending records survive and replay once in storage even after a lost reply. Require fresh valid history before reporting Normal. Test JPEG recovery in ESP-05.
 
@@ -72,7 +72,7 @@ Build items 05, 07 · FR-02, FR-06, NFR-06
 Build item 08 · FR-09, FR-10, NFR-09
 
 - [x] Store an eligible bench JPEG alongside its queued record. Measure capacity and document behavior when space runs out.
-- [ ] Restart and interrupt power with a photo pending. Exercise separate telemetry and image receipts.
+- [x] Restart and interrupt power with a photo pending. Exercise separate telemetry and image receipts.
 
 **Verify** the original JPEG bytes, capture time, reason and record identity survive. A telemetry receipt alone cannot delete the pending image.
 
