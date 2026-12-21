@@ -18,7 +18,8 @@ struct Crop {
     int rgb_bytes() const { return width * height * 3; }
     int scratch_bytes() const { return side * row; }
 
-    void prepare(const uint8_t* rgb, uint8_t* scratch, int8_t* tensor) const {
+    void prepare(const uint8_t* rgb, uint8_t* scratch, int8_t* tensor,
+                 const int8_t* quantize = nullptr) const {
         const int left = (width - side) / 2, top = (height - side) / 2;
         for (int y = 0; y < side; ++y) {
             const auto* src = rgb + ((top + y) * width + left) * 3;
@@ -33,8 +34,10 @@ struct Crop {
             for (int i = 0; i < row; ++i) {
                 const int value = filter.sample(scratch + i, row);
                 // Exact round((value / 127.5 - 1) * 128) for bytes, saturated to INT8.
-                // Provisional test scale 1/128, zero point 0. No trained model here.
-                tensor[y * row + i] = std::min(127, value - 128 + (value >= 128));
+                // PROFILE and ALIGN keep their provisional quantizer.
+                // INFER uses the lookup exported for the practice model.
+                tensor[y * row + i] = quantize ? quantize[value] :
+                    std::min(127, value - 128 + (value >= 128));
             }
         }
     }

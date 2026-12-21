@@ -61,7 +61,7 @@ def check_board(name):
     samples = {mode: [] for mode in CASES}
     with connect(name) as port:
         boot = command(port, "STATUS")
-        require(supported(boot, 10) and "model=none network=off" in boot, "Use 0.10 or 0.11 bench")
+        require(supported(boot, 10) and "model=" in boot, "Use 0.10 through 0.12 bench")
         before = status(port)
         for invalid in ("PROFILE", "PROFILE UXGA", "PROFILE VGA EXTRA"):
             require(command(port, invalid) == "REJECT", "Invalid profile command accepted")

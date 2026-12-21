@@ -31,12 +31,15 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 | ESP-07 · In progress | [Dual-USB header review](../docs/hardware/bench-pins.md) · Six provisional GPIOs for nine external signals. Obtain the matching PCB schematic/revision or trace nets unpowered. Resolve modem UART, power key and power paths before adding peripherals. |
 | ESP-08 · Awaiting probe | [Synthetic echo checks](#dual-usb-header-review-and-echo-replay) passed on COM5. Next identify the groupmate's actual probe revision and mode, check signal levels and complete ESP-07 before connection. Field calibration, clock tolerance, authorized images, model, LTE and power measurements remain Open. |
 | ESP-14 · Awaiting site authorization | [Physical screen target](#physical-screen-target-alignment) passed on QVGA after [synthetic checks](#synthetic-alignment-and-image-quality) at both resolutions. Next obtain permission, document the fixed camera pose and reference marker, version the site ROI and confirm the opening is assessable without identifying details. |
-| ESP-17 · Bench preparation | [Two synthetic input checksums](#camera-input-preparation) matched. Released model, inference and field quality thresholds remain Open. |
-| Latest board check | [0.11.0-bench](#physical-screen-target-alignment) on COM5. ALIGNED → SHIFTED → ALIGNED with the attached OV2640. Both queues empty, sequence 69, Warning 50% at revision 6. |
+| ESP-17 · Practice inference verified | [Offline INT8 practice CNN](#offline-practice-inference) matched all 50 fixed vectors. Resume with authorized ESP-15/16 data and a release candidate. Repeat parity with deployment cropping, real quality decisions and the candidate's operators and quantization. |
+| ESP-18 · Bench preparation | [Practice timing and arena use](#offline-practice-inference) available. Peak internal RAM and PSRAM across capture and inference, energy, release timing and held-out evaluation remain Open. |
+| Latest board check | [0.12.0-bench](#offline-practice-inference) on COM5, model=patch-v1, probe disabled, network off. Both queues empty, sequence 69, Warning 50% at revision 6. |
 
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**ESP-17 · Items 06 and 07 · 2026-12-21** · **Verified** for [offline practice inference](#offline-practice-inference) with an artificial color classifier. All 50 deterministic inputs matched the workstation checksums and signed output vectors. The camera used color bars only. Study classification, field quality checks and release performance remain **Open**.
 
 **ESP-14 · Items 05 and 06 · 2026-12-21** · **Verified** for the [physical screen target](#physical-screen-target-alignment). The camera registered a 13-pixel horizontal shift in the 96 × 96 crop and a return within tolerance. In [synthetic replay](#synthetic-alignment-and-image-quality), a rejected view withheld simulated Clear while 80% water still established Critical. Marker thresholds remain **Provisional**. Authorized site framing remains **Open**.
 
@@ -141,7 +144,7 @@ Mark an item complete only when its checkpoint has evidence. Add date, commit or
 
 Host checks used Windows PowerShell, Node.js 24.11.1, npm 11.6.2 and the [contract lockfile](../contracts/package-lock.json) with Ajv 8.20.0 and ajv-formats 3.0.1. The [dashboard lockfile](../dashboard/package-lock.json) pins React and React DOM 19.3.1, Leaflet 1.9.4 and Vite 8.4.2. The [backend lockfile](../backend/package-lock.json) pins Express 5.3.0, pg 8.23.1 and the test package for PostgreSQL 18.7. The host queue ran under Python 3.12.5 with SQLite 3.45.3.
 
-The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](../edge/firmware/dependencies.lock), Xtensa GCC 14.2.0 (20241119), CMake 3.31.10, Python 3.12.5, pyserial 3.5 and esptool 4.14.0 for flashing. The PCB revision and model release remain Open.
+The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-tflite-micro 1.4.4 and esp-nn 1.6.0](../edge/firmware/dependencies.lock), Xtensa GCC 14.2.0 (20241119), CMake 3.31.10, Python 3.12.5, pyserial 3.5 and esptool 4.14.0 for flashing. The PCB revision and study model release remain Open.
 
 ## Progress
 
@@ -155,6 +158,12 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](..
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Practice CNN controls · 2026-12-21
+
+**ESP-17 · Items 06 and 07 · FR-03/06, NFR-02** · Windows, Python 3.12.5, TensorFlow 2.20.0, Keras 3.16.0, Pillow 12.3.0 and NumPy 2.5.5. From the root used the ML environment with `edge/ml/practice.py --export D:\atlag-idf-bench\v12-patches`. The [synthetic training procedure](../edge/ml/README.md#synthetic-practice-model) used seed 17 and 24 artificial patches. Copied the INT8 artifact to firmware fixtures and generated the [reference report](../edge/firmware/fixtures/patch-v1.json) with the byte lookup. Ran `edge/ml/practice.py` with no flags to confirm the frozen model and all references. The bundled TensorFlow Lite interpreter emitted its deprecation warning. No study images, split or external weights were used.
+
+**Host checks** · Bench Python ran `-m unittest discover -s edge/firmware/checks` (29/29), `-m unittest discover -s edge/firmware/tools` (14/14) and `edge/firmware/checks/check_rules.py <zig.exe> c++` (14/14 with Zig 0.14.1). ML Python ran `-m unittest discover -s edge/ml` (4/4). Node 24.11.1 ran `npm.cmd --prefix contracts test` (33/33). [Protocol controls](../edge/firmware/checks/test_inference.py) reject altered vectors, model identity, mismatched confidence, stale pattern timestamps and incorrect fixture metadata. See [device measurements](#offline-practice-inference).
 
 ### Camera alignment controls · 2026-12-21
 
@@ -402,7 +411,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 |---|---|---|
 | FR-01 | [Autonomous power-on trials](#power-on-clock-comparison) and [PC-assisted frame timing](#device-qa-log) on USB | Repeated accuracy under field power, field inputs and operation across unplanned resets |
 | FR-02 | [OV2640 color bars](#camera-input-preparation), [synthetic shifts](#synthetic-alignment-and-image-quality) and [physical shift and restoration](#physical-screen-target-alignment) | Authorized camera pose, reference marker, versioned site crop and installation check |
-| FR-03 | [Manifest checks](../edge/ml/test_manifest.py), [INT8 round trip](../edge/ml/check_training.py) and [synthetic board inputs](#camera-input-preparation) | Frozen INT8 release and disconnected board parity |
+| FR-03 | [Manifest checks](../edge/ml/test_manifest.py), [INT8 round trip](../edge/ml/check_training.py) and [offline practice inference](#offline-practice-inference) | Frozen study release, quality gate and offline parity on deployment examples |
 | FR-04 | [1,024 synthetic combinations and probe loss replay](#dual-usb-header-review-and-echo-replay) on the ESP32-S3 | Physical probe, calibration and blind zone |
 | FR-05 | [Exact and provisional ±6 s board replay](../edge/firmware/checks/check_rules.py) with microsecond boundaries, measured wake offsets, ties and missing levels | Trusted time, field matching tolerance, timestamp audit and relocation |
 | FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) on host and board | Confirm sustained-rise observations with physical inputs |
@@ -418,7 +427,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs), [simulated escalation](#officer-escalation--2026-12-20) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions and review policy |
 | FR-17 | [Filtered archive, paging and CSV](../dashboard/checks/database-history.js) and [persisted actions](../backend/checks/operator-access.mjs) | Approved signed-in export roles and field audit review |
 | NFR-01 | [Held-out scoring arithmetic](../edge/ml/test_manifest.py) | Authorized originals, actual accuracy and severe recall |
-| NFR-02 | [Timing comparison](../docs/chapter-3-comparison.md) and [bench preprocessing times](#camera-input-preparation) | ESP32 inference distribution, model size and peak memory |
+| NFR-02 | [Bench preprocessing](#camera-input-preparation) and [practice CNN timing, size and arena](#offline-practice-inference) | Released model timing, size, peak memory and energy |
 | NFR-03 | [MAE, bias, invalid fraction and repeatability](../edge/firmware/tools/test_calibrate.py) | Synchronized reference levels under site conditions |
 | NFR-04 | [Browser refresh after recovery](../backend/checks/dashboard-browser.mjs) and [separate dashboard and delivery timings](#critical-notifications--2026-12-20) | Synchronized calculation-to-display latency over LTE |
 | NFR-05 | [Cadence traces](../edge/firmware/checks/check_rules.py) | Agreed evaluation period, scheduled denominator and availability |
@@ -435,6 +444,28 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log
+
+### Offline practice inference
+
+**2026-12-21 · Codex · ESP-17 and ESP-18 preparation · Items 06/07 · FR-03/06, NFR-02** · Windows, branch `feature/esp32-s3-int8-bench`, base `55e8c03`. Dual-USB ESP32-S3 on COM5, 16 MiB flash, 8 MiB PSRAM and attached OV2640. ESP-IDF 5.5.0, esp-tflite-micro 1.4.4 and esp-nn 1.6.0 with ESP-NN enabled. Probe disabled and network off.
+
+**Installation** · Backed up 0.11.0-bench outside Git and verified it against flash. From `edge/firmware` used the bench Python and `D:\atlag-idf-bench\run_idf.py reconfigure build` to resolve dependencies, then `build` with the practice runtime. esptool 4.14.0 on COM5 at 460800 baud wrote and verified only the application at 0x10000. The bootloader, partitions and settings were retained. Verified 0.12.0-bench, 504,544 bytes, SHA-256 `898c44515835aeab5f7f6ac5756205169dd0d8f93650606c68dd51982847ddbb`. The [patch-v1 model](../edge/firmware/fixtures/patch-v1.json) occupies 11,072 bytes, SHA-256 `063d665f1a70147f1b07ca24229727a4189aad89cf4dc3ba79578a539bf5a8cc`.
+
+**Procedure** · After a smoke pass ran the [USB checker](../edge/firmware/README.md#check-offline-practice-inference) twice with `python edge/firmware/checks/check_inference.py COM5` from the root, restarting the board in software before the repeat. Local logs under `D:\atlag-idf-bench` are `v12-inference.log` and `v12-repeat.log`. Five rounds per run. Each invocation used a new interpreter. The four generated QVGA frames used the fixed 192 × 192 crop, bilinear resize to 96 × 96 and the exported RGB lookup. The ramp entered at 96 × 96. Input scale 0.007843137718737125, zero point −1. Softmax scale 1/256, zero point −128. Required identical input CRC32, zero output byte differences and identical decisions at the **Provisional** 0.60 cutoff.
+
+| Artificial input | Input CRC32 | Workstation and board INT8 outputs | Practice result in all ten repetitions |
+|---|---|---|---|
+| Red gradient | 3ff2ab59 | 123, −124, −127 | CLEAR · 251/256 |
+| Green gradient | ebc4a568 | −114, 109, −123 | PARTIAL · 237/256 |
+| Blue gradient | 66fa760b | −127, −125, 125 | SEVERE · 253/256 |
+| Gray gradient | be135b8b | −39, −35, −54 | LOW_CONF · 93/256, no class |
+| Byte ramp | eb6fd7a9 | −36, −12, −81 | LOW_CONF · 116/256, no class |
+
+**Verified for practice inputs** · 50/50 fixed vectors matched. Ten injected UNASSESSABLE requests skipped invocation and returned no class. Ten malformed commands were rejected. Ten additional QVGA color-bar JPEGs had ordered driver timestamps within each run and all returned LOW_CONF. There is no fixed parity vector for variable camera frames. The PC relayed each fixed case and injected rejection to SAMPLE with synthetic 12/12/40 cm at 0/900/1800 s, 50 cm reference and 3.92 V. All 180 conditions matched. Steady low water gave Normal for Clear, Maintenance Alert for Partial or Severe, and Undetermined for withheld classes. High water always gave Critical. No scene preview, field observation, journal write or upload.
+
+**Practice timing** · Across 60 invocations, minimum/median/maximum 10.238/10.246/10.641 ms. Setup took 2.330–2.466 ms. Across the ten camera patterns the sum of setup, capture and preparation, checksum and invocation took 475.400/476.630/479.926 ms. These measurements exclude workspace allocation and serial transfer. The interpreter used 56,924 bytes of its 98,304-byte PSRAM arena. Minimum reported free task stack was 1,828 bytes. The camera stopped before Invoke. Peak system memory, energy, study accuracy, release latency and real quality rejection remain **Open**.
+
+**Regression** · With the bench Python in `edge/firmware/checks` and COM5, `check_vision.py` passed ten color-bar profiles, `check_alignment.py` passed 22 synthetic target checks, `check_board.py` passed 24/24 in 46.266 s and `check_cadence.py` passed four quick cycles with gaps 8.032/8.020/8.027 s. Final STATUS, JOURNAL and PEEK confirmed patch-v1, revision 6 at 50%, sequence 69 and empty queues. [Host evidence](#practice-cnn-controls--2026-12-21).
 
 ### Physical screen target alignment
 

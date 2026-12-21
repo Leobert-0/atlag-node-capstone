@@ -41,7 +41,8 @@ class BoardChecks(check_rules.RuleReplay):
         status = self.reply("STATUS")
         print(status, flush=True)
         for field in ("BENCH version=", "flash_bytes=16777216", "psram_bytes=8388608",
-                      "probe=disabled", "network=off", "model=none"):
+                      "probe=disabled", "network=off",
+                      "model=patch-v1" if "version=0.12.0-bench " in status else "model=none"):
             self.assertIn(field, status)
 
     def test_camera(self):

@@ -63,8 +63,8 @@ def measure(port, mode):
     if mode == "adaptive":
         states = [step[1] for step in ADAPTIVE]
         minutes = [step[3] for step in ADAPTIVE]
-    version = "(?:[4-9]|1[01])" if mode == "adaptive" else "(?:[3-9]|1[01])"
-    status = rf"BENCH version=0\.{version}\.0-bench .* wake={{}} replay_at_boot={{}} probe=disabled model=none network=off"
+    version = "(?:[4-9]|1[0-2])" if mode == "adaptive" else "(?:[3-9]|1[0-2])"
+    status = rf"BENCH version=0\.{version}\.0-bench .* wake={{}} replay_at_boot={{}} probe=disabled model=(?:none|patch-v1) network=off"
     boot = command(port, "RESTART", timeout=8)
     expect(boot, status.format("other", "fresh"))
     starts = []

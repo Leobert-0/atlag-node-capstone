@@ -44,6 +44,19 @@ Use a new output directory for each run. Choose `cnn`, `mobilenet-v1` (width 0.2
 
 Each private run produces `candidate.keras`, `candidate.tflite`, `ramp.int8` and `report.json`. The report records source and model hashes, settings, split identity, class order, environment, tensor details, operators, float and INT8 validation metrics and a review flag for accuracy loss over two percentage points. Calibration uses every unaugmented assessable training crop. The parity input is an artificial repeating 0–255 RGB byte ramp, normalized and quantized with round-to-nearest-even and INT8 saturation. Compare the board output with the report's expected values after agreeing tolerances. The held-out split stays unused until the release candidate is frozen.
 
+## Synthetic practice model
+
+[practice.py](practice.py) exercises ESP-17 without any site data. In the ML environment, run the first command to verify the [frozen fixture](../firmware/fixtures/patch-v1.json). The optional second command trains a separate practice copy in a new folder.
+
+```powershell
+& edge/ml/.venv/Scripts/python.exe edge/ml/practice.py
+& edge/ml/.venv/Scripts/python.exe edge/ml/practice.py --export edge/ml/runs/practice-001
+```
+
+The small CNN from `train.candidate` learns three artificial color groups using 24 generated patches, seed 17 and 12 full-batch Adam updates at 0.003. Conversion uses the same patches for INT8 calibration. The fixture maps red, green and blue to the three class indices solely for testing. Gray and the standard byte ramp exercise abstention. The four QVGA color cases have a spatial gradient to test crop and resize. The ramp enters at 96 × 96 and its first 256 quantized bytes form the firmware lookup.
+
+The flatbuffer hash identifies the exact model under test. Training again can yield a different artifact. The default command runs the checked-in bytes through the workstation interpreter and compares the entire reference report before [USB parity testing](../firmware/README.md#check-offline-practice-inference). These outputs cannot establish study accuracy, recall or field readiness.
+
 ## Evaluate model decisions
 
 After running the released preprocessing, quality gate and model on every original in the selected split, save one CSV row per frame with columns `image_id,decision`. A decision is a class code, `QUALITY_REJECT` or `LOW_CONF`. Record the evaluated model checksum and keep predictions and reports private.
