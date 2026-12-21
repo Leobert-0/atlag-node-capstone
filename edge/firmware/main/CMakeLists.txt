@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "bench.cpp" "camera.cpp" "autonomous.cpp" "demo_queue.cpp" "../core/monitor.cpp"
+    SRCS "bench.cpp" "camera.cpp" "autonomous.cpp" "demo_queue.cpp" "journal.cpp" "../core/monitor.cpp"
     INCLUDE_DIRS "../core"
     PRIV_REQUIRES esp_psram esp_timer esp_driver_uart spi_flash esp_app_format esp_hw_support nvs_flash mbedtls
 )

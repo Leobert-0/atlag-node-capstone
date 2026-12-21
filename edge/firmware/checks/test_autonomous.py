@@ -15,6 +15,14 @@ class AutonomousTiming(unittest.TestCase):
     def test_short_control_cannot_establish_a_baseline(self):
         self.assertEqual(decisions([0, 8_000_000, 16_000_000]), [("UNDETERMINED", "-", "-")] * 3)
 
+    def test_uncertain_pair_does_not_establish_change(self):
+        times = [0, 894_004_999, 1_800_000_000]
+        self.assertEqual(decisions(times)[1][0], "WARNING")
+        self.assertEqual(decisions(times, [2500, 2500, 2500]),
+                         [("UNDETERMINED", "-", "-")] * 3)
+        rows = decisions(times, [2499, 2500, 2500])
+        self.assertEqual(rows[1:], [("WARNING", "WARNING", "1"), ("UNDETERMINED", "WARNING", "-")])
+
     def test_two_measured_intervals(self):
         rows = decisions([0, 900_008_141, 1_800_003_275])
         self.assertEqual(rows[1:], [("WARNING", "WARNING", "1"), ("NORMAL", "WARNING", "-1")])

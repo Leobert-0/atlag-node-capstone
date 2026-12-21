@@ -4,7 +4,7 @@ from datetime import datetime
 import re
 
 from check_sync import SECOND, clock_samples, frame_time, now_us, require
-from bench_usb import command, connect, read_reply
+from bench_usb import command, connect, read_reply, supported
 
 
 def compare(interval_us, radius_us, target_s):
@@ -18,9 +18,10 @@ def compare(interval_us, radius_us, target_s):
     return "uncertain"
 
 
-def decisions(times):
+def decisions(times, radii=(0, 0, 0)):
     # The first rise is +1 cm. A subsequent fall cannot clear a held Warning.
-    rise, fall = [abs(b - a - 900 * SECOND) <= 6 * SECOND for a, b in zip(times, times[1:])]
+    rise, fall = [compare(b - a, ra + rb, 900) == "inside"
+                  for a, b, ra, rb in zip(times, times[1:], radii, radii[1:])]
     held = "WARNING" if rise else "-"
     return [("UNDETERMINED", "-", "-"),
             ("WARNING", held, "1") if rise else ("UNDETERMINED", "-", "-"),
@@ -29,17 +30,16 @@ def decisions(times):
 
 def measure(port, full, passive):
     period, settle = (900, 60) if full else (8, 5)
-    boot = ("BENCH version=0.6.0-bench ", "BENCH version=0.7.0-bench ")
     restart = command(port, "RESTART", timeout=8)
-    require(restart.startswith(boot) and "wake=other replay_at_boot=fresh" in restart,
-            "Expected 0.6.0-bench or 0.7.0-bench with fresh history")
+    require(supported(restart, 6) and "wake=other replay_at_boot=fresh" in restart,
+            "Expected bench firmware 0.6 through 0.8 with fresh history")
     arm = command(port, "AUTO FULL" if full else "AUTO QUICK")
     require(arm == f"AUTO settle_s={settle} inputs=synthetic", "Trial did not start")
     print(datetime.now().astimezone().isoformat(timespec="milliseconds"), arm, flush=True)
     board, observed, stamps = [], [], []
     for cycle in range(1, 4):
         wake = read_reply(port, (settle if cycle == 1 else period) + 60)
-        require(wake.startswith(boot) and "wake=timer replay_at_boot=restored" in wake,
+        require(supported(wake, 6) and "wake=timer replay_at_boot=restored" in wake,
                 "Missing timer wake or damaged RTC snapshot")
         marker = read_reply(port)
         received = now_us()
@@ -64,7 +64,7 @@ def measure(port, full, passive):
         require((elapsed == 0 if cycle == 1 else elapsed > board[-1]), "Invalid RTC time")
         require((int(row[5]) > 0) == (cycle < 3), "Unexpected next sleep")
         print(datetime.now().astimezone().isoformat(timespec="milliseconds"),
-              result, f"wake_to_frame_us={capture-wake_us}", flush=True)
+              result, f"frame_us={capture} wake_to_frame_us={capture-wake_us}", flush=True)
         if cycle > 1:
             print(f"wake_marker_gap_us={received-last_received} rtc_gap_us={elapsed-board[-1]}", flush=True)
             if not passive:
@@ -78,8 +78,11 @@ def measure(port, full, passive):
     require(read_reply(port) == "AUTO DONE", "Board did not finish")
     require(observed == decisions(board), "Rule result disagrees with the board's own timestamps")
     if not passive:
-        reference = decisions([stamp for stamp, _ in stamps])
-        print(f"Decision agreement with USB midpoint estimates: {observed == reference}", flush=True)
+        times, radii = zip(*stamps)
+        print(f"Decision agreement with USB midpoint estimates: {observed == decisions(times)}")
+        bounded = decisions(times, radii)
+        print(f"USB results requiring the full uncertainty range inside each window: {bounded}")
+        print(f"Decision agreement with bounded USB reference: {observed == bounded}", flush=True)
     # No commands after arming in passive mode, including at the end.
 
 

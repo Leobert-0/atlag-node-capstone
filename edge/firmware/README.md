@@ -24,7 +24,29 @@ With the bench firmware installed, close other serial monitors. From the reposit
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_board.py COM5
 ```
 
-Use 0.7.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. A timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Other resets start fresh. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold. A final software restart and nine seconds of UART silence check that an idle board stays responsive.
+Use 0.8.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. A timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Other resets start fresh. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold. A final software restart and nine seconds of UART silence check that an idle board stays responsive.
+
+### Test settings, camera recovery and the persistent queue
+
+On the USB-powered 0.8.0-bench board with OV2640 attached, run the [journal check](checks/check_journal.py) from the root with pyserial 3.5 and Pillow 12.3.0. Allow about 40 seconds.
+
+```powershell
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_journal.py COM5
+```
+
+The check stops if another trial has pending parts. It uses only synthetic levels, Clear at 0.91, a 50 cm reference and 3.92 V. A decoded color bar permits the simulated class. There is no classifier, scene capture, field timestamp or upload. The [local journal](main/journal.cpp) is separate from the six-record SIM-01 HTTPS replay and the legacy `RESET`/`SAMPLE` experiments.
+
+| USB command | Scope and expected result |
+|---|---|
+| `JOURNAL` and `ROW 0` | Read the settings, queue counts, pending photo ID and last allocated sequence, then the oldest pending record. Rows use zero-based offsets. |
+| `APPLY 1 65` | Example for revision 0. Apply a higher revision (through 2147483647) and an integer Warning level of 1–79%. Critical stays at 80%. Identical retries succeed without restarting recovery. Rejected edits leave earlier settings and rows intact. |
+| `LOG 0 30 CLEAR` | Append a record with synthetic seconds and cm. Use increasing times in the same boot. `RESTART` clears volatile history and keeps settings, sequence, rows and any JPEG. The test compares seconds 0 and 900 before and after changing 50% to 65%, then returns to 50% with a newer revision. |
+| `LOG 900 12 INIT_FAIL` and `LOG 1800 12 PATTERN` | Inject a camera initialization error at the driver call or try a fresh pattern. An unavailable image withholds the class. Actual disconnection is a separate operator test. |
+| `RUN QUICK` | Require four free rows. Capture four patterns with synthetic levels 12, 30, 40 and 12 cm. The board schedules three timer sleeps with eight-second start targets and a provisional 640 ms restart allowance. `sec` follows the monitor's simulated `next_min`. `target_s=0` ends the run. `frame_us` is relative to that record's boot. |
+| `PHOTO` | Read the saved parent metadata and binary JPEG. Use the Python reader. Never redirect image bytes to a log. |
+| `CONFIRM telemetry <id> <sha256>` and `CONFIRM evidence <id> <sha256>` | Simulate local receipts for the oldest exact ASCII row (from `SIM` through the final field, excluding newline) and its original JPEG bytes respectively. Only confirm the photo after its parent. The checker compares content in memory and acknowledges its own test data. |
+
+**Provisional capacity** · Eight local rows and one pattern JPEG up to 8,192 bytes on the existing NVS partition. A ninth row is rejected before history advances. A new alert or escalation can claim an empty image slot. A second eligible frame reports `FULL` and leaves the first intact. Oversize and image-write failures are recorded separately when telemetry storage succeeds. A storage error can stop the run. Inspect the journal before retrying. The board writes the pattern before publishing its metadata, so an interrupted write can leave unreferenced bytes until the next pattern replaces them. Field capacity, retention, power interruption and durable server receipts need separate trials.
 
 ### Test watchdog recovery
 
@@ -34,7 +56,7 @@ Use the [opt-in USB replay test](../../backend/README.md#esp32-s3-usb-replay) to
 
 ### Measure start-to-start timing
 
-Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test supports 0.4.0-bench through 0.7.0-bench.
+Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test supports 0.4.0-bench through 0.8.0-bench.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_cadence.py COM5
@@ -54,7 +76,7 @@ Only a timer wake with a valid RTC checksum resumes the run. The board clears th
 
 ### Compare synchronized camera timestamps
 
-Use 0.5.0-bench through 0.7.0-bench and keep the PC awake. From the root run the [USB clock check](checks/check_sync.py) first at eight-second intervals, then at two real 15-minute intervals. The PC sets fixed deadlines for this experiment even if the synthetic condition calls for a shorter interval.
+Use 0.5.0-bench through 0.8.0-bench and keep the PC awake. From the root run the [USB clock check](checks/check_sync.py) first at eight-second intervals, then at two real 15-minute intervals. The PC sets fixed deadlines for this experiment even if the synthetic condition calls for a shorter interval.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe -m unittest discover -s edge/firmware/checks -v
@@ -70,7 +92,7 @@ The script adds both frame radii to the absolute interval error before checking 
 
 ### Measure autonomous camera timing
 
-On 0.6.0-bench or 0.7.0-bench, run the [autonomous check](checks/check_autonomous.py) from the root. Keep the board powered and the PC awake for logging. The two short controls take about 25 seconds each. The full run takes about 31 minutes.
+On 0.6.0-bench through 0.8.0-bench, run the [autonomous check](checks/check_autonomous.py) from the root. Keep the board powered and the PC awake for logging. The two short controls take about 25 seconds each. The full run takes about 31 minutes.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_autonomous.py COM5 --passive
@@ -82,7 +104,7 @@ After a software restart, one AUTO command arms the [board](main/autonomous.cpp)
 
 The board uses its RTC-backed system clock and the driver's boot-relative frame timestamps to evaluate the same synthetic 12/13/12 cm trace as the PC-assisted test. Both targets are fixed offsets from frame one, 8/16 s in the control or 900/1800 s in the full run. The fixed experiment continues through a Warning. The board clears synthetic history and restores exact matching after three frames. No telemetry or images are queued. The trial provides no UTC or energy measurement.
 
-In passive mode the host only listens after arming. In measured mode CLOCK exchanges use the [same USB comparison](#compare-synchronized-camera-timestamps) as the PC-assisted run. Compare the board's `rtc_gap_us` with the independent `frame_gap_us`. The USB timing range can lie inside, outside or across the provisional limit. A range crossing the boundary is uncertain. The checker reports agreement with the midpoint estimate separately. Successful completion verifies the protocol and rule decisions against the board's clock. Inspect the reference results before judging timing accuracy.
+In passive mode the host only listens after arming. In measured mode CLOCK exchanges use the [same USB comparison](#compare-synchronized-camera-timestamps) as the PC-assisted run. Compare the board's `rtc_gap_us` with the independent `frame_gap_us`. The USB timing range can lie inside, outside or across the provisional limit. A range crossing the boundary is uncertain. The checker reports midpoint agreement and a second comparison that withholds a change unless the full USB interval fits the provisional window. Successful completion verifies the protocol and rule decisions against the board's clock. Inspect the reference results before judging timing accuracy.
 
 ### Build and install
 
