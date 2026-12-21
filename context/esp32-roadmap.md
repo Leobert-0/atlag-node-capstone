@@ -53,7 +53,7 @@ Build items 07, 08, 11 · FR-10, NFR-06
 Build items 05, 07 · FR-01, FR-05, FR-07
 
 - [x] Compare [autonomous and PC-assisted camera timestamps](progress-tracker.md#device-qa-log) on USB power. Record the measured drift.
-- [ ] Repeat across cold starts, timer wakes and available power conditions against an independent clock. Keep original frame times and quantify uncertainty.
+- [x] Repeat across cold starts, timer wakes and available power conditions against an independent clock. Keep original frame times and quantify uncertainty.
 - [x] Evaluate synchronization, timestamp retention and matching limits using the [fixed-window rules](../docs/telemetry-contract.md#measurement-and-rule-ownership).
 
 **Verify** early, missing, ambiguous and uncertain samples cannot fabricate a 15-minute change. Keep exact matching as the default. The ±6 s bench allowance remains **Provisional** pending field evidence.

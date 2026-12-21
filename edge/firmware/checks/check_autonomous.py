@@ -28,12 +28,23 @@ def decisions(times, radii=(0, 0, 0)):
             ("NORMAL", held, "-1") if fall else ("UNDETERMINED", held, "-")]
 
 
-def measure(port, full, passive):
-    period, settle = (900, 60) if full else (8, 5)
-    restart = command(port, "RESTART", timeout=8)
-    require(supported(restart, 6) and "wake=other replay_at_boot=fresh" in restart,
+def start_trial(port, full, power_on):
+    # Preserve an operator's power-on boot instead of silently replacing it
+    # with the normal software restart. Never arm on a timer or brownout boot.
+    boot = command(port, "STATUS" if power_on else "RESTART", timeout=8)
+    require(supported(boot, 6) and "wake=other replay_at_boot=fresh" in boot,
             "Expected bench firmware 0.6 through 0.9 with fresh history")
-    arm = command(port, "AUTO FULL" if full else "AUTO QUICK")
+    if power_on:
+        require(" reset=power_on " in boot, "Expected power_on after operator USB reconnection")
+    uptime = command(port, "CLOCK")
+    require(re.fullmatch(r"CLOCK boot_us=\d+", uptime), "Missing starting clock")
+    print(boot, uptime, flush=True)
+    return command(port, "AUTO FULL" if full else "AUTO QUICK")
+
+
+def measure(port, full, passive, power_on=False):
+    period, settle = (900, 60) if full else (8, 5)
+    arm = start_trial(port, full, power_on)
     require(arm == f"AUTO settle_s={settle} inputs=synthetic", "Trial did not start")
     print(datetime.now().astimezone().isoformat(timespec="milliseconds"), arm, flush=True)
     board, observed, stamps = [], [], []
@@ -56,6 +67,8 @@ def measure(port, full, passive):
             samples.extend(clock_samples(port))
             stamp, radius = frame_time(samples, start, capture, end)
             stamps.append((stamp, radius))
+            print(f"cycle={cycle} pc_frame_us={stamp} usb_radius_us={radius} "
+                  f"clock_samples={samples}", flush=True)
         result = read_reply(port)
         row = re.fullmatch(rf"AUTO END cycle={cycle} elapsed_us=(\d+) state=(\w+) "
                            r"alert=(\w+|-) delta_cm=(-?\d+|-) sleep_us=(\d+)", result)
@@ -64,7 +77,8 @@ def measure(port, full, passive):
         require((elapsed == 0 if cycle == 1 else elapsed > board[-1]), "Invalid RTC time")
         require((int(row[5]) > 0) == (cycle < 3), "Unexpected next sleep")
         print(datetime.now().astimezone().isoformat(timespec="milliseconds"),
-              result, f"frame_us={capture} wake_to_frame_us={capture-wake_us}", flush=True)
+              result, f"wake_us={wake_us} start_us={start} frame_us={capture} end_us={end} "
+              f"wake_to_frame_us={capture-wake_us}", flush=True)
         if cycle > 1:
             print(f"wake_marker_gap_us={received-last_received} rtc_gap_us={elapsed-board[-1]}", flush=True)
             if not passive:
@@ -79,6 +93,9 @@ def measure(port, full, passive):
     require(observed == decisions(board), "Rule result disagrees with the board's own timestamps")
     if not passive:
         times, radii = zip(*stamps)
+        span = times[-1] - times[0]
+        print(f"pc_span_us={span} rtc_span_us={board[-1]} error_us={span-2*period*SECOND} "
+              f"usb_radius_us={radii[0]+radii[-1]}")
         print(f"Decision agreement with USB midpoint estimates: {observed == decisions(times)}")
         bounded = decisions(times, radii)
         print(f"USB results requiring the full uncertainty range inside each window: {bounded}")
@@ -91,6 +108,8 @@ if __name__ == "__main__":
     parser.add_argument("port")
     parser.add_argument("--full", action="store_true", help="60 s settling sleep and two 900 s intervals")
     parser.add_argument("--passive", action="store_true", help="Listen only after arming, without clock queries")
+    parser.add_argument("--power-on", action="store_true",
+                        help="Require a fresh power-on boot and skip the software restart")
     args = parser.parse_args()
     with connect(args.port) as device:
-        measure(device, args.full, args.passive)
+        measure(device, args.full, args.passive, args.power_on)

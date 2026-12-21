@@ -22,7 +22,7 @@ def prepare(port, path):
     digest = sha256(data).hexdigest()
     with path.open("x", encoding="ascii") as file:
         json.dump(dict(row=row, journal=saved, size=len(data), digest=digest), file)
-    print("Pattern ready", len(data), "bytes", digest, "Keep USB connected until the relay prompt.")
+    print("Pattern ready", len(data), "bytes", digest)
 
 
 def verify(port, path):
@@ -55,3 +55,5 @@ if __name__ == "__main__":
     with connect(args.port) as device:
         require(supported(command(device, "STATUS"), 9), "Use firmware 0.9.0-bench")
         (prepare if args.action == "prepare" else verify)(device, args.comparison)
+    if args.action == "prepare":
+        print("Keep USB connected until the relay prompt.")
