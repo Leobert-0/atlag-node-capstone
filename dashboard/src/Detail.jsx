@@ -7,7 +7,7 @@ import {
   RadioTower,
   Check,
 } from "lucide-react";
-import { AppliedRevision, Badge, Blockage, PageTitle, Panel, Time } from "./ui";
+import { AppliedRevision, Badge, Blockage, flagText, PageTitle, Panel, states, Time } from "./ui";
 import { time, duration, stamp, levels } from "./data";
 import { OfficerActions } from "./OfficerActions";
 
@@ -147,14 +147,41 @@ const uploadLabels = {
   UNKNOWN: "Photo upload status unknown",
 };
 
-const faults = {
-  CAM_FAULT: "Camera fault",
-  PROBE_INVALID: "Invalid probe reading",
-  NO_HISTORY: "Missing 15-minute baseline",
-  LOW_CONF: "Low confidence",
-  IMG_DARK: "Image too dark",
-  CLOCK_UNCERTAIN: "Uncertain clock",
-};
+function uploadText(plan, minutes) {
+  if (plan === "SUSPENDED") return "Suspended";
+  if (minutes == null) return "Unknown";
+  return minutes + " min" + (plan === "BATCH_2" ? " · batched" : plan ? "" : " · assumed");
+}
+
+function HealthHistory({ events }) {
+  if (!events?.length) return null;
+  return <details className="health-history">
+    <summary>Recent health changes ({events.length})</summary>
+    {events.map((event, i) => {
+      const prior = events[i + 1];
+      const restored = event.contact === "ONLINE" && ["STALE", "OFFLINE"].includes(prior?.contact);
+      const resumed = event.contact === "ONLINE" && prior?.contact === "SUSPENDED";
+      const fresh = event.reading === "FRESH" && prior?.reading === "STALE";
+      const d = event.details;
+      const reading = { FRESH: "Fresh reading", STALE: "Stale reading", UNAVAILABLE: "No trusted reading" };
+      return <div key={event.checked_at} className="event">
+        <Time value={event.checked_at} />
+        <div>
+          <strong>{restored ? "Contact restored" : resumed ? "Uploads resumed" : states[event.contact][0]}
+            {" · "}{fresh ? "Fresh reading received" : reading[event.reading]}</strong>
+          {event.last_contact_at && <small>Last contact · <Time value={event.last_contact_at} /></small>}
+          {event.measured_at && <small>Measured · <Time value={event.measured_at} />
+            {" · "}{flagText(d.flags)}{d.degraded && " · Degraded power"}</small>}
+          {d?.received_flags?.length > 0 && d.received_flags.join() !== d.flags?.join() &&
+            <small>Last received · {flagText(d.received_flags)}</small>}
+          {d?.expected_interval_min != null && <small>Sampling · {d.expected_interval_min} min
+            {" · Uploads · "}{uploadText(d.upload_plan, d.expected_upload_min)}
+            {d.queued_readings != null && " · " + d.queued_readings + " queued at measurement"}</small>}
+        </div>
+      </div>;
+    })}
+  </details>;
+}
 export function Detail({ site: s, now, role, back, ack, onAck, database = false }) {
   const [note, setNote] = useState("");
   const r = s.latest;
@@ -163,7 +190,8 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
     <PageTitle title={s.name} subtitle={s.node + " · Deployment " + s.dep + " · Simulated site"} />
     <Panel title={s.receivedFlags ? "Awaiting trusted measurement" : "Awaiting first reading"}>
       <Badge code={s.health} /><p>Last successful contact · <Time value={s.lastContact} /></p>
-      {s.receivedFlags?.length > 0 && <p>Last received · <Time value={s.lastReceived} /> · {s.receivedFlags.map(q => faults[q] || q).join(", ")}</p>}
+      {s.receivedFlags?.length > 0 && <p>Last received · <Time value={s.lastReceived} /> · {flagText(s.receivedFlags)}</p>}
+      <HealthHistory events={s.healthEvents} />
     </Panel>
   </>;
   const image =
@@ -186,7 +214,7 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
         : (r.rate_cm15 > 0 ? "+" : "") + r.rate_cm15 + " cm/15 min",
     ],
     ["Visible blockage", levels[r.blockage] || "Unavailable"],
-    ["Battery", r.batt_v + " V"],
+    ["Battery", r.batt_v == null ? "Unavailable" : r.batt_v + " V"],
     [
       "Charging",
       r.charging === null ? "Unknown" : r.charging ? "Charging" : "Idle",
@@ -208,6 +236,7 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
           <small>
             {s.staleReading
               ? "Last measured condition · stale reading"
+              : s.health === "SUSPENDED" ? "Last measured condition · uploads suspended"
               : s.historical ? "Last measured condition · missed contact" : "Measured condition"}
           </small>
           <Badge code={r.state} />
@@ -325,9 +354,13 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
             </dd>
           </div>
           <div>
-            <dt>Next interval</dt>
+            <dt>Sampling interval</dt>
             <dd>{r.next_min} min</dd>
           </div>
+          {database && <>
+            <div><dt>Expected uploads</dt><dd>{uploadText(s.uploadPlan, s.uploadMinutes)}</dd></div>
+            <div><dt>Queued at measurement</dt><dd>{s.queued ?? "Unreported"}</dd></div>
+          </>}
           <div>
             <dt>Power mode</dt>
             <dd>{r.degraded ? "Degraded" : "Standard"}</dd>
@@ -343,13 +376,14 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
           )}
           <div>
             <dt>Quality flags</dt>
-            <dd>{r.q.map((q) => faults[q] || q).join(" · ") || "None reported"}</dd>
+            <dd>{flagText(r.q)}</dd>
           </div>
           {database && <div><dt>Last received flags</dt><dd>
-            {s.receivedFlags?.map(q => faults[q] || q).join(" · ") || "None reported"}
+            {flagText(s.receivedFlags)}
             <small><Time value={s.lastReceived} /></small>
           </dd></div>}
         </dl>
+        <HealthHistory events={s.healthEvents} />
       </Panel>
       <div id="events">
         <Panel title="Alert history" icon={ClipboardList}>

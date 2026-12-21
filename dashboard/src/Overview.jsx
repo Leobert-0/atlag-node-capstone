@@ -16,6 +16,7 @@ import {
   SiteName,
   PageTitle,
   Blockage,
+  flagText,
   Time,
 } from "./ui";
 import { time, date, duration, minutes, priorities } from "./data";
@@ -158,7 +159,7 @@ export function Overview({ sites, now, role, counts, alerts = priorities(sites) 
                     {s.staleReading && (
                       <small>{s.route ? "Last measured" : "Last valid"} · stale reading</small>
                     )}
-                    {s.historical && !s.staleReading && <small>Last measured · missed contact</small>}
+                    {s.historical && !s.staleReading && <small>Last measured · {s.health === "SUSPENDED" ? "uploads suspended" : "missed contact"}</small>}
                     {s.latest ? <Badge code={s.latest.state} /> : <small>{s.receivedFlags ? "Awaiting trusted measurement" : "Awaiting first reading"}</small>}
                   </td>
                   <td data-label="Device">
@@ -239,7 +240,8 @@ export function Maintenance({ sites, now, alerts = priorities(sites), missed = s
                         s.receivedFlags ? "Awaiting trusted measurement" : "Awaiting first reading"}
                     </small>
                     {s.latest?.degraded && <small>Degraded power</small>}
-                    {s.receivedFlags?.length > 0 && <small>Last received flags · {s.receivedFlags.join(", ")}</small>}
+                    {s.queued > 0 && <small>{s.queued} queued at measurement</small>}
+                    {s.receivedFlags?.length > 0 && <small>Last received · {flagText(s.receivedFlags)}</small>}
                   </td>
                   <td data-label="Since / duration">
                     {s.since || s.lastContact ? <>{time(s.since || s.lastContact)} PHT

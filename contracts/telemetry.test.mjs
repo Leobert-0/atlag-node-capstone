@@ -98,14 +98,19 @@ for (const scenario of scenarios) {
         s.dep === scenario.dep && s.id === receipt.id);
       assert.ok(record);
       assert.ok(Date.parse(record.ts) <= Date.parse(receipt.received_at));
-      return record;
+      const sample = { ...record, ...receipt.sample };
+      encodeFixture(sample);
+      return { ...sample, plan: receipt.upload_plan };
     });
     const latest = records.reduce((a, b) => Date.parse(a.ts) > Date.parse(b.ts) ? a : b);
     const contactTime = Math.max(...scenario.receipts.map(r => Date.parse(r.received_at)));
     const age = instant => (Date.parse(scenario.as_of) - instant) / 60_000;
     const interval = latest.next_min;
     const silence = age(contactTime);
-    const status = silence >= interval * 6 ? 'OFFLINE' : silence >= interval * 2.5 ? 'STALE' : 'ONLINE';
+    const upload = latest.plan === 'SUSPENDED' ? null : interval * (latest.plan === 'BATCH_2' ? 2 : 1);
+    if ('expected_upload_min' in scenario.expected) assert.equal(upload, scenario.expected.expected_upload_min);
+    const status = upload === null ? 'SUSPENDED' :
+      silence >= upload * 6 ? 'OFFLINE' : silence >= upload * 2.5 ? 'STALE' : 'ONLINE';
     assert.equal(status, scenario.expected.contact);
     assert.equal(latest.id, scenario.expected.latest_id);
     assert.equal(contactTime, Date.parse(scenario.expected.last_contact_at));

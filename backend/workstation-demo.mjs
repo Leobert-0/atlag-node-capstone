@@ -15,6 +15,7 @@ import samples from '../contracts/fixtures/observations.json' with { type: 'json
 import atlag from '../contracts/fixtures/atlag.json' with { type: 'json' };
 import { registerDemo } from './demo-registry.mjs';
 import { demoReads } from './demo-reads.mjs';
+import { startHealthScheduler } from './health-scheduler.mjs';
 import { operatorAuth, provisionAccount, roles } from './operator-auth.mjs';
 import { readPassword } from './provision-operator.mjs';
 import { migrate } from './migrate.mjs';
@@ -40,10 +41,10 @@ async function seed(pool) {
     const [lat, lon] = atlag.sites[node];
     const dep = samples[0].dep;
     await pool.query('UPDATE deployments SET site=$1,lat=$2,lon=$3 WHERE node_id=$4', [name,lat,lon,node]);
-    async function save(sample, receipt = sample.ts, report = reports.legacy) {
+    async function save(sample, receipt = sample.ts, report = reports.legacy, deliveryReport) {
       const record = { ...sample, node_id: node, lat, lon };
       const key = [node, record.dep, record.id];
-      await commitPart(pool, key, 'telemetry', record, sha256(encodeObservation(record)));
+      await commitPart(pool, key, 'telemetry', record, sha256(encodeObservation(record)), null, deliveryReport);
       await pool.query('UPDATE observations SET received_at=$4 WHERE (node_id,dep,id)=($1,$2,$3)', [...key, receipt]);
       if (report) {
         await commitPart(pool, key, 'evidence-status', report.status, sha256(encodeEvidenceStatus(report)));
@@ -71,14 +72,17 @@ async function seed(pool) {
       await save({ ...samples[1], ts: at('08:45') });
     } else if (i === 4 || i === 5) {
       await save(warning, warning.ts, i === 4 ? reports.expected : reports.abandoned);
-    } else if (i < 9) {
+    } else if (i === 6 || i === 7) {
+      await save({ ...samples[1], ts: at('10:22'), degraded:true, batt_v:null }, at('10:22'), reports.noPhoto,
+        i === 6 ? { upload_plan:'BATCH_2', queued_readings:1 } : { upload_plan:'SUSPENDED' });
+    } else if (i === 8) {
       await save({ ...samples[1], ts: at('10:22') });
     }
   }
 }
 
 const dir = await mkdtemp(join(tmpdir(), 'atlag-demo-'));
-let database, reader, server, terminal, simulation;
+let database, reader, server, terminal, simulation, stopHealth;
 let requestStop;
 const stopped = new Promise(resolve => { requestStop = resolve; });
 process.once('SIGINT', requestStop);
@@ -96,6 +100,7 @@ try {
     if (board) await loadBoardTrace(database.pool, dir, process.argv[3]);
     else await seed(database.pool);
     await database.pool.query(`CREATE ROLE demo_reader;
+      GRANT SELECT,INSERT ON demo_health_events TO demo_reader;
       GRANT SELECT ON demo_deployments,demo_observations,demo_alert_transitions,demo_evidence TO demo_reader`);
   }
   if (signedIn && !live) {
@@ -106,6 +111,7 @@ try {
   const started = Date.now();
   const timeOrigin = Date.parse(board ? samples.at(-1).ts : at('10:25'));
   const clock = live ? () => new Date() : () => new Date(timeOrigin + Date.now() - started);
+  stopHealth = startHealthScheduler(signedIn ? { operatorPool:reader, clock } : { demoPool:reader, clock });
   const app = express();
   if (signedIn) {
     app.use('/v1/operator', operatorAuth(reader), demoReads(reader, clock,
@@ -136,6 +142,7 @@ try {
   await stopped;
 } finally {
   terminal?.close();
+  await stopHealth?.();
   await simulation?.stop();
   if (server?.listening) await new Promise(resolve => server.close(resolve));
   if (reader) await reader.end();

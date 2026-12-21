@@ -8,6 +8,7 @@ import {
   WifiOff,
   Clock3,
   Radio,
+  Pause,
 } from "lucide-react";
 import { stamp, levels } from "./data";
 
@@ -18,11 +19,23 @@ export const states = {
   CRITICAL: ["Critical", Diamond],
   UNDETERMINED: ["Undetermined", CircleHelp],
   OFFLINE: ["Offline", WifiOff],
+  SUSPENDED: ["Uploads suspended", Pause],
   STALE: ["Stale", Clock3],
   ONLINE: ["Online", Radio],
   NEVER_SEEN: ["Never seen", Clock3],
   UNKNOWN: ["Unknown", CircleHelp],
 };
+const faults = {
+  CAM_FAULT: "Camera fault",
+  PROBE_INVALID: "Invalid probe reading",
+  NO_HISTORY: "Missing 15-minute baseline",
+  LOW_CONF: "Low confidence",
+  IMG_DARK: "Image too dark",
+  CLOCK_UNCERTAIN: "Uncertain clock",
+};
+export function flagText(flags) {
+  return flags?.map(q => faults[q] || q).join(" · ") || "None reported";
+}
 export function Badge({ code }) {
   const [label, Icon] = states[code];
   return (

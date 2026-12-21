@@ -8,17 +8,19 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 Follow the [software roadmap](software-roadmap.md) for the agreed sequence and checklists. Use this section to resume work, and keep dated test results under [Module Status](#module-status). The SW identifiers are independent of the original [build items](build-plan.md).
 
-| Handoff | Current position · 2026-12-19 |
+| Handoff | Current position · 2026-12-20 |
 |---|---|
-| Next · planned | [SW-03 Device health and connectivity](software-roadmap.md#sw-03-device-health-and-connectivity) · Build items 07, 08, 10, 11 · FR-13/14, NFR-05–07 |
-| First action | Extend the [delivery timelines](../contracts/fixtures/delivery.json) to distinguish sample intervals from expected uploads for normal, batched and suspended transmission. Check how the signed-in scheduler handles backlog and fresh recovery. |
-| Last verified software | [SW-02 Dynamic configuration and simulation](#dynamic-configuration-and-simulation--2026-12-19) · `feature/dynamic-device-configuration` · [workstation checks](../backend/checks/live-workstation.test.mjs) |
-| Open | Board adoption, calibration, physical power policy, LTE timing and field delivery. Continue with synthetic data for SW-03. |
+| Next · planned | [SW-04 Critical notifications](software-roadmap.md#sw-04-critical-notifications) · Build items 10, 11, 13 · FR-15/16, NFR-04, NFR-12 |
+| First action | Define which Critical transitions qualify. Use synthetic events to test a single intended notification across duplicate telemetry, retries, restart and historical backfill. Keep real delivery disabled. |
+| Last verified software | [SW-03 Device health and connectivity](#device-health-and-connectivity--2026-12-20) · `feature/device-health-and-connectivity` · [signed-in checks](../backend/checks/operator-access.mjs) |
+| Open | Notification recipients and channel, board support for delivery reports, field power policy, missed-upload limits, LTE timing and availability. |
 | Parallel work | [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management) can use synthetic inputs while site authorization and collection terms remain Open. |
 
 At the end of a software session, update the date, active milestone and status, next action, last verified branch and commit or artifact, and unresolved dependencies. Keep prior evidence in the dated log. Record plan changes in the [roadmap history](software-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-03 · Items 07, 08, 10 and 11 · 2026-12-20** · **Verified** in software. Node Detail distinguishes sampling from uploads and shows the reported queue, device faults and recent health changes. The [signed-in checks](#device-health-and-connectivity--2026-12-20) distinguish restored contact with old data from a fresh reading. Field behavior remains **Open**.
 
 **SW-02 · Items 07, 11 and 13 · 2026-12-19** · **Verified** in the [persistent simulation](../backend/README.md#continuous-workstation-simulation). The portable rules use the effective settings for each sample. Administration and Node Detail show the configured and reported revisions separately. A move starts new rule history while pending readings remain with the original installation. See [test results](#dynamic-configuration-and-simulation--2026-12-19).
 
@@ -117,6 +119,25 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](..
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Device health and connectivity · 2026-12-20
+
+**SW-03 · 07, 08, 10 and 11 · FR-13/14 and NFR-05–07 preparation** · Codex on Windows, branch `feature/device-health-and-connectivity` after `d2d2742`. Synthetic data only. [Migration 009](../backend/migrations/009_device_health.sql) stores optional [upload plans and queue counts](../docs/telemetry-contract.md#upload-plans-and-queued-readings) with the original observation. The [scheduler](../backend/health-scheduler.mjs) now runs independently of the replay loop in signed-in and public services. Previously the standalone service started it only for public reads.
+
+| Procedure | Verified workstation result |
+|---|---|
+| `npm.cmd --prefix contracts test` | 31 passed. Ten [timelines](../contracts/fixtures/delivery.json) including two-cycle batching, announced suspension and delayed older plans. The compact body bound remains 507 bytes. |
+| `npm.cmd --prefix backend test` with Git OpenSSL, `ATLAG_ZIG` pointing to Zig 0.14.1, `ATLAG_BROWSER_CHECK=1` and no board port | 36 passed and USB skipped. Node 24.11.1, npm 11.6.2, PostgreSQL 18.7 and Edge 159.0.4402.72. Checked immutable report retries, signed-in health history, missing voltage, role restrictions and desktop and phone layouts. The first run reached the sign-in limit. Reusing the Officer session kept the test within the existing limit. |
+| `node --test dashboard/checks/simulator.test.js` | Four passed. At 15-minute sampling the portable monitor sent 1, 0, 2, 0, 0 and 3 readings for synthetic inputs of 3.92, 3.65, 3.65, 3.55, 3.55 and 3.92 V after startup. |
+| `npm.cmd --prefix dashboard run build` and [preview workflow](../dashboard/checks/fixture-preview.js) with the pinned Playwright CLI | Vite 8.4.2 built the dashboard. Edge passed the fixture checks at 1440 and 390 pixels, including the intentional map outage and retry. |
+| `node backend/workstation-demo.mjs --signin` with a disposable Officer, then GET both deployment details | South inlet showed 15-minute sampling, 30-minute uploads and one queued reading. West drain had a suspended schedule, unknown queue and no current condition. Both had null voltage and an initial health event. |
+| Start [server.mjs](../backend/server.mjs) on loopback with only the signed-in reader, a temporary PostgreSQL cluster and one 37-minute-old Normal sample and receipt. Query `demo_health_events` at startup and after 62 seconds without dashboard requests. | On the repeat run the service recorded Online/Fresh at 09:55:27.565 UTC and Stale/Stale at 09:56:27.671 UTC, 60.106 s apart. The first harness exited during cleanup. Stopped and removed that temporary cluster, then repeated with the server's own shutdown handler. |
+
+The [signed-in replay](../backend/checks/operator-access.mjs) checked an empty registry, an unseen installation and an uncertain clock with both sensor faults. After the 08:00 PHT Normal measurement, the scheduler recorded Stale at 08:37:30 and Offline at 09:30. A 07:45 reading delivered at 09:31 restored contact. The latest measurement stayed at 08:00 with no current condition until a fresh 09:32 reading. Later, a suspended upload plan and two queued readings gave way to resumed uploads and zero queued while the Critical alert remained held.
+
+**Provisional** · Use 2.5× and 6× the expected upload interval for missed contact. With a 30-minute batch these are 75 and 180 minutes. A 15-minute sample still ages at 37.5 minutes. Legacy records assume one upload per cycle. Only an explicit suspension removes the deadline. The event log records changes observed on scheduler passes and can miss shorter interruptions.
+
+**Open** · Confirm the reporting protocol, missed-upload thresholds and review policy for extended pauses on the physical node. Field power calibration, sensor disconnects, LTE reliability, queue capacity and availability denominators still require [validation](../docs/validation-plan.md#non-functional-requirements).
 
 ### Dynamic configuration and simulation · 2026-12-19
 
@@ -274,7 +295,7 @@ The production-preview browser check also exercised the exact 37.5-minute stale 
 | Thresholds and timing | **Provisional.** Verify 50/80%, 1/2 cm, two non-overlapping windows, 30-minute recovery and NFR-03 repeatability. Agree history tolerance/gap, sustained-condition observations, clock recovery and Undetermined cadence. |
 | Dataset and release | **Open.** Agree retention and quality limits, label boundary examples, validation cutoff, board variant, input size, tensor arena and final INT8 candidate. |
 | Transport and identity | **Provisional.** Confirm wire v1 bounds, sequence persistence, evidence commit/ACK, conflict handling, clock source, queue capacity/overflow and JPEG limits. |
-| Power and device status | **Provisional.** Verify resting thresholds, charging instrumentation and whether SOC/runtime can be calibrated. Agree expected upload time under batching and offline/health row ordering. |
+| Power and device status | **Provisional.** Verify resting thresholds, charging instrumentation and whether SOC/runtime can be calibrated. Confirm [simulated upload schedules](../docs/telemetry-contract.md#upload-plans-and-queued-readings), extended pause handling and offline/health row ordering for field use. |
 | Website access and alerts | **Open.** Confirm session policy, account provisioning, CSV/download permissions, privacy retention/incident procedures and who receives Critical notifications by which channel. |
 | UI assets and infrastructure | **Open.** Confirm optional licensed Graphik asset, approved barangay mark, tile source/terms, map availability and storage/hosting choice. |
 | Evaluation | **Open.** Agree trial dates and denominators, costs, stakeholder checks and evidence for enclosure integrity. Revisit Chapter 3 estimates with results. |
@@ -298,7 +319,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-11 | [Synthetic phase integration](../edge/firmware/tools/test_calibrate.py) | Calibrated load and independent charging measurements |
 | FR-12 | [HTTPS ingest and storage rollback](../backend/checks/ingest.test.mjs) | Bench deployment and field credential provisioning |
 | FR-13 | [Phone and desktop views](../dashboard/checks/database-monitoring.js) with dated evidence | Hardware readings and evidence through to display |
-| FR-14 | [Contact thresholds and backlog recovery](../backend/checks/demo-reads.mjs) | Device outage and reconnect |
+| FR-14 | [Contact thresholds and backlog recovery](../backend/checks/demo-reads.mjs) and [signed-in scheduler](#device-health-and-connectivity--2026-12-20) | Physical outage, batching, suspension and reconnect |
 | FR-15 | [Ranking and relocation](../backend/checks/demo-reads.mjs) and [officer audit](../backend/checks/operator-access.mjs) | Real alert review and escalation procedure |
 | FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions and review policy |
 | FR-17 | [Filtered archive, paging and CSV](../dashboard/checks/database-history.js) and [persisted actions](../backend/checks/operator-access.mjs) | Approved signed-in export roles and field audit review |

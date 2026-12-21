@@ -148,6 +148,7 @@ test('persistent HTTPS replay survives a PostgreSQL restart, lost ACK and site c
     assert.deepEqual([site.latest.lat, site.latest.lon], [site.lat, site.lon]);
   }
   const first = before.deployments.find(s => s.node_id === 'SIM-01');
+  assert.deepEqual([first.upload_plan, first.queued_readings, first.expected_upload_min], ['EACH',0,5]);
   assert.equal(first.evidence_status, 'UNAVAILABLE');
   assert.equal(before.deployments.find(s => s.node_id === 'SIM-02').evidence_status, 'AVAILABLE');
   assert.deepEqual([first.latest.state,first.held_alert], ['UNDETERMINED','CRITICAL']);

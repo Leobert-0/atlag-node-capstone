@@ -10,6 +10,7 @@ import { Pool } from 'pg';
 import { chromium, request } from 'playwright-core';
 import { provisionAccount, roles } from '../operator-auth.mjs';
 import { createApp } from '../app.mjs';
+import { startHealthScheduler } from '../health-scheduler.mjs';
 import atlag from '../../contracts/fixtures/atlag.json' with { type: 'json' };
 
 async function replaySettings(directory, initial, configured) {
@@ -32,6 +33,7 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
     GRANT SELECT ON demo_deployments,demo_observations,demo_alert_transitions,demo_evidence,
       operator_accounts,operator_simulated_images TO test_operator;
     GRANT SELECT,INSERT,DELETE ON operator_sessions TO test_operator;
+    GRANT SELECT,INSERT ON demo_health_events TO test_operator;
     GRANT UPDATE(salt,scrypt_v1,version) ON operator_accounts TO test_operator;
     GRANT INSERT ON operator_accounts,simulation_nodes,site_thresholds TO test_operator;
     GRANT SELECT,UPDATE(role,enabled,version) ON managed_accounts TO test_operator;
@@ -47,7 +49,8 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
     passwords.set(role, password);
   }
   let now = new Date('2026-11-03T10:30:00+08:00');
-  const app = createApp(ingestPool, { operatorPool: webPool, clock: () => now });
+  const reads = { operatorPool: webPool, clock: () => now };
+  const app = createApp(ingestPool, reads);
   const webDir = join(directory, 'operator-dashboard');
   app.use(express.static(webDir));
   const server = https.createServer(tls, app);
@@ -63,7 +66,7 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
   });
   const { rows: [image] } = await pool.query("SELECT evidence_ref,captured_at FROM demo_evidence WHERE node_id='PHOTO'");
   const imagePath = '/evidence/' + image.evidence_ref;
-  await t.test('protected reads, real sessions and per-role data scope', async () => {
+  await t.test('protected reads, real sessions and per-role data scope', async session => {
     assert.equal((await context.get('/v1/demo/history')).status(), 404);
     for (const path of ['/overview','/maintenance','/history','/history.csv','/administration/deployments',imagePath]) {
       assert.equal((await context.get(api + path)).status(), 401);
@@ -111,6 +114,8 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
       assert.equal((await context.get(api + '/session', { headers: { Cookie: oldCookie } })).status(), 401);
     }
     assert.equal((await login('Officer')).status(), 200);
+    await session.test('operator scheduler checks empty registry, clock faults, missed uploads and two stages of recovery',
+      checkHealth);
     await pool.query("UPDATE operator_sessions SET expires_at=now() WHERE username='officer'");
     assert.equal((await context.get(api + imagePath)).status(), 401);
     assert.equal((await login('Officer')).status(), 200);
@@ -121,6 +126,60 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
     await assert.rejects(webPool.query('SELECT jpeg FROM event_evidence'), { code: '42501' });
     await assert.rejects(webPool.query("UPDATE operator_accounts SET role='Officer'"), { code: '42501' });
   });
+  async function checkHealth() {
+    const original = now;
+    now = new Date('2000-01-01T00:00:00Z');
+    let tick;
+    const stop = startHealthScheduler(reads, (callback, interval) => {
+      assert.equal(interval, 60000);
+      tick = callback;
+      return { unref() {} };
+    });
+    try {
+      await tick();
+      assert.equal((await pool.query('SELECT 1 FROM demo_health_events WHERE checked_at=$1',[now])).rowCount, 0);
+      const get = async () => (await context.get(api + '/deployments/CHECK/DEMO-A')).json();
+      await addNode('CHECK');
+      now = new Date('2026-11-03T07:59:00+08:00');
+      await tick();
+      assert.equal((await get()).health_events[0].contact,'NEVER_SEEN');
+      const at = time => '2026-11-03T' + time + '+08:00';
+      async function pass(time, sample, metadata) {
+        now = new Date(at(time));
+        if (sample) await observe('CHECK',sample,now,metadata);
+        await tick();
+        return get();
+      }
+      const uncertain = await pass('07:59:30',{ ...records[4], q:[...records[4].q,'CLOCK_UNCERTAIN'] });
+      assert.equal(uncertain.deployment.latest,null);
+      assert.equal(uncertain.health_events[0].reading,'UNAVAILABLE');
+      assert.deepEqual(uncertain.health_events[0].details.received_flags,['CAM_FAULT','PROBE_INVALID','CLOCK_UNCERTAIN']);
+      await pass('08:00:00',{ ...records[1],ts:at('08:00:00') });
+      await pass('08:37:30');
+      await pass('09:30:00');
+      const backlog = await pass('09:31:00',{ ...records[0], ts:at('07:45:00') });
+      assert.equal(backlog.deployment.current_condition,null);
+      assert.equal(Date.parse(backlog.health_events[0].measured_at),Date.parse(at('08:00:00')));
+      assert.equal(Date.parse(backlog.health_events[0].last_contact_at),+now);
+      const fresh = await pass('09:32:00',{ ...records[1],id:'fresh',ts:at('09:32:00') },
+        { upload_plan:'EACH',queued_readings:0 });
+      assert.equal(fresh.deployment.current_condition,'NORMAL');
+      assert.deepEqual(fresh.health_events.map(e => [e.contact,e.reading]).reverse(),[
+        ['NEVER_SEEN','UNAVAILABLE'],['ONLINE','UNAVAILABLE'],['ONLINE','FRESH'],['STALE','STALE'],
+        ['OFFLINE','STALE'],['ONLINE','STALE'],['ONLINE','FRESH'],
+      ]);
+      await pass('10:15:00',records[2]);
+      await pass('10:25:00',{ ...records[4],id:'fault' },{upload_plan:'SUSPENDED',queued_readings:2});
+      const resumed = await pass('10:30:00',records[5],{upload_plan:'EACH',queued_readings:0});
+      assert.deepEqual(resumed.health_events.slice(0,3).map(e => [e.contact,e.details.flags,e.details.queued_readings]),[
+        ['ONLINE',[],0],['SUSPENDED',['CAM_FAULT','PROBE_INVALID'],2],['ONLINE',['CAM_FAULT'],null],
+      ]);
+      assert.equal(resumed.deployment.held_alert,'CRITICAL');
+    } finally {
+      await stop();
+      now = original;
+    }
+  }
   await t.test('officer actions are scoped, durable and idempotent under competing writes', async () => {
     const path = api + '/deployments/LOAD-3/DEMO-A';
     const submit = data => context.post(path + '/actions', { data });
@@ -278,6 +337,21 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
           await dialog.waitFor({state:'hidden'});
         }
         if (role === 'Officer' || role === 'Maintenance') {
+          await page.evaluate(() => { location.hash = 'detail/CHECK/DEMO-A'; });
+          const history = page.locator('.health-history');
+          await history.locator('summary').click();
+          for (const text of ['Contact restored · Stale reading','Fresh reading received','Uploads resumed',
+            '2 queued at measurement','Camera fault · Invalid probe reading']) {
+            await history.getByText(text).first().waitFor();
+          }
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          await page.evaluate(() => { location.hash = 'detail/TIME-5/DEMO-A'; });
+          await page.getByText('30 min · batched',{exact:true}).waitFor();
+          assert.equal(await page.getByText('Battery',{exact:true}).locator('..').locator('dd').innerText(),'Unavailable');
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          await page.evaluate(() => { location.hash = 'detail/TIME-8/DEMO-A'; });
+          await page.getByText('Uploads suspended',{exact:true}).waitFor();
+          await page.getByText('Last measured condition · uploads suspended',{exact:true}).waitFor();
           await page.evaluate(() => { location.hash = 'detail/PHOTO/DEMO-A/evidence'; });
           const frame = page.locator('#evidence img');
           await frame.waitFor();

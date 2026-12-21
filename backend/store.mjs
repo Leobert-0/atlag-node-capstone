@@ -10,7 +10,7 @@ export class IngestError extends Error {
 }
 
 // Lock the installation while checking its effective dates, including closed deployments.
-async function storeTelemetry(client, key, record, digest, version) {
+async function storeTelemetry(client, key, record, digest, version, { upload_plan, queued_readings }) {
   const valid = await client.query(
     `SELECT 1 FROM deployments WHERE node_id=$1 AND dep=$2 AND lat=$3 AND lon=$4
        AND ($6 OR (start_at <= $5 AND (end_at IS NULL OR $5 < end_at))) FOR SHARE`,
@@ -23,12 +23,14 @@ async function storeTelemetry(client, key, record, digest, version) {
     if (rows[0]?.version !== version) throw new IngestError(400, 'Revision does not match measurement time');
   }
   const inserted = await client.query(
-    `INSERT INTO observations (node_id, dep, id, measured_at, payload, digest, applied_version)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`, [...key, record.ts, record, digest, version]);
+    `INSERT INTO observations (node_id, dep, id, measured_at, payload, digest, applied_version, upload_plan, queued_readings)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING`,
+    [...key, record.ts, record, digest, version, upload_plan, queued_readings]);
   if (!inserted.rowCount) {
     const same = await client.query(
       `SELECT 1 FROM observations WHERE node_id=$1 AND dep=$2 AND id=$3 AND digest=$4
-       AND applied_version IS NOT DISTINCT FROM $5`, [...key, digest, version]);
+       AND applied_version IS NOT DISTINCT FROM $5 AND upload_plan IS NOT DISTINCT FROM $6
+       AND queued_readings IS NOT DISTINCT FROM $7`, [...key, digest, version, upload_plan, queued_readings]);
     if (!same.rowCount) throw new IngestError(409, 'Record identity already has different content');
   }
 }
@@ -77,11 +79,11 @@ async function storeImage(client, key, image, digest) {
   }
 }
 
-export async function commitPart(pool, key, part, value, digest, version = null) {
+export async function commitPart(pool, key, part, value, digest, version = null, report = {}) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    if (part === 'telemetry') await storeTelemetry(client, key, value, digest, version);
+    if (part === 'telemetry') await storeTelemetry(client, key, value, digest, version, report);
     else await storeEvidence(client, key, part, value, digest);
     await client.query('UPDATE nodes SET last_contact_at=greatest(last_contact_at,clock_timestamp()) WHERE node_id=$1', [key[0]]);
     await client.query('COMMIT');

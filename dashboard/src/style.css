@@ -482,6 +482,7 @@ nav .selected {
   --wash: var(--peach);
 }
 .OFFLINE,
+.SUSPENDED,
 .STALE {
   --tone: #625f5c;
   --wash: var(--neutral);
@@ -728,6 +729,19 @@ figcaption {
 }
 .event time {
   color: var(--muted);
+}
+.health-history {
+  border-top: 1px solid var(--soft);
+  font-size: 0.9rem;
+}
+.health-history summary {
+  padding: 12px 20px;
+  color: var(--link);
+  font-weight: 600;
+}
+.health-history .event {
+  align-items: baseline;
+  row-gap: 4px;
 }
 .admin-controls {
   padding: 0;

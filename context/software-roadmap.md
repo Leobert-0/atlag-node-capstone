@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-02 workstation checks](progress-tracker.md#dynamic-configuration-and-simulation--2026-12-19) are complete. The next software milestone is [SW-03](#sw-03-device-health-and-connectivity).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-03 workstation checks](progress-tracker.md#device-health-and-connectivity--2026-12-20) are complete. The next software milestone is [SW-04](#sw-04-critical-notifications).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -70,9 +70,9 @@ Build items 07, 11, 13 · FR-05–08, FR-16, FR-17, NFR-14
 
 Build items 07, 08, 10, 11 · FR-13, FR-14, NFR-05–07
 
-- [ ] Specify expected upload timing separately from sampling cadence. Replay normal, batched and suspended transmissions without inventing a battery estimate.
-- [ ] Show camera and probe faults, queued readings, reconnection and recovery using only reported facts. Retain contact and health history.
-- [ ] Verify scheduler operation in the signed-in service, including empty, never-seen, stale, offline and uncertain-clock cases.
+- [x] Specify [expected upload timing](../docs/telemetry-contract.md#upload-plans-and-queued-readings) separately from sampling cadence. Replay normal, batched and suspended transmissions without inventing a battery estimate.
+- [x] Show camera and probe faults, queued readings, reconnection and recovery using only reported facts. Retain [contact and health history](../dashboard/src/Detail.jsx).
+- [x] Verify [scheduler operation in the signed-in service](progress-tracker.md#device-health-and-connectivity--2026-12-20), including empty, never-seen, stale, offline and uncertain-clock cases.
 
 **Verify** with [delivery timelines](../contracts/fixtures/delivery.json) that backlog restores contact while the old measurement stays dated. Confirm field power policy and missed-upload thresholds separately.
 

@@ -57,7 +57,9 @@ export function simulationMonitor() {
     const raised = severity.indexOf(result.alert) > severity.indexOf(prior);
     const reason = site.profile === 'camera' && result.usable && raised
       ? (prior ? 'ESCALATION' : 'NEW_ALERT') : undefined;
-    return { ...message, reason, version:revision.version };
+    // This serial replay sends every cycle and starts the next reading only
+    // after acknowledging its predecessor. Catch-up work is not a device queue.
+    return { ...message, reason, version:revision.version, upload_plan:'EACH', queued_readings:0 };
   }
   return { observe, decide };
 }

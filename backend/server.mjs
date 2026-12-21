@@ -12,16 +12,17 @@ if (!DATABASE_URL || !TLS_KEY_FILE || !TLS_CERT_FILE) {
 const pool = new Pool({ connectionString: DATABASE_URL });
 const demoPool = process.env.DEMO_READ_DATABASE_URL
   ? new Pool({ connectionString: process.env.DEMO_READ_DATABASE_URL }) : undefined;
-const stopHealth = demoPool && startHealthScheduler(demoPool);
 const operatorPool = process.env.OPERATOR_DATABASE_URL ? new Pool({ connectionString: process.env.OPERATOR_DATABASE_URL }) : undefined;
-const app = createApp(pool, { demoPool, operatorPool });
+const reads = { demoPool, operatorPool };
+const app = createApp(pool, reads);
+const stopHealth = startHealthScheduler(reads);
 if (operatorPool && process.env.OPERATOR_DASHBOARD_DIR) app.use(express.static(process.env.OPERATOR_DASHBOARD_DIR));
 const server = createServer({
   key: readFileSync(TLS_KEY_FILE), cert: readFileSync(TLS_CERT_FILE), minVersion: 'TLSv1.2',
 }, app);
 server.listen(Number(PORT), '127.0.0.1');
-function stop() {
-  stopHealth?.();
+async function stop() {
+  await stopHealth?.();
   server.close(() => Promise.all([pool.end(), demoPool?.end(), operatorPool?.end()]));
 }
 process.once('SIGTERM', stop);

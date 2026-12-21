@@ -20,11 +20,15 @@ function project(input, now) {
   const age = date => date === null ? null : Math.max(0, (now - date) / 1000);
   const silence = age(site.last_contact_at);
   const ageSeconds = age(site.measured_at);
-  const interval = site.expected_interval_min * 60;
+  const sampleMinutes = site.expected_interval_min;
+  const uploadMinutes = !sampleMinutes || site.upload_plan === 'SUSPENDED' ? null
+    : sampleMinutes * (site.upload_plan === 'BATCH_2' ? 2 : 1);
   let contact = 'UNKNOWN';
   if (silence === null) contact = 'NEVER_SEEN';
-  else if (interval > 0) contact = silence >= 6 * interval ? 'OFFLINE' : silence >= 2.5 * interval ? 'STALE' : 'ONLINE';
-  const reading = ageSeconds === null ? 'UNAVAILABLE' : ageSeconds >= 2.5 * interval ? 'STALE' : 'FRESH';
+  else if (site.upload_plan === 'SUSPENDED') contact = 'SUSPENDED';
+  else if (uploadMinutes) contact = silence >= 6 * uploadMinutes * 60 ? 'OFFLINE'
+    : silence >= 2.5 * uploadMinutes * 60 ? 'STALE' : 'ONLINE';
+  const reading = ageSeconds === null ? 'UNAVAILABLE' : ageSeconds >= 2.5 * sampleMinutes * 60 ? 'STALE' : 'FRESH';
   const current = reading === 'FRESH' && contact === 'ONLINE' ? site.latest.state : null;
   const evidence = evidence_ref ? {
     status: expires_at <= now ? 'EXPIRED' : 'AVAILABLE',
@@ -32,7 +36,7 @@ function project(input, now) {
     record_id: evidence_record_id, captured_at, expires_at, reason: evidence_reason,
     blockage: evidence_blockage, conf: evidence_conf,
   } : { status: site.evidence_status };
-  return { ...site, age_seconds: ageSeconds, contact, reading, current_condition: current,
+  return { ...site, age_seconds: ageSeconds, contact, reading, expected_upload_min: uploadMinutes, current_condition: current,
     held_alert: site.latest?.alert ?? null, open_seconds: age(site.opened_at), evidence };
 }
 
@@ -46,6 +50,9 @@ export async function overview(db, now = new Date(), escalatedOnly = false) {
         site.evidence = { status: 'UNAVAILABLE' };
         delete site.evidence_status;
         delete site.applied_version;
+        delete site.queued_readings;
+        delete site.upload_plan;
+        delete site.expected_upload_min;
         site.last_valid_state = null;
         site.last_valid_at = null;
       }
@@ -55,7 +62,7 @@ export async function overview(db, now = new Date(), escalatedOnly = false) {
     severity.indexOf(a.held_alert) - severity.indexOf(b.held_alert) || a.opened_at - b.opened_at);
   const key = ({ node_id, dep }) => ({ node_id, dep });
   const health = deployments.filter(site => site.contact !== 'ONLINE' || site.reading !== 'FRESH' ||
-    site.latest?.degraded || site.latest?.q.length || site.last_received_flags?.length);
+    site.latest?.degraded || site.latest?.q.length || site.last_received_flags?.length || site.queued_readings > 0);
   return { source: 'SIMULATED', evaluated_at: now, deployments, priority: priority.map(key), health: health.map(key),
     counts: { registered: deployments.length, online: deployments.filter(s => s.contact === 'ONLINE').length,
       open_alerts: priority.length, stale_or_offline: deployments.filter(s => ['STALE','OFFLINE'].includes(s.contact)).length } };
@@ -75,12 +82,16 @@ export async function deploymentDetail(db, node, dep, now) {
       ORDER BY o.measured_at DESC,o.id DESC LIMIT 50) AS samples,
       ARRAY(SELECT jsonb_build_object('id',t.id,'ts',t.measured_at,'alert',t.alert)
       FROM demo_alert_transitions t WHERE (t.node_id,t.dep)=($2,$3) AND t.measured_at <= $1 AND t.received_at <= $1
-      ORDER BY t.measured_at DESC,t.id DESC LIMIT 50) AS transitions
+      ORDER BY t.measured_at DESC,t.id DESC LIMIT 50) AS transitions,
+      ARRAY(SELECT jsonb_build_object('checked_at',h.checked_at,'contact',h.contact,'reading',h.reading,
+          'last_contact_at',h.last_contact_at,'measured_at',h.measured_at,'details',h.details)
+      FROM demo_health_events h WHERE (h.node_id,h.dep)=($2,$3) AND h.checked_at <= $1
+      ORDER BY h.checked_at DESC LIMIT 50) AS health_events
     FROM (${statusSql}) s`, [now, node, dep]);
   if (!rows.length) return null;
-  const { samples, transitions, ...site } = rows[0];
+  const { samples, transitions, health_events, ...site } = rows[0];
   return { source: 'SIMULATED', evaluated_at: now, deployment: project(site, now),
-    samples: samples.reverse(), transitions: transitions.reverse() };
+    samples: samples.reverse(), transitions: transitions.reverse(), health_events };
 }
 
 const historySql = `

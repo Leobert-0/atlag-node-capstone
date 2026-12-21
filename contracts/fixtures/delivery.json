@@ -4,12 +4,15 @@
     "receipts": [
       {
         "id": "000002",
+        "upload_plan": "EACH",
+        "queued_readings": 0,
         "received_at": "2026-11-03T10:00:00+08:00"
       }
     ],
     "as_of": "2026-11-03T10:01:00+08:00",
     "expected": {
       "latest_id": "000002",
+      "expected_upload_min": 15,
       "last_contact_at": "2026-11-03T10:00:00+08:00",
       "contact": "ONLINE",
       "reading": "FRESH"
@@ -44,6 +47,7 @@
       },
       {
         "id": "000002",
+        "queued_readings": 1,
         "received_at": "2026-11-03T11:50:00+08:00"
       }
     ],
@@ -96,5 +100,74 @@
     },
     "node_id": "SIM-01",
     "dep": "DEMO-A"
+  },
+  {
+    "name": "Batched Normal keeps contact while the measurement ages",
+    "node_id": "SIM-01",
+    "dep": "DEMO-A",
+    "receipts": [
+      { "id": "000002", "received_at": "2026-11-03T10:00:00+08:00", "upload_plan": "BATCH_2",
+        "queued_readings": 1, "sample": { "degraded": true, "batt_v": null } }
+    ],
+    "as_of": "2026-11-03T10:37:30+08:00",
+    "expected": {
+      "latest_id": "000002", "last_contact_at": "2026-11-03T10:00:00+08:00",
+      "expected_upload_min": 30, "contact": "ONLINE", "reading": "STALE"
+    }
+  },
+  {
+    "name": "Batched stale boundary after 75 minutes",
+    "node_id": "SIM-01",
+    "dep": "DEMO-A",
+    "receipts": [
+      { "id": "000002", "received_at": "2026-11-03T10:00:00+08:00", "upload_plan": "BATCH_2",
+        "sample": { "degraded": true, "batt_v": null } }
+    ],
+    "as_of": "2026-11-03T11:15:00+08:00",
+    "expected": {
+      "latest_id": "000002", "last_contact_at": "2026-11-03T10:00:00+08:00",
+      "expected_upload_min": 30, "contact": "STALE", "reading": "STALE"
+    }
+  },
+  {
+    "name": "Batched offline boundary after 180 minutes",
+    "node_id": "SIM-01",
+    "dep": "DEMO-A",
+    "receipts": [
+      { "id": "000002", "received_at": "2026-11-03T10:00:00+08:00", "upload_plan": "BATCH_2",
+        "sample": { "degraded": true, "batt_v": null } }
+    ],
+    "as_of": "2026-11-03T13:00:00+08:00",
+    "expected": {
+      "latest_id": "000002", "last_contact_at": "2026-11-03T10:00:00+08:00",
+      "expected_upload_min": 30, "contact": "OFFLINE", "reading": "STALE"
+    }
+  },
+  {
+    "name": "Reported suspension has no upload deadline",
+    "node_id": "SIM-01",
+    "dep": "DEMO-A",
+    "receipts": [
+      { "id": "000004", "received_at": "2026-11-03T10:20:00+08:00", "upload_plan": "SUSPENDED" }
+    ],
+    "as_of": "2026-11-03T11:30:00+08:00",
+    "expected": {
+      "latest_id": "000004", "last_contact_at": "2026-11-03T10:20:00+08:00",
+      "expected_upload_min": null, "contact": "SUSPENDED", "reading": "STALE"
+    }
+  },
+  {
+    "name": "Older suspension cannot replace a resumed upload plan",
+    "node_id": "SIM-01",
+    "dep": "DEMO-A",
+    "receipts": [
+      { "id": "000006", "received_at": "2026-11-03T10:30:00+08:00", "upload_plan": "EACH", "queued_readings": 0 },
+      { "id": "000005", "received_at": "2026-11-03T10:31:00+08:00", "upload_plan": "SUSPENDED", "queued_readings": 2 }
+    ],
+    "as_of": "2026-11-03T10:32:00+08:00",
+    "expected": {
+      "latest_id": "000006", "last_contact_at": "2026-11-03T10:31:00+08:00",
+      "expected_upload_min": 5, "contact": "ONLINE", "reading": "FRESH"
+    }
   }
 ]
