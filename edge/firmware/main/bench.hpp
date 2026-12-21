@@ -2,6 +2,16 @@
 
 #include "monitor.hpp"
 
+// Never populate this buffer from a scene preview.
+struct Pattern {
+    uint8_t jpeg[8192];
+    size_t bytes;
+    bool init_failed;
+};
+int64_t capture_pattern(Pattern& pattern, bool inject_init_failure);
+bool journal_command(char** fields, size_t count);
+bool journal_cycle(atlag::Monitor& monitor, unsigned cycle, int64_t& synthetic_us, int64_t& sleep_us);
+
 // STAMP returns the selected frame's boot-relative driver timestamp, or zero.
 int64_t camera_check(bool preview, bool stamp = false);
 void clock_reply();

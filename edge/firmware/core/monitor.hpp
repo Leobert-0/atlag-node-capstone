@@ -61,6 +61,7 @@ struct Decision {
 class Monitor {
 public:
     explicit Monitor(Settings settings) : cfg(settings) {}
+    Condition held_condition() const { return held; }
     bool set_thresholds(double warning, double critical, double rise, double critical_rise) {
         Settings next = cfg;
         next.warning_pct = warning;

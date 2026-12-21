@@ -129,6 +129,8 @@ The device retains compact bodies in internal flash. A trusted USB-UART relay fo
 
 The [watchdog trial](../edge/firmware/README.md#test-watchdog-recovery) withholds the receipt for Critical record `000004` after the server commits it. The device reports `reset=task_wdt` over USB and must offer the identical pending bytes again. The relay verifies the retry receipt before sending the acknowledgement. The separate volatile SAMPLE history starts fresh. Reset diagnostics stay on USB and do not change the v1 observation or trigger an alert transition.
 
+**0.8.0-bench · USB journal** · The [settings and storage check](../edge/firmware/README.md#test-settings-camera-recovery-and-the-persistent-queue) uses a separate synthetic sequence. Each local row preserves its applied Warning percentage and revision, simulated elapsed seconds, camera result, current condition, held alert and schedule. A saved color-bar JPEG retains its original record and boot-relative frame time after the telemetry receipt. The local row and test receipt formats are confined to USB. The v1 body, device HTTPS settings and SIM-01 replay remain unchanged.
+
 ## Backend read model and dashboard mapping
 
 | Backend projection | Dashboard meaning |
@@ -238,4 +240,4 @@ On the HTTPS ingest service, `GET /v1/nodes/:node/deployments/:dep/settings` req
 
 A simulated device may send `X-Settings-Version` with its telemetry PUT. Use a canonical nonnegative decimal integer up to 2147483647. The version must be effective for this deployment at the trusted measurement time. Reject an invalid version, uncertain clock or a header on another part with HTTP 400. Include the same numeric `applied_version` in the successful receipt and verify it along with the original five acknowledgement fields. The v1 JSON body and its digest remain unchanged. A retry must preserve the reported version, including its absence. Save the original message before sending and finish any pending delivery under the original deployment even after a move.
 
-Administration and signed-in Node Detail pair configured `version` with `applied_version` from the latest trusted observation. History and demo CSV carry the reported revision per record. Viewer responses omit it. A missing report remains unknown, including on legacy observations. It cannot establish version 0 or confirm an edit. Field synchronization, hardware adoption and calibration remain **Open**.
+Administration and signed-in Node Detail pair configured `version` with `applied_version` from the latest trusted observation. History and demo CSV carry the reported revision per record. Viewer responses omit it. A missing report remains unknown, including on legacy observations. It cannot establish version 0 or confirm an edit. The [USB trial](../context/progress-tracker.md#usb-journal-and-recovery) covers local Warning revisions. Authenticated field synchronization, adoption of the complete settings response and calibration remain **Open**.

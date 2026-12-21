@@ -4,6 +4,8 @@ One relocatable ESP32-S3 prototype is planned to report visible blockage and wat
 
 Use the [software roadmap](context/software-roadmap.md) for the 15 planned milestones and the [software handoff](context/progress-tracker.md#software-handoff) for the next task, latest verified change and open decisions.
 
+For board work, follow the [ESP32 roadmap](context/esp32-roadmap.md) from bench checks through field evaluation. The [ESP32 handoff](context/progress-tracker.md#esp32-handoff) identifies the next objective and latest device evidence.
+
 ## Try the physical ESP32-S3
 
 With [bench firmware 0.2.0](edge/firmware/README.md#esp32-s3-bench-firmware) and USB-UART connected, use the development PC's PowerShell from the repository root. Adjust COM5 if Windows reassigns it. Aim at a non-sensitive test target.

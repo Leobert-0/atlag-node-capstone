@@ -41,9 +41,9 @@ const char* reset_reason() {
 
 // Each sleep arms exactly one timer restore. Never resume on an ordinary reset.
 static_assert(std::is_trivially_copyable_v<Monitor>);
-enum class Mode : uint8_t { quick, full, adaptive, auto_quick, auto_full };
+enum class Mode : uint8_t { quick, full, adaptive, auto_quick, auto_full, journal };
 struct Snapshot {
-    int64_t origin_us;
+    int64_t trial_time_us; // RTC origin for AUTO, next synthetic timestamp for RUN.
     uint8_t monitor[sizeof(Monitor)];
     uint8_t cycle; // Zero for the interactive SLEEP command.
     Mode mode;
@@ -60,7 +60,7 @@ uint32_t snapshot_crc() {
 bool sleep_for(int64_t us, uint8_t cycle, Mode mode, int64_t origin_us = 0) {
     if (us <= 0 || esp_sleep_enable_timer_wakeup(us) != ESP_OK) return false;
     std::memcpy(snapshot.monitor, &replay, sizeof replay);
-    snapshot.origin_us = origin_us;
+    snapshot.trial_time_us = origin_us;
     snapshot.cycle = cycle;
     snapshot.mode = mode;
     checksum = snapshot_crc();
@@ -103,13 +103,31 @@ bool cadence(unsigned cycle, Mode mode) {
     return sleep_for(period_s * 1000000LL - active_us - restart_us, cycle + 1, mode);
 }
 
+// Keep the temporary Monitor off the camera/NVS call stack.
+[[gnu::noinline]] void reset_replay() {
+    replay = Monitor(Settings{fixture.reference_cm});
+}
+
+bool run_journal(unsigned cycle, int64_t synthetic_us) {
+    int64_t sleep_us = 0;
+    const bool ok = journal_cycle(replay, cycle, synthetic_us, sleep_us);
+    std::printf("ATLAG STACK free_min_bytes=%u\n", unsigned(uxTaskGetStackHighWaterMark(nullptr)));
+    if (ok && sleep_us > 0) sleep_for(sleep_us, cycle + 1, Mode::journal, synthetic_us);
+    reset_replay();
+    if (!ok || sleep_us > 0) return false;
+    std::puts("ATLAG RUN DONE");
+    std::fflush(stdout);
+    return true;
+}
+
 bool resume_trial() {
     const auto mode = snapshot.mode;
     const auto cycle = snapshot.cycle;
+    if (mode == Mode::journal) return run_journal(cycle, snapshot.trial_time_us);
     if (mode != Mode::auto_quick && mode != Mode::auto_full) {
         return cycle >= 2 && cadence(cycle, mode);
     }
-    int64_t origin = snapshot.origin_us;
+    int64_t origin = snapshot.trial_time_us;
     int64_t sleep_us = 0;
     const bool ok = autonomous_cycle(replay, cycle, mode == Mode::auto_full ? 900 : 8,
                                      origin, sleep_us);
@@ -258,7 +276,10 @@ bool dispatch(char* line) {
         else std::puts("ATLAG ECHO SYNTHETIC PROBE_INVALID");
     } else if (!std::strcmp(cmd, "SAMPLE") || !std::strcmp(cmd, "SAMPLE_US")) {
         return sample(fields, count);
-    } else return queue_command(fields, count);
+    } else if (count == 2 && !std::strcmp(cmd, "RUN") && !std::strcmp(fields[1], "QUICK")) {
+        reset_replay();
+        return run_journal(1, 0);
+    } else return journal_command(fields, count) || queue_command(fields, count);
     return true;
 }
 } // namespace

@@ -7,7 +7,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from bench_usb import command, connect, read_reply
+from bench_usb import command, connect, read_reply, supported
 
 SECOND = 1_000_000
 
@@ -69,10 +69,9 @@ def capture(port, deadline):
 
 def measure(port, full):
     period, sleep_s = (900, 880) if full else (8, 5)
-    status = ("BENCH version=0.5.0-bench ", "BENCH version=0.6.0-bench ", "BENCH version=0.7.0-bench ")
     restart = command(port, "RESTART", timeout=8)
-    require(restart.startswith(status) and "wake=other replay_at_boot=fresh" in restart,
-            "Expected a fresh restart on bench firmware 0.5 through 0.7")
+    require(supported(restart, 5) and "wake=other replay_at_boot=fresh" in restart,
+            "Expected a fresh restart on bench firmware 0.5 through 0.8")
     require(command(port, "RESET DRIFT") == "SYNTHETIC RESET", "Drift mode unavailable")
     origin = now_us() + 300_000
     first = previous = None
@@ -82,7 +81,7 @@ def measure(port, full):
             line = command(port, "SLEEP SYNC" if full else "SLEEP")
             require(line == f"SLEEP timer_s={sleep_s} replay=synthetic", "Sleep was rejected")
             wake = read_reply(port, timeout=period + 45)
-            require(wake.startswith(status) and "wake=timer replay_at_boot=restored" in wake,
+            require(supported(wake, 5) and "wake=timer replay_at_boot=restored" in wake,
                     "Expected timer wake with restored history")
             print(f"cycle={i+1} wake_lead_us={deadline-now_us()}", flush=True)
         stamp, radius = capture(port, deadline)

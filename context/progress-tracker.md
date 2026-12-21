@@ -18,7 +18,23 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 
 At the end of a software session, update the date, active milestone and status, next action, last verified branch and commit or artifact, and unresolved dependencies. Keep prior evidence in the dated log. Record plan changes in the [roadmap history](software-roadmap.md#plan-history).
 
+## ESP32 handoff
+
+Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The ESP and SW handoffs track separate work. Use the [device QA log](#device-qa-log) for board measurements and [Module Status](#module-status) for supporting workstation results.
+
+| Handoff | Current position · 2026-12-21 |
+|---|---|
+| Next · operator needed | [ESP-02 Power interruption recovery](esp32-roadmap.md#esp-02-power-interruption-recovery) · 07/08/11, FR-10 and NFR-06. Withhold the committed Critical receipt and snapshot the three pending records before a supervised power cut. Compare identities and bytes after power returns, confirm fresh history and check duplicate replay. |
+| Then | [ESP-03](esp32-roadmap.md#esp-03-clock-accuracy) · Repeat the long USB clock comparison across cold starts and available supplies. Exact matching remains the default. [ESP-04](esp32-roadmap.md#esp-04-camera-fault-recovery) needs a physical camera disconnection and recovery trial. |
+| Also blocked | [ESP-05](esp32-roadmap.md#esp-05-persistent-image-storage) · Repeat with an eligible JPEG pending across operator-controlled power removal. Resume with the original photo metadata, digest and separate receipts. |
+| Last verified board run | [0.8.0-bench on COM5](#usb-journal-and-recovery) · ESP-01 and ESP-06 verified for USB bench scope. ESP-03–05 have partial evidence. Both queues empty, local Warning setting 50% at revision 6. |
+| Open | Confirm the actual PCB revision and [GPIO assignments](esp32-roadmap.md#esp-07-board-specific-gpio-mapping) before adding peripherals. Field clock tolerance, calibration, authorized images, model, LTE and power measurements remain Open. |
+
+Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
+
 ## Current Status
+
+**ESP-01 and ESP-06 · 2026-12-21** · **Verified** on the [USB bench](#usb-journal-and-recovery). A versioned Warning edit changed the same 60% reading from Warning to Normal. The board ran four accelerated cycles with OV2640 test patterns and simulated inputs, retained one record per cycle and kept its first eligible JPEG until a separate receipt. Operator-controlled power interruption, cold-start timing and physical camera disconnection remain **Open**.
 
 **SW-05 · Items 10, 12 and 13 · 2026-12-20** · **Verified** in the [two-account exercise](#officer-escalation--2026-12-20). An Officer can explicitly share a reviewed Critical alert with a Viewer. The procedure remains **Provisional** and runs only in the opt-in simulation. The default Viewer still uses held Critical as a proxy.
 
@@ -43,7 +59,7 @@ At the end of a software session, update the date, active milestone and status, 
 **Items 07, 08 and 11 · Watchdog recovery · 2026-12-18** · Installed [0.7.0-bench](../edge/firmware/README.md#test-watchdog-recovery). **Verified** two automatic recoveries after a main task stall with three synthetic records pending. The board reported a task watchdog reset after 8.734 and 8.750 s over USB. Both runs retained the Critical record, completed delivery without duplicate effects and returned Undetermined until a fresh baseline supported Normal. See the [device QA log](#device-qa-log).
 
 - **Open · NFR-06 and FR-10** · The eight-second watchdog timeout is **Provisional**. Test physical camera and probe disconnections separately. Repeat the pending-record check across a controlled power interruption with the board powered down and back up by an operator. Keep field telemetry, JPEG durability and LTE recovery separate from USB replay.
-- **Next board-only check · NFR-14** · Verify a versioned Warning threshold on the ESP32-S3 against the same synthetic 30 cm trace used for the [host settings test](../docs/validation-plan.md). Check restart retention and rejection of invalid or older revisions. Field provisioning remains **Open**.
+- **Follow-up · NFR-14** · [Verified local Warning revisions on 2026-12-21](#usb-journal-and-recovery). Field provisioning remains **Open**.
 
 **Items 05 and 07 · Autonomous camera timing · 2026-12-18** · Installed [0.6.0-bench](../edge/firmware/README.md#measure-autonomous-camera-timing). **Verified** three board-scheduled OV2640 pattern captures across timer wakes. The independent USB estimate gave 896.057557 and 898.179984 s for 900 s targets. Both met the **Provisional** ±6 s bench window including USB uncertainty. The [QA log](#device-qa-log) records the board clock separately. Physical water level, UTC synchronization and field accuracy remain **Open**.
 
@@ -123,6 +139,16 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](..
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### ESP32 host controls · 2026-12-21
+
+Supporting [ESP-01–06 USB results](#usb-journal-and-recovery) on Windows, Python 3.12.5, Zig 0.14.1, Node 24.11.1 and npm 11.6.2. From the root, `python edge/firmware/checks/check_rules.py <zig.exe> c++` passed 13/13. `python -m unittest discover -s edge/firmware/checks` passed 9/9 and `python -m unittest discover -s edge/firmware/tools` passed 12/12. `python edge/firmware/checks/build_browser.py <zig.exe> --check` matched. `node --test dashboard/checks/simulator.test.js` passed 4/4 and `npm.cmd --prefix contracts test` passed 31/31. The bounded clock comparison withheld both changes for microsecond times 0, 894004999 and 1800000000 with ±2500 µs per frame. The first midpoint alone would have given Warning.
+
+### ESP32 roadmap baseline · 2026-12-21
+
+**Documentation · Build items 05–11, 13–15** · Recorded [baseline 1.0](esp32-roadmap.md) and the [ESP32 handoff](#esp32-handoff) on `feature/alert-escalation-workflow` at base `7caeab2`. The existing workstation and USB results support individual checks only. No new board measurements or acceptance results.
+
+**Checks** · On Windows with Python 3.12.5, compared the work-order links and section IDs against ESP-01 through ESP-30 in sequence. Confirmed five groups of 7, 6, 6, 6 and 5 objectives. Each has a build and requirement mapping, an open checklist and a verification criterion. Resolved all 84 local links in the roadmap and added documentation lines. Checked the new file for trailing whitespace and ran `git diff --check` on tracked changes. All passed.
 
 ### Officer escalation · 2026-12-20
 
@@ -347,9 +373,9 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-05 | [Exact and provisional ±6 s board replay](../edge/firmware/checks/check_rules.py) with microsecond boundaries, measured wake offsets, ties and missing levels | Trusted time, field matching tolerance, timestamp audit and relocation |
 | FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) on host and board | Confirm sustained-rise observations with physical inputs |
 | FR-07 | [15/5/2-minute bench timing](#device-qa-log), night and power limits on synthetic board traces | Measured night and low-power scheduling, physical battery policy |
-| FR-08 | [ESP32 compact telemetry over USB](../edge/firmware/main/demo_queue.cpp) and [host power gating](../edge/firmware/tools/test_outbox.py) | One record per autonomous cycle, batching and LTE |
-| FR-09 | [Event eligibility and JPEG limits](../edge/firmware/tools/test_outbox.py), [camera preview](../edge/firmware/tools/preview.py) | Capture and eligibility of actual events, size and timing |
-| FR-10 | [Six-record NVS replay after software and watchdog resets](../backend/checks/board.test.mjs) and [database restart after lost reply](../backend/checks/live-workstation.test.mjs) | Field queue, JPEGs, flash capacity, power loss and chronological LTE replay |
+| FR-08 | [Autonomous journal and USB replay](#usb-journal-and-recovery), [host power gating](../edge/firmware/tools/test_outbox.py) | Field telemetry per cycle, batching and LTE |
+| FR-09 | [Stored OV2640 pattern and overflow](#usb-journal-and-recovery), [host event policy](../edge/firmware/tools/test_outbox.py) | Actual event eligibility, delivery, size and timing |
+| FR-10 | [USB replay and separate JPEG receipts across restarts](#usb-journal-and-recovery), [database restart after lost reply](../backend/checks/live-workstation.test.mjs) | Field queue, capacity, power loss and chronological LTE replay |
 | FR-11 | [Synthetic phase integration](../edge/firmware/tools/test_calibrate.py) | Calibrated load and independent charging measurements |
 | FR-12 | [HTTPS ingest and storage rollback](../backend/checks/ingest.test.mjs) | Bench deployment and field credential provisioning |
 | FR-13 | [Phone and desktop views](../dashboard/checks/database-monitoring.js) with dated evidence | Hardware readings and evidence through to display |
@@ -370,11 +396,30 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-11 | [Keyboard and phone workflows](../dashboard/checks/fixture-preview.js), contrast samples and [timer rehearsal](../contracts/evaluation/first-use.test.mjs) | First-time participant answers, elapsed times and complete contrast review |
 | NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs) and [Viewer access limits](../backend/checks/escalation.mjs) | Field deployment and account policy review |
 | NFR-13 | [Image access, hold and purge](../backend/checks/demo-reads.mjs) | Authorized ROI, private review procedures and production retention |
-| NFR-14 | [Audited settings and revision replay](../backend/checks/operator-access.mjs) | Device adoption and physical replacement demonstration |
+| NFR-14 | [Audited settings](../backend/checks/operator-access.mjs) and [local Warning adoption](#usb-journal-and-recovery) | Authenticated field provisioning and physical replacement demonstration |
 | NFR-15 | [Ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) through [monitoring](../dashboard/checks/database-monitoring.js) | **Verified** for simulation. Field scope remains one prototype. |
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log
+
+### USB journal and recovery
+
+**2026-12-21 · Codex · ESP-01–06 · Build items 05, 07, 08, 11, 13 · [FR-01/02/05–10](../docs/validation-plan.md#functional-requirements), [NFR-06/09/14](../docs/validation-plan.md#non-functional-requirements)** · Windows COM5, USB-powered ESP32-S3, OV2640 test pattern, branch `feature/alert-escalation-workflow`, base `7caeab2`. No deployment, model, probe, battery or radio. On arrival 0.7.0-bench reported `reset=brownout` and an empty queue. Cause unknown. This was outside the test and supplies no controlled power-loss evidence.
+
+Verified the prior app against flash and saved `D:\atlag-idf-bench\atlag-0.7.0-bench-cd94f013.bin`. Built from `edge/firmware` with `python D:\atlag-idf-bench\run_idf.py build` using the pinned ESP-IDF 5.5.0 environment. Used esptool 4.14.0 at 460800 baud for `write_flash 0x10000 atlag_bench.bin` and `verify_flash 0x10000 atlag_bench.bin`. Only the application was written. Final readback matched **0.8.0-bench**, 385,040 bytes, SHA-256 `459c4b89d9556dd38a54712efb47aefb5cf915ed11d06306aa60603fc948f9a1`.
+
+**Procedure** · From the repository root with bench Python 3.12.5, pyserial 3.5 and Pillow 12.3.0 ran `python edge/firmware/checks/check_journal.py COM5`. [USB protocol](../edge/firmware/README.md#test-settings-camera-recovery-and-the-persistent-queue) and [assertions](../edge/firmware/checks/check_journal.py). Local output `D:\atlag-idf-bench\v08-journal.log`. Each row used a synthetic 50 cm reference, 3.92 V and Clear at 0.91 where valid. Seconds and levels below are simulated. No scene previews.
+
+- **ESP-01 · Verified on USB** · The [SW-02 reference](#dynamic-configuration-and-simulation--2026-12-19) at 30 cm and seconds 0/900 gave Warning/Warning on revision 4 at 50% (IDs 29–30). Under revision 5 at 65%, the continuing trace gave Normal at 1800/2700/3600 with Warning held twice then cleared. Identical edits did not restart recovery. After software restart, IDs 34–35 at 0/900 gave Undetermined/Normal with no held alert. All five earlier rows matched byte for byte. Ten invalid, stale or conflicting edits were rejected. Eight rows fit, the ninth was refused and the original eight drained in order. Restored 50% as revision 6. Authenticated field configuration and replacement remain Open.
+- **ESP-02 · Watchdog regression only** · Ran `node --test backend/checks/board.test.mjs` with Git OpenSSL, bench Python, `ATLAG_BOARD_PORT=COM5` and `ATLAG_BOARD_WATCHDOG=1`. USB stall to watchdog reboot took 8.750 s. Three pending records, identical 344-byte Critical retry, fresh history, two passes, six unique observations and two transitions in disposable PostgreSQL. Operator power interruption deferred.
+- **ESP-03 · Short USB controls** · Ran `check_board.py COM5` (21/21) and short `check_cadence.py COM5`, `check_sync.py COM5` and `check_autonomous.py COM5` in the same checks directory. Start intervals were 8.015/8.001/8.000 s. PC-assisted frame gaps were 8.000352 ±0.004622 and 7.993123 ±0.004675 s. Autonomous boot-relative driver stamps were 510639 µs on each boot, giving elapsed RTC times of 0/8009348/16010312 µs. Independent USB gaps were 7.998490 ±0.004524 and 7.988251 ±0.004484 s. A separate `check_autonomous.py COM5 --passive` run completed without further host commands after arming, with wake marker gaps of 7.993708 and 7.983884 s. Bounds cover USB transport only. Neither clock produced a 15-minute change. Board replay rejected early, tied, missing and uncertain baselines. [Host controls](#esp32-host-controls--2026-12-21) cover intervals straddling the provisional ±6 s boundary. Exact remains default. Longer timer trials below use earlier builds. Cold starts, supply changes and field accuracy remain Open.
+- **ESP-04 · Injected failure** · ID 37 captured a pattern at boot time 280647 µs. At seconds 900 and 1800 an injected init error withheld class and frame time and reported CAM_FAULT. Steady 12 cm with zero delta stayed Undetermined. At 40 cm the board returned Critical. The next capture at 830119 µs cleared the fault at 12 cm with Normal and held Critical. ID 37 retained its original timestamp. No camera cable was removed.
+- **ESP-05 · Pattern storage** · One image slot with a provisional 8,192-byte software cap. ID 42 stored a 5,562-byte QVGA JPEG at 260637 µs, reason NEW_ALERT, SHA-256 `a653f7b0358799e68dbbf4dccd610119b7a506104bf7a075a63574e1b0daf52f`. ID 43 retained its Critical row with photo status FULL. The original JPEG and metadata matched after a restart and again after all telemetry receipts and a second restart. Premature and incorrect receipts failed. Only the matching local image receipt removed it. This measures a bench slot and local simulated receipts. Power loss, field capacity and server delivery remain Open.
+- **ESP-06 · Verified accelerated cycle** · After one `RUN QUICK` command, four pattern captures and three timer sleeps produced IDs 41–44. At simulated seconds 0/900/1200/1320 the levels 12/30/40/12 cm gave Undetermined, Warning, Critical and Undetermined with Critical held. Rule intervals were 15/5/2/2 min. Real timer targets were 8/8/8 s then stop. USB record gaps were 8.055777/7.960935/8.005122 s. No host command scheduled individual captures. The run returned to command mode and both queues were empty after the tests.
+
+**Development failures and resolution** · The first build overflowed the main task stack before its first autonomous record. Isolated monitor reset and moved staged history out of the nested call stack. The final run reported at least 4,292 free stack bytes across its four checkpoints. A subsequent host timeout left committed rows readable. Recovered and checked pending parts, then fixed the USB reader to retain partial lines across reads. The complete 16-record trial passed on the final binary.
+
+### Earlier USB trials
 
 **2026-12-18 · Codex · Items 07/08/11 · NFR-06, FR-05/06/10** · USB-powered ESP32-S3 on Windows COM5. Verified the saved 0.6.0-bench application against flash. From `edge/firmware` ran `python D:\atlag-idf-bench\run_idf.py build` with ESP-IDF 5.5.0. Used esptool 4.14.0 at 460800 baud for `write_flash 0x10000 atlag_bench.bin` and `verify_flash 0x10000 atlag_bench.bin`. Readback matched 0.7.0-bench, 378,176 bytes, SHA-256 `cd94f013aaa303c62c63e164c9774caf256a3d0baea8394a9a9f5c0b5cf6d722`. Only the application partition was written.
 

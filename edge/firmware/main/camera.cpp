@@ -54,14 +54,16 @@ bool decode(const camera_fb_t& frame) {
     heap_caps_free(cfg.outbuf);
     return ok;
 }
-} // namespace
 
-// CAMERA keeps the pattern in RAM. Only an explicit FRAME requests a scene over USB.
-int64_t camera_check(bool preview, bool stamp) {
+int64_t capture(bool preview, bool stamp, Pattern* pattern, bool inject_init_failure) {
     const auto start = esp_timer_get_time();
     const auto config = bench_camera();
-    const auto err = esp_camera_init(&config);
+    const auto err = inject_init_failure ? ESP_FAIL : esp_camera_init(&config);
     if (err != ESP_OK) {
+        if (pattern) {
+            pattern->init_failed = true;
+            return 0;
+        }
         std::printf("ATLAG CAMERA FAIL init=0x%x\n", unsigned(err));
         return 0;
     }
@@ -84,6 +86,10 @@ int64_t camera_check(bool preview, bool stamp) {
                 frame_us = frame->timestamp.tv_sec * 1000000LL + frame->timestamp.tv_usec;
                 bytes = frame->len;
                 decoded = decode(*frame);
+                if (pattern && !preview && decoded && bytes && bytes <= sizeof pattern->jpeg) {
+                    std::memcpy(pattern->jpeg, frame->buf, bytes);
+                    pattern->bytes = bytes;
+                }
                 if (preview && decoded && bytes > 0 && bytes <= 40000) {
                     jpeg = static_cast<uint8_t*>(heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
                     if (jpeg) std::memcpy(jpeg, frame->buf, bytes);
@@ -95,6 +101,10 @@ int64_t camera_check(bool preview, bool stamp) {
         if (!preview) sensor->set_colorbar(sensor, 0);
     }
     const auto stopped = esp_camera_deinit();
+    if (pattern) {
+        return configured && decoded && pid == 0x26 && stopped == ESP_OK &&
+               start <= frame_us && frame_us <= esp_timer_get_time() ? frame_us : 0;
+    }
     if (stamp) {
         const auto end = esp_timer_get_time();
         if (configured && decoded && pid == 0x26 && stopped == ESP_OK &&
@@ -127,4 +137,15 @@ int64_t camera_check(bool preview, bool stamp) {
                 info ? info->name : "unknown", unsigned(pid), configured, unsigned(bytes),
                 decoded, unsigned(stopped), (esp_timer_get_time() - start) / 1000);
     return 0;
+}
+} // namespace
+
+int64_t camera_check(bool preview, bool stamp) {
+    return capture(preview, stamp, nullptr, false);
+}
+
+int64_t capture_pattern(Pattern& pattern, bool inject_init_failure) {
+    pattern.bytes = 0;
+    pattern.init_failed = false;
+    return capture(false, false, &pattern, inject_init_failure);
 }

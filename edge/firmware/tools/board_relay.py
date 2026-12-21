@@ -8,7 +8,7 @@ import ssl
 import sys
 import time
 
-from bench_usb import command, connect, read_reply
+from bench_usb import command, connect, read_reply, supported
 
 
 def require(ok, reason):
@@ -28,7 +28,7 @@ def check_watchdog(device):
     require(command(device, "STALL WATCHDOG") == "STALL WATCHDOG", "Stall rejected")
     boot = read_reply(device, timeout=22)
     elapsed = time.monotonic() - start
-    require(boot.startswith("BENCH version=0.7.0-bench ") and
+    require(supported(boot, 7) and
             "reset=task_wdt wdt_ms=8000 wake=other replay_at_boot=fresh" in boot,
             "Expected automatic task watchdog recovery with fresh history")
     require(command(device, "STATUS") == boot, "Reset cause changed after boot")
@@ -68,8 +68,8 @@ def relay(name, port, certificate):
 
     with connect(name) as device:
         if watchdog:
-            require(command(device, "STATUS").startswith("BENCH version=0.7.0-bench "),
-                    "Watchdog check requires 0.7.0-bench")
+            require(supported(command(device, "STATUS"), 7),
+                    "Watchdog check requires bench firmware 0.7 or 0.8")
         # A prior process may have stopped mid-batch. Drain that suffix first.
         # A fresh complete replay then fills the new, empty database idempotently.
         for attempt in range(2):

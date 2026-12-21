@@ -4,6 +4,8 @@ This is the planned order for one repository. Item numbers also appear in the [p
 
 For software work, follow the [software roadmap](software-roadmap.md) and resume from the [software handoff](progress-tracker.md#software-handoff). Each SW milestone maps to the original build items below.
 
+For ESP32-S3 work, follow the [ESP32 roadmap](esp32-roadmap.md) and resume from the [ESP32 handoff](progress-tracker.md#esp32-handoff). ESP-01 through ESP-30 break down edge, integration and evaluation work across phases 2, 3 and 5.
+
 ---
 
 ## Core Principle
