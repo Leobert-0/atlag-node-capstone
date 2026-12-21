@@ -49,7 +49,7 @@ async function* csvExport(pool, filter, now) {
   }
 }
 
-export function demoReads(pool, clock = () => new Date(), { authenticated = false } = {}) {
+export function demoReads(pool, clock = () => new Date(), { authenticated = false, provisionToken } = {}) {
   const router = express.Router();
   const allow = (...roles) => authenticated ? authorize(...roles) : (req, res, next) => next();
   router.use((req, res, next) => {
@@ -59,7 +59,7 @@ export function demoReads(pool, clock = () => new Date(), { authenticated = fals
   router.get('/overview', allow('Officer','Viewer'), async (req, res) =>
     res.json(await overview(pool, clock(), req.operator?.role === 'Viewer')));
   if (authenticated) {
-    router.use(operatorActions(pool, clock));
+    router.use(operatorActions(pool, clock, provisionToken));
     router.get('/maintenance', allow('Officer','Maintenance'), async (req, res) => res.json(await overview(pool, clock())));
     router.get('/evidence/:ref', allow('Officer','Maintenance'), async (req, res) => {
       const { ref } = req.params;

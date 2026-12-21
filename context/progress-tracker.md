@@ -10,15 +10,17 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 
 | Handoff | Current position · 2026-12-19 |
 |---|---|
-| Next · planned | [SW-02 Dynamic configuration and simulation](software-roadmap.md#sw-02-dynamic-configuration-and-simulation) · Build items 07, 11, 13 · FR-05–08/16/17, NFR-14 |
-| First action | Extend the [settings replay](../backend/checks/operator-access.mjs) to the [simulated producer](../backend/simulation-feed.mjs). Retrieve and validate revisions, report the applied revision separately and exercise 30 cm against a 50 cm reference with Warning at 50% then 65%. |
-| Last verified software | [SW-01 Evidence upload status](#evidence-upload-status--2026-12-19) · `feature/evidence-upload-status` · [workstation checks](../backend/checks/alert-display.test.mjs) |
-| Open | Device status reporting, terminal failure policy, LTE traffic and field delivery. The workstation can continue with SW-02 using synthetic inputs. |
+| Next · planned | [SW-03 Device health and connectivity](software-roadmap.md#sw-03-device-health-and-connectivity) · Build items 07, 08, 10, 11 · FR-13/14, NFR-05–07 |
+| First action | Extend the [delivery timelines](../contracts/fixtures/delivery.json) to distinguish sample intervals from expected uploads for normal, batched and suspended transmission. Check how the signed-in scheduler handles backlog and fresh recovery. |
+| Last verified software | [SW-02 Dynamic configuration and simulation](#dynamic-configuration-and-simulation--2026-12-19) · `feature/dynamic-device-configuration` · [workstation checks](../backend/checks/live-workstation.test.mjs) |
+| Open | Board adoption, calibration, physical power policy, LTE timing and field delivery. Continue with synthetic data for SW-03. |
 | Parallel work | [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management) can use synthetic inputs while site authorization and collection terms remain Open. |
 
 At the end of a software session, update the date, active milestone and status, next action, last verified branch and commit or artifact, and unresolved dependencies. Keep prior evidence in the dated log. Record plan changes in the [roadmap history](software-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-02 · Items 07, 11 and 13 · 2026-12-19** · **Verified** in the [persistent simulation](../backend/README.md#continuous-workstation-simulation). The portable rules use the effective settings for each sample. Administration and Node Detail show the configured and reported revisions separately. A move starts new rule history while pending readings remain with the original installation. See [test results](#dynamic-configuration-and-simulation--2026-12-19).
 
 **SW-01 · Items 02, 08–11 · 2026-12-19** · **Verified** in software. An optional [evidence report](../docs/telemetry-contract.md#evidence-upload-status) distinguishes planned, failed and intentionally omitted photos. A missing legacy reference alone leaves intent unknown. [Workstation results](#evidence-upload-status--2026-12-19) cover late success, duplicate receipts, restart, expiry and role restrictions.
 
@@ -115,6 +117,23 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](..
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Dynamic configuration and simulation · 2026-12-19
+
+**SW-02 · 07, 11 and 13 · FR-05–08/16/17 and NFR-14 preparation** · Codex on Windows, branch `feature/dynamic-device-configuration` after [15fbf25](https://github.com/Leobert-0/atlag-node-capstone/commit/15fbf25). Synthetic inputs only. The [simulated producer](../backend/simulation-feed.mjs) requests [settings](../docs/telemetry-contract.md#signed-in-actions-and-settings) over authenticated loopback HTTPS. The [monitor adapter](../backend/simulation-monitor.mjs) runs the shared C++ rules. [Migration 008](../backend/migrations/008_applied_settings.sql) preserves reported revisions separately from configuration history.
+
+| Procedure | Verified workstation result |
+|---|---|
+| `npm.cmd --prefix backend test` with Git OpenSSL, `ATLAG_ZIG` pointing to Zig 0.14.1, `ATLAG_BROWSER_CHECK=1` and no board port | 33 passed, USB test skipped. Edge covered signed-in desktop and phone layouts, configured and unreported settings, reported version 0, role restrictions and evidence recovery. |
+| `node --test backend/checks/live-workstation.test.mjs` with Git OpenSSL | Six passed including the additional upgrade case. The [replay](../backend/checks/live-workstation.test.mjs) preserved a legacy record after a lost receipt and left independent credentials unchanged. Older, conflicting and invalid settings were rejected. |
+| `python edge/firmware/checks/build_browser.py <zig.exe>` then repeat with `--check` | Rebuilt the WebAssembly adapter with Zig 0.14.1. The byte comparison passed. |
+| `python edge/firmware/checks/check_rules.py <zig.exe> c++`, `node --test dashboard/checks/simulator.test.js`, `npm.cmd --prefix contracts test`, `npm.cmd --prefix dashboard run build` | 13 portable rule checks, three simulator checks, 26 contract checks and the dashboard build passed. |
+
+With two Clear samples at 0 and 900 seconds, 30 cm against 50 cm gave 60%. The second decision was Warning at a 50% Warning threshold and Normal at 65%. In a separate continuous run, the configured revision changed to 1 while the latest reading still reported 0. Backlog retained version 0. New measurements applied version 1. The measured state reached Normal while the held Warning remained in recovery.
+
+An interrupted reading from deployment A survived another edit, relocation and a PostgreSQL restart with its original ID, timestamp and revision. Deployment B started at 40% using a 75 cm reference with no earlier baseline or held alert. Its next steady reading was Normal. History retained both installations and the two threshold edits remained in the audit log.
+
+**Provisional** · Newly registered or moved simulated nodes use a steady 30 cm input. A threshold-only change preserves water history and the held alert and restarts the recovery timer. **Open** · Device synchronization, calibration, physical module replacement and field timing require separate evidence. No board was connected for these checks.
 
 ### Evidence upload status · 2026-12-19
 

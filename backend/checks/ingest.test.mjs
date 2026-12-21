@@ -33,7 +33,7 @@ before(async () => {
     GRANT SELECT, UPDATE(last_contact_at) ON nodes TO fixture_ingest;
     GRANT SELECT, UPDATE(site) ON deployments TO fixture_ingest;
     GRANT SELECT, INSERT ON observations,evidence_reports TO fixture_ingest;
-    GRANT SELECT ON simulation_settings TO fixture_ingest;
+    GRANT SELECT ON simulation_settings,simulation_revisions TO fixture_ingest;
     GRANT SELECT(node_id,dep,id,captured_at,reason,digest), INSERT ON event_evidence TO fixture_ingest`);
   ingestPool = new Pool({ ...pool.options, password: pool.options.password,
     options: '-c role=fixture_ingest' });
@@ -178,4 +178,27 @@ test('ten simulated identities and a relocation isolate late records and alert t
 test('synthetic read service on the ingested database', async t => {
   await checkDemoReads(t, { pool, put, tokens, listen, ingestPool, ingestServer: api, directory: dir,
     tls: { cert: ca, key: await readFile(join(dir, 'key.pem')), minVersion: 'TLSv1.2' } });
+});
+
+test('only a trusted measurement can confirm its effective settings revision', async () => {
+  const node = 'CONFIG';
+  tokens[node] = randomBytes(32).toString('base64url');
+  await registerDemo(pool,node,tokens[node]);
+  const before = { ...records[0], node_id:node };
+  const current = { ...records[1], node_id:node };
+  await pool.query('INSERT INTO site_thresholds VALUES ($1,$2,1,$3,65,80,1,2)', [node,current.dep,current.ts]);
+  const send = (record, version) => put(record, { headers:{ 'X-Settings-Version':version } });
+  for (const version of ['-1','01','1.0','2147483648','2','0']) {
+    assert.equal((await send(current,version)).status,400);
+  }
+  assert.equal((await send({ ...current, q:['CLOCK_UNCERTAIN'] },1)).status,400);
+  assert.equal((await send(before,1)).status,400);
+  const accepted = await send(current,1);
+  assert.equal(accepted.status,200);
+  assert.equal(accepted.body.applied_version,1);
+  assert.deepEqual(await send(current,1),accepted);
+  assert.equal((await put(current)).status,409);
+  assert.equal((await send(before,0)).body.applied_version,0);
+  const { rows } = await pool.query('SELECT applied_version FROM observations WHERE node_id=$1 ORDER BY measured_at',[node]);
+  assert.deepEqual(rows.map(row => row.applied_version),[0,1]);
 });

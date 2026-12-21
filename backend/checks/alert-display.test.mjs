@@ -86,7 +86,7 @@ async function setup(t, profile = 'fault') {
     // this wait in the display target, separately from the request duration.
     if (delayMs) await delay(delayMs);
     const held = performance.now() - start;
-    await deliverReading(connection, { record, reason });
+    await deliverReading(connection, { record, reason, version:0 });
     const ack = performance.now() - start;
     const { rows: [stored] } = await db.pool.query(
       'SELECT payload,received_at FROM observations WHERE (node_id,dep,id)=($1,$2,$3)', [node, record.dep, record.id]);
@@ -137,6 +137,7 @@ test('NFR-04 workstation replay from firmware decision to signed-in dashboard', 
   const strip = phone.locator('.state-strip');
   await desktop.getByText('No open drainage alerts.', { exact: true }).waitFor();
   await strip.getByText('Normal', { exact: true }).waitFor();
+  await phone.getByText('Latest reading used revision 0').waitFor();
   for (const [i, label] of [[2, 'Warning'], [3, 'Critical']]) {
     const { record, start, calculated, received, ack } = await send(i);
     const [overviewMs, detailMs] = await Promise.all([

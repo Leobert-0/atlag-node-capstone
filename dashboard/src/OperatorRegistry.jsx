@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { PageTitle, Panel, Time } from "./ui";
+import { AppliedRevision, PageTitle, Panel, Time } from "./ui";
 import { roles } from "./data";
 import { useDemoRead, apiBase } from "./useDemoRead";
 import { operatorWrite } from "./operatorWrite";
@@ -57,11 +57,10 @@ function Settings({ site, save }) {
   }
   return <form className="admin-form" onSubmit={submit}>
     <p className="full">Registered location · {site.lat}, {site.lon}</p>
-    <small className="full">Provisional thresholds · Revision {site.version} · Effective <Time value={site.effective_at} /></small>
-    {site.config_revision === "replay-v1" && <p className="full">
-      {site.version === 0 ? "Changing thresholds or relocating this node stops its recorded simulation. Earlier readings stay in History."
-        : "Recorded simulation stopped. These thresholds need a new source of readings."}
-    </p>}
+    <small className="full">Provisional thresholds · Configured revision {site.version} · Effective <Time value={site.effective_at} />
+      <br /><AppliedRevision version={site.version} applied={site.applied_version} />
+      {site.measured_at && <> · <Time value={site.measured_at} /></>}
+    </small>
     {levels.map(([name,label]) => <label key={name}>{label}
       <input name={name} type="number" step="any" min="0" required defaultValue={site[name]} />
     </label>)}
@@ -122,6 +121,7 @@ export function OperatorRegistry() {
       : !result.data ? <p role="status">Loading registry…</p>
       : <fieldset className="admin-controls" disabled={busy}>
         <Panel title="Registered deployments">
+          <button type="button" onClick={result.retry}>Refresh registry</button>
           <label className="site-picker">Active installation
             <select value={node} onChange={event => setNode(event.target.value)}>
               <option value="">Register a new node</option>

@@ -303,7 +303,7 @@ export async function checkDemoReads(t, { pool, put, tokens, tls, listen, ingest
       assert.equal(site.latest.id, record.id);
       const history = (await get('/v1/demo/history?node=UPLOAD')).json().observations;
       assert.equal(history[0].evidence_status, status);
-      assert.ok((await get('/v1/demo/history.csv?node=UPLOAD')).body.trimEnd().endsWith('"' + status + '"'));
+      assert.ok((await get('/v1/demo/history.csv?node=UPLOAD')).body.trimEnd().endsWith('"' + status + '",'));
     };
     assert.equal((await report(reports.expected)).status, 424);
     const telemetry = JSON.stringify(record).padEnd(512);

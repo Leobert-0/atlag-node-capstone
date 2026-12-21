@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-01 workstation checks](progress-tracker.md#evidence-upload-status--2026-12-19) are complete. The next software milestone is [SW-02](#sw-02-dynamic-configuration-and-simulation).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-02 workstation checks](progress-tracker.md#dynamic-configuration-and-simulation--2026-12-19) are complete. The next software milestone is [SW-03](#sw-03-device-health-and-connectivity).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -60,9 +60,9 @@ The [workstation profile](../docs/telemetry-contract.md#evidence-upload-status) 
 Build items 07, 11, 13 · FR-05–08, FR-16, FR-17, NFR-14
 
 - [x] Verify [versioned settings and host rule replay](../backend/checks/operator-access.mjs) for a 30 cm level against a 50 cm reference.
-- [ ] Let simulated devices retrieve [settings](../docs/telemetry-contract.md#signed-in-actions-and-settings), validate revisions and report the applied revision separately from the configured revision. Keep the portable device rule engine responsible for decisions.
-- [ ] Continue the [workstation simulation](../backend/README.md#continuous-workstation-simulation) after a settings change. Support newly registered simulated nodes and relocation with fresh history and the new site's calibration.
-- [ ] Preserve earlier observations, configuration history and pending record identities. Test invalid or older revisions and restart.
+- [x] Let simulated devices retrieve [settings](../docs/telemetry-contract.md#signed-in-actions-and-settings), validate revisions and report the applied revision separately from the configured revision. Keep the portable device rule engine responsible for decisions.
+- [x] Continue the [workstation simulation](../backend/README.md#continuous-workstation-simulation) after a settings change. Support newly registered simulated nodes and relocation with fresh history and the new site's calibration.
+- [x] Preserve earlier observations, configuration history and pending record identities. Test invalid or older revisions and restart.
 
 **Verify** that the second steady reading changes from Warning to Normal when the Warning threshold changes from 50% to 65%. A relocated node cannot reuse the previous deployment's water baseline.
 

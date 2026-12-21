@@ -108,7 +108,8 @@ try {
   const clock = live ? () => new Date() : () => new Date(timeOrigin + Date.now() - started);
   const app = express();
   if (signedIn) {
-    app.use('/v1/operator', operatorAuth(reader), demoReads(reader, clock, { authenticated: true }));
+    app.use('/v1/operator', operatorAuth(reader), demoReads(reader, clock,
+      { authenticated: true, provisionToken: simulation?.provisionToken }));
     app.get('/evidence-demo.jpg', (req, res) => res.sendStatus(404));
   } else app.use('/v1/demo', demoReads(reader, clock));
   app.use(express.static(web));

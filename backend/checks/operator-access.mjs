@@ -196,6 +196,8 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
     assert.equal((await context.get(settings.replace('TEST13','PHOTO'),device)).status(), 401);
     const initial = await (await context.get(settings,device)).json();
     assert.equal(initial.warning_pct, 50);
+    assert.equal((await context.get(settings + '?at=invalid',device)).status(),400);
+    assert.equal((await context.get(settings + '?at=2026-11-01T00:00:00Z',device)).status(),404);
     const change = { version:0, warning_pct:65, critical_pct:80, warning_rise_cm:1, critical_rise_cm:2 };
     const route = 'deployments/TEST13/FIRST/thresholds';
     assert.equal((await post(route,{...change,critical_pct:40})).status(), 400);
@@ -282,6 +284,7 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
           assert.ok(await frame.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
           if (role === 'Officer') {
             await page.getByText(/Current guides .*Warning 50%/).waitFor();
+            await page.getByText('Applied revision unreported').waitFor();
             await page.getByLabel('Officer note').fill('Initial review');
             await page.getByRole('button', { name:'Acknowledge alert' }).click();
             await page.getByText('officer acknowledged', {exact:true}).waitFor();
@@ -329,6 +332,8 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
           await page.reload();
           await page.getByLabel('Active installation').selectOption('PHOTO');
           assert.equal(await page.getByLabel('Warning level (%)').inputValue(),'57');
+          await page.getByText(/Configured revision 1/).waitFor();
+          await page.getByText('Applied revision unreported').waitFor();
           await page.getByLabel('New username').fill('new.viewer');
           await page.getByLabel('Initial password').fill(randomBytes(24).toString('hex'));
           await page.getByRole('button',{name:'Create account'}).click();
