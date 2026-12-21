@@ -10,15 +10,17 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 
 | Handoff | Current position · 2026-12-20 |
 |---|---|
-| Active · blocked on real delivery | [SW-04 Critical notifications](software-roadmap.md#sw-04-critical-notifications) · Build items 10, 11, 13 · FR-15/16, NFR-04, NFR-12. Confirm recipients and channel before provider integration and an authorized delivery test. |
-| Next · SW-05 | [Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Confirm who can escalate, Viewer visibility and when a new review is required. Use synthetic role and event cases while those decisions are Open. |
-| Last verified software | [SW-04 simulation](#critical-notifications--2026-12-20) · `feature/critical-alert-notifications` · [restart and delivery checks](../backend/checks/critical-notifications.test.mjs) |
-| Open | Notification and escalation decisions above, board support for delivery reports, field power policy, missed-upload limits, LTE timing and availability. |
+| Active · blocked on policy | [SW-05 Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Build items 10, 12, 13 · FR-15/16, NFR-04, NFR-12. Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
+| Next · SW-06 | [Accounts and access](software-roadmap.md#sw-06-accounts-and-access) · Review existing account audit coverage. Test competing account edits, revoked sessions and direct requests with synthetic accounts. Confirm recovery authority and provisioning before enabling recovery. |
+| Last verified software | [SW-05 simulation](#officer-escalation--2026-12-20) · `feature/alert-escalation-workflow` · [role and escalation checks](../backend/checks/escalation.mjs) |
+| Open | [SW-04](software-roadmap.md#sw-04-critical-notifications) needs approved recipients and a channel before integration and an authorized delivery test. Board delivery reports, field power policy, missed-upload limits, LTE timing and availability remain Open. |
 | Parallel work | [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management) can use synthetic inputs while site authorization and collection terms remain Open. |
 
 At the end of a software session, update the date, active milestone and status, next action, last verified branch and commit or artifact, and unresolved dependencies. Keep prior evidence in the dated log. Record plan changes in the [roadmap history](software-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-05 · Items 10, 12 and 13 · 2026-12-20** · **Verified** in the [two-account exercise](#officer-escalation--2026-12-20). An Officer can explicitly share a reviewed Critical alert with a Viewer. The procedure remains **Provisional** and runs only in the opt-in simulation. The default Viewer still uses held Critical as a proxy.
 
 **SW-04 · Items 10, 11 and 13 · 2026-12-20** · **Verified** in [workstation simulation](#critical-notifications--2026-12-20). Officers can inspect delivery attempts for a held Critical alert in Node Detail. Real delivery is disabled pending approval of recipients and channel.
 
@@ -121,6 +123,22 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](..
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Officer escalation · 2026-12-20
+
+**SW-05 · 10, 12 and 13 · FR-15/16 and NFR-04/12 preparation** · Codex on Windows, branch `feature/alert-escalation-workflow` after `3833750`. [Migration 011](../backend/migrations/011_simulated_escalation.sql) extends the Officer audit with a separate escalation linked to the held transition and reviewed record. The [opt-in exercise](../backend/README.md#rehearse-officer-escalation) models Table 2.24's escalated Critical workflow. The existing default uses held Critical as a proxy.
+
+| Procedure | Verified workstation result |
+|---|---|
+| `node --test backend/checks/ingest.test.mjs` with Git OpenSSL and Zig 0.14.1 | 25 passed. [Role checks](../backend/checks/escalation.mjs) denied non-Officers, stale and changed records, a Warning review for a Critical, and escalation in the default service. Competing requests left one escalation. Retrying the winning UUID returned the same entry. Officer history preserved the reason and a separate response note. |
+| Replay a probe fault, release, new Critical, earlier Critical, late release and retirement for simulated ESC / DEMO-A | The Viewer saw the reviewed observation and subsequent held Critical fault across two pages. Reopening required a new acknowledgement and sharing decision. Earlier backfill stayed private and could not cause duplicate sharing. A late release removed later readings from scope. Retirement removed the site from Overview and preserved three authorized history records. |
+| `node backend/workstation-demo.mjs --escalation` with two disposable accounts and separate sessions | After the simulated notification and Officer acknowledgement the Viewer count was zero. Sharing SIM-01 / DEMO-A showed one active site, Canal inlet, and only record 000004 in Viewer history. Private actions stayed hidden. |
+| `npm.cmd --prefix backend test` with Git OpenSSL, `ATLAG_ZIG` set to Zig 0.14.1, `ATLAG_BROWSER_CHECK=1`, no board port | 45 passed, physical USB skipped. Node 24.11.1, npm 11.6.2, PostgreSQL 18.7, Edge 159.0.4402.72. The [browser check](../backend/checks/alert-display.test.mjs) covered cancellation, confirmation, reload and a subsequent probe fault with a 390 px Officer view and 1440 px Viewer view. The default Critical timing replay took at most 14.763 s connected and 30.139 s with the 18 s injected delay. Both exclude manual escalation. |
+| `npm.cmd --prefix contracts test`, `node --test dashboard/checks/simulator.test.js`, `npm.cmd --prefix dashboard run build` | 31 contract and four simulator checks passed. Vite 8.4.2 built the dashboard. |
+
+**Provisional** · An Officer acknowledges the Critical transition, reviews a fresh Critical observation and records a private reason. [Viewer scope](../docs/telemetry-contract.md#simulated-officer-escalation) starts at the reviewed record and ends when the device releases Critical. Officers retain dispatch authority. The exercise sends no external messages.
+
+**Open** · Confirm escalation authority, the acknowledgement prerequisite, Viewer scope and review triggers. Apply agreed rules and repeat the role tests before operational use. No field authorization, human response time or LTE performance was established.
 
 ### Critical notifications · 2026-12-20
 
@@ -337,7 +355,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-13 | [Phone and desktop views](../dashboard/checks/database-monitoring.js) with dated evidence | Hardware readings and evidence through to display |
 | FR-14 | [Contact thresholds and backlog recovery](../backend/checks/demo-reads.mjs) and [signed-in scheduler](#device-health-and-connectivity--2026-12-20) | Physical outage, batching, suspension and reconnect |
 | FR-15 | [Ranking and relocation](../backend/checks/demo-reads.mjs), [officer audit](../backend/checks/operator-access.mjs) and [simulated notifications](#critical-notifications--2026-12-20) | Authorized delivery, real alert review and escalation procedure |
-| FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions and review policy |
+| FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs), [simulated escalation](#officer-escalation--2026-12-20) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions and review policy |
 | FR-17 | [Filtered archive, paging and CSV](../dashboard/checks/database-history.js) and [persisted actions](../backend/checks/operator-access.mjs) | Approved signed-in export roles and field audit review |
 | NFR-01 | [Held-out scoring arithmetic](../edge/ml/test_manifest.py) | Authorized originals, actual accuracy and severe recall |
 | NFR-02 | [Timing comparison](../docs/chapter-3-comparison.md) prepared | ESP32 inference distribution, model size and peak memory |
@@ -350,7 +368,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-09 | [Body sizes and monthly projections](../docs/chapter-3-comparison.md) | Actual device payloads and total modem traffic |
 | NFR-10 | [Enclosure procedure](../docs/validation-plan.md#non-functional-requirements) specified | Assembly inspection, temperature and ingress evidence |
 | NFR-11 | [Keyboard and phone workflows](../dashboard/checks/fixture-preview.js), contrast samples and [timer rehearsal](../contracts/evaluation/first-use.test.mjs) | First-time participant answers, elapsed times and complete contrast review |
-| NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs) | Field deployment and account policy review |
+| NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs) and [Viewer access limits](../backend/checks/escalation.mjs) | Field deployment and account policy review |
 | NFR-13 | [Image access, hold and purge](../backend/checks/demo-reads.mjs) | Authorized ROI, private review procedures and production retention |
 | NFR-14 | [Audited settings and revision replay](../backend/checks/operator-access.mjs) | Device adoption and physical replacement demonstration |
 | NFR-15 | [Ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) through [monitoring](../dashboard/checks/database-monitoring.js) | **Verified** for simulation. Field scope remains one prototype. |

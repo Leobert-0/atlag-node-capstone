@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-04 simulation](progress-tracker.md#critical-notifications--2026-12-20) is verified. Real delivery awaits approved recipients and a channel. Next, confirm the [SW-05 escalation and review rules](#sw-05-escalation-and-officer-workflow).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-05 simulation](progress-tracker.md#officer-escalation--2026-12-20) is verified. Escalation policy and real notification delivery remain Open. Next independent work is [SW-06 accounts and access](#sw-06-accounts-and-access).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -93,8 +93,9 @@ Build items 10, 11, 13 · FR-15, FR-16, NFR-04, NFR-12 · [Notification decision
 Build items 10, 12, 13 · FR-15, FR-16, NFR-04, NFR-12
 
 - [x] Verify audited acknowledgements, separate notes and concurrent retries with [synthetic accounts](../backend/checks/operator-access.mjs).
-- [ ] Confirm who may escalate, what the Viewer may see and when a fresh review is required. The [current simulation](../docs/telemetry-contract.md#signed-in-operator-api) uses held Critical as a proxy.
-- [ ] Record escalation actor, time, deployment, triggering observation and response history. Apply confirmed access rules to lists, detail, history and direct requests.
+- [x] Rehearse [simulated Officer escalation](../docs/telemetry-contract.md#simulated-officer-escalation) with a private reason and follow-up notes. Verify the actor, time, deployment, reviewed observation, concurrency and Viewer access in the [workstation checks](progress-tracker.md#officer-escalation--2026-12-20).
+- [ ] Confirm who may escalate, what the Viewer may see and when a fresh review is required. The default simulation uses held Critical as a proxy. The separate exercise requires explicit sharing.
+- [ ] Apply the confirmed rules to the escalation audit, response history, lists, detail, history and direct requests. Repeat the role checks against the agreed policy.
 
 **Verify** that competing updates preserve one audit trail. Acknowledgement, notification and formal escalation leave the measured condition, held alert and recovery timer intact. Personnel retain dispatch authority.
 

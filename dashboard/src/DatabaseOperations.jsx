@@ -57,6 +57,8 @@ function MonitoringView({ data, page, role, back }) {
   if (page === "detail") {
     const site = { ...asSite(data.deployment), records: data.samples, transitions: data.transitions,
       healthEvents: data.health_events, notifications: data.notifications,
+      simulateEscalation: data.escalation_simulation, sharedWithViewer: data.shared_with_viewer,
+      currentCondition: data.deployment.current_condition,
       actions: data.actions, settings: data.settings, appliedVersion: data.deployment.applied_version };
     return <Detail site={site} role={role} now={data.evaluated_at} back={back} database />;
   }
@@ -65,5 +67,6 @@ function MonitoringView({ data, page, role, back }) {
   const alerts = resolve(data.priority);
   if (page === "maintenance") return <Maintenance sites={sites} alerts={alerts}
     missed={resolve(data.health).filter(s => !s.latest?.alert)} now={data.evaluated_at} />;
-  return <Overview sites={sites} alerts={alerts} counts={data.counts} now={data.evaluated_at} role={role} />;
+  return <Overview sites={sites} alerts={alerts} counts={data.counts} now={data.evaluated_at}
+    role={role} viewerScope={data.viewer_scope} />;
 }

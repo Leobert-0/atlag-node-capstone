@@ -57,7 +57,7 @@ function evidence(req) {
   return { capturedAt, reason, bytes };
 }
 
-export function createApp(pool, { demoPool, operatorPool, clock, provisionToken } = {}) {
+export function createApp(pool, { demoPool, operatorPool, clock, provisionToken, simulateEscalation } = {}) {
   if (operatorPool && demoPool) throw new Error('Choose either signed-in operator reads or the public fixture preview');
   const app = express();
   app.disable('x-powered-by');
@@ -102,7 +102,8 @@ export function createApp(pool, { demoPool, operatorPool, clock, provisionToken 
     res.set('Cache-Control', 'no-store').json(rows[0]);
   });
   if (demoPool) app.use('/v1/demo', demoReads(demoPool, clock));
-  if (operatorPool) app.use('/v1/operator', operatorAuth(operatorPool), demoReads(operatorPool, clock, { authenticated: true, provisionToken }));
+  if (operatorPool) app.use('/v1/operator', operatorAuth(operatorPool), demoReads(operatorPool, clock,
+    { authenticated: true, provisionToken, simulateEscalation }));
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     if (err instanceof IngestError) return res.status(err.status).json({ error: err.message });

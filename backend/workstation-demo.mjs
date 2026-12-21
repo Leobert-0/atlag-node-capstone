@@ -29,8 +29,9 @@ const dashboard = fileURLToPath(new URL('../dashboard/', import.meta.url));
 const live = process.argv[2] === '--live';
 const board = process.argv[2] === '--board';
 if (board && !process.argv[3]) throw Error('Supply the board USB-UART port, e.g. COM5');
-const signedIn = live || process.argv[2] === '--signin';
-const accountRole = process.argv[3] ?? 'Officer';
+const simulateEscalation = process.argv[2] === '--escalation';
+const signedIn = live || simulateEscalation || process.argv[2] === '--signin';
+const accountRole = simulateEscalation ? 'Officer' : process.argv[3] ?? 'Officer';
 if (signedIn && !roles.includes(accountRole)) throw new Error('Choose Officer, Maintenance, Viewer or Administrator');
 const at = time => '2026-11-03T' + time + ':00+08:00';
 
@@ -59,7 +60,8 @@ async function seed(pool) {
         config_revision,roi_reference,datum_reference,mount_cm,reference_cm,start_at - interval '1 day',start_at
         FROM deployments WHERE node_id=$1`, [node]);
       await save({ ...samples[1], dep: 'DEMO-OLD', ts: at('08:00') });
-      for (const r of samples.slice(0, 5)) await save(r);
+      // Stop before the probe fault for the two-role Critical review exercise.
+      for (const r of samples.slice(0, simulateEscalation ? 4 : 5)) await save(r);
     } else if (i === 1) {
       await save(warning, warning.ts, reports.expected);
       await commitPart(pool, [node, dep, warning.id], 'evidence',
@@ -104,7 +106,14 @@ try {
       GRANT SELECT ON demo_deployments,demo_observations,demo_alert_transitions,demo_evidence TO demo_reader`);
   }
   if (signedIn && !live) {
-    await provisionAccount(database.pool, accountRole.toLowerCase(), accountRole, await readPassword());
+    const password = await readPassword(accountRole);
+    await provisionAccount(database.pool, accountRole.toLowerCase(), accountRole, password);
+    if (simulateEscalation) {
+      const viewer = await readPassword('Viewer', 'ATLAG_VIEWER_PASSWORD');
+      if (viewer === password) throw Error('Use different passwords for Officer and Viewer');
+      await provisionAccount(database.pool, 'viewer', 'Viewer', viewer);
+      await database.pool.query('GRANT SELECT ON demo_escalated_observations TO demo_reader');
+    }
     await database.pool.query(operatorGrants);
     // Replay a temporary failure and retry on the same clock as the seeded readings.
     const criticalTime = Date.parse(samples[3].ts);
@@ -120,7 +129,7 @@ try {
   if (signedIn) {
     stopNotifications = startNotificationWorker(database.pool, clock);
     app.use('/v1/operator', operatorAuth(reader), demoReads(reader, clock,
-      { authenticated: true, provisionToken: simulation?.provisionToken }));
+      { authenticated: true, provisionToken: simulation?.provisionToken, simulateEscalation }));
     app.get('/evidence-demo.jpg', (req, res) => res.sendStatus(404));
   } else app.use('/v1/demo', demoReads(reader, clock));
   app.use(express.static(web));
@@ -140,7 +149,8 @@ try {
     console.log('Continuous simulation. Sign in as officer or administrator.');
     console.log('Type q and press Enter to stop. Simulation data stays in ' + data);
   } else {
-    if (signedIn) console.log('Sign in as ' + accountRole.toLowerCase() + ' with the password chosen at startup.');
+    if (simulateEscalation) console.log('Escalation simulation. Sign in as officer and viewer in separate browser profiles.');
+    else if (signedIn) console.log('Sign in as ' + accountRole.toLowerCase() + ' with the password chosen at startup.');
     console.log(board ? 'One ESP32-S3 USB replay. Six synthetic readings. No live data.' : 'Ten simulated nodes.');
     console.log('Type q and press Enter to close the temporary database.');
   }

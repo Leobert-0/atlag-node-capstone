@@ -9,6 +9,7 @@
     "demo": "node workstation-demo.mjs",
     "demo:board": "node workstation-demo.mjs --board",
     "demo:signin": "node workstation-demo.mjs --signin",
+    "demo:escalation": "node workstation-demo.mjs --escalation",
     "demo:live": "node workstation-demo.mjs --live",
     "provision:operator": "node provision-operator.mjs",
     "retention:demo": "node demo-retention.mjs",

@@ -31,7 +31,7 @@ const browserCheck = { skip: process.env.ATLAG_BROWSER_CHECK !== '1' && 'Set ATL
 
 // Only the device's sample clock is accelerated. Use real HTTPS, database
 // receipts, browser timers and one host monotonic clock for elapsed times.
-async function setup(t, profile = 'fault') {
+async function setup(t, profile = 'fault', simulateEscalation = false) {
   const dir = await mkdtemp(join(tmpdir(), 'atlag-display-'));
   const web = join(dir, 'dashboard');
   let db, reader, ingest, server, browser, stopNotifications;
@@ -58,7 +58,8 @@ async function setup(t, profile = 'fault') {
   reader = new Pool({ ...db.pool.options, password: key, options: '-c role=demo_reader' });
   ingest = new Pool({ ...db.pool.options, password: key, options: '-c role=replay_ingest' });
   const tls = await loopbackCertificate(dir);
-  const app = createApp(ingest, { operatorPool: reader });
+  if (simulateEscalation) await db.pool.query('GRANT SELECT ON demo_escalated_observations TO demo_reader');
+  const app = createApp(ingest, { operatorPool: reader, simulateEscalation });
   stopNotifications = startNotificationWorker(db.pool);
   app.use(express.static(web));
   server = createServer(tls, app);
@@ -253,6 +254,57 @@ test('NFR-04 delayed telemetry and late evidence across three operator sessions'
   assert.equal(await note.inputValue(), 'Check the new image');
   assert.equal((await viewer.request.get(newUrl)).status(), 403);
   assert.equal(await viewer.locator('#evidence').count(), 0);
+});
+
+test('SW-05 Officer shares a reviewed Critical with a separate Viewer in simulation', browserCheck, async t => {
+  const { origin, signIn, send } = await setup(t,'fault',true);
+  await send(2);
+  const { record } = await send(3);
+  const officer = await (await signIn('Officer')).newPage();
+  const viewer = await (await signIn('Viewer')).newPage();
+  for (const page of [officer,viewer]) page.setDefaultTimeout(8000);
+  await officer.setViewportSize({ width:390,height:900 });
+  await viewer.setViewportSize({ width:1440,height:900 });
+  await officer.goto(origin + '/#detail/SIM-01/DEMO-A');
+  await viewer.goto(origin);
+  await viewer.getByText('No open drainage alerts.').waitFor();
+  const button = name => officer.getByRole('button',{ name, exact:true });
+  const review = button('Review simulated escalation');
+  await officer.getByText(/Acknowledge this Critical alert/).waitFor();
+  assert.equal(await review.count(),0);
+  await button('Acknowledge alert').click();
+  await review.click();
+  const confirm = button('Escalate to Viewer');
+  assert.ok(await confirm.isDisabled());
+  await officer.getByLabel('Private escalation reason').fill('Private review for the exercise');
+  await button('Cancel').click();
+  assert.equal((await (await viewer.request.get(origin + '/v1/operator/overview')).json()).counts.registered,0);
+  await review.click();
+  await officer.getByText('Share record ' + record.id, { exact:false }).waitFor();
+  assert.ok(await officer.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await confirm.click();
+  const saved = officer.getByText('officer escalated to Viewer in simulation',{exact:true});
+  await saved.waitFor();
+  await officer.reload();
+  await saved.waitFor();
+  assert.equal(await review.count(),0);
+  const read = async () => (await officer.request.get(origin + '/v1/operator' + detail)).json();
+  const data = await read();
+  assert.equal(data.actions.length,2);
+  assert.equal(data.deployment.held_alert,'CRITICAL');
+  assert.equal(data.notifications.length,1);
+  await viewer.reload();
+  await viewer.locator('.task').filter({ hasText:'Canal inlet' }).click();
+  await viewer.getByRole('heading',{ name:'Observation history' }).waitFor();
+  await viewer.locator('tbody tr').first().waitFor();
+  assert.equal(await viewer.locator('tbody tr').count(),1);
+  assert.equal(await viewer.getByText(/Private review|officer escalated/).count(),0);
+  assert.ok(await viewer.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await send(4);
+  const held = await read();
+  assert.equal(held.deployment.latest.state,'UNDETERMINED');
+  assert.equal(held.deployment.held_alert,'CRITICAL');
+  assert.deepEqual(held.notifications,data.notifications);
 });
 
 async function checkNotification(t, page, origin, record) {

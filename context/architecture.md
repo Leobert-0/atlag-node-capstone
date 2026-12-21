@@ -49,7 +49,7 @@ The training workflow releases a flatbuffer and manifest to firmware. Firmware a
 | Telemetry | One immutable observation per deployment and record identity, with measurement and receipt time, numeric readings, explicit validity and source versions where available. |
 | Evidence | Link to originating record, capture time, event reason, private storage key and retention/incident status. A missing or expired image leaves its observation intact. |
 | Alert and device-health events | Persist observed transitions, open time, severity, acknowledgement and resolution. Distinguish observation time, time personnel could see it, and loss of contact. |
-| Users, roles and audit | Link acknowledgements/notes to actor and alert. Keep configuration change history and effective deployment version. |
+| Users, roles and audit | Link acknowledgements, notes and [simulated escalations](../docs/telemetry-contract.md#simulated-officer-escalation) to actor, deployment, transition and reviewed observation. Keep configuration change history and effective deployment version. |
 
 Write a new observation and its alert-side effects idempotently. A replayed observation may fill history but cannot replace a newer latest observation. Only a newly applicable transition may change the active alert. Keep current reads and historical ordering scoped by deployment. Upload/storage failure must leave the node able to retry missing parts.
 
