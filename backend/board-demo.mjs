@@ -29,12 +29,16 @@ export async function loadBoardTrace(pool, directory, serialPort, { recovery = f
     const port = await listenLoopback(server);
     const relay = fileURLToPath(new URL('../edge/firmware/tools/board_relay.py', import.meta.url));
     for (let pass = 0; pass < (recovery ? 2 : 1); pass++) {
-      const { stdout } = await promisify(execFile)(process.env.PYTHON || 'python',
+      const powerCut = recovery && !pass && process.env.ATLAG_BOARD_POWER_CUT === '1';
+      const run = promisify(execFile)(process.env.PYTHON || 'python',
         [relay, serialPort, String(port), join(directory, 'cert.pem')], {
-          timeout: 60000, windowsHide: true,
+          timeout: powerCut ? 16 * 60000 : 60000, windowsHide: true,
           env: { ...process.env, ATLAG_BENCH_TOKEN: token, ATLAG_BOARD_RECOVERY: recovery && !pass ? '1' : '0' },
         });
-      console.log(stdout.trim());
+      // Show the operator prompt before the relay has finished waiting for USB.
+      if (powerCut) run.child.stdout.pipe(process.stdout, { end: false });
+      const { stdout } = await run;
+      if (!powerCut) console.log(stdout.trim());
     }
     const stored = await pool.query("SELECT payload FROM observations ORDER BY measured_at");
     assert.deepEqual(stored.rows.map(row => row.payload), samples);

@@ -24,11 +24,11 @@ With the bench firmware installed, close other serial monitors. From the reposit
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_board.py COM5
 ```
 
-Use 0.8.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. A timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Other resets start fresh. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold. A final software restart and nine seconds of UART silence check that an idle board stays responsive.
+Use 0.9.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. A timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Other resets start fresh. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold. A final software restart and nine seconds of UART silence check that an idle board stays responsive.
 
 ### Test settings, camera recovery and the persistent queue
 
-On the USB-powered 0.8.0-bench board with OV2640 attached, run the [journal check](checks/check_journal.py) from the root with pyserial 3.5 and Pillow 12.3.0. Allow about 40 seconds.
+On the USB-powered 0.9.0-bench board with OV2640 attached, run the [journal check](checks/check_journal.py) from the root with pyserial 3.5 and Pillow 12.3.0. Allow about 40 seconds.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_journal.py COM5
@@ -54,9 +54,33 @@ The ESP-IDF task watchdog monitors both idle tasks and the main bench task. The 
 
 Use the [opt-in USB replay test](../../backend/README.md#esp32-s3-usb-replay) to stall the main task with three synthetic records pending. Expect an ESP-IDF watchdog panic and automatic reboot. The relay waits for the boot message without requesting a restart. It checks the reset cause, the loss and rebuilding of the synthetic baseline, and the unchanged pending Critical record before retrying delivery. The reported elapsed time includes boot and USB transport. This test leaves power connected throughout.
 
+### Test USB power interruption
+
+Use 0.9.0-bench on the USB-only ESP32-S3, the [loopback replay prerequisites](../../backend/README.md#esp32-s3-usb-replay) and a free USB-UART port. Start with both queues empty. Run from the root. The optional [photo check](checks/check_power_photo.py) uses the attached OV2640 and Pillow. It stores only synthetic metadata and a digest in a new comparison file. Omit the two photo commands for telemetry alone.
+
+```powershell
+$env:PYTHON = 'D:\atlag-idf-bench\idf-env\Scripts\python.exe'
+$env:ATLAG_BOARD_PORT = 'COM5'
+$env:ATLAG_BOARD_POWER_CUT = '1'
+$comparison = Join-Path $env:TEMP ("atlag-pattern-" + [guid]::NewGuid() + ".json")
+try {
+    & $env:PYTHON edge/firmware/checks/check_power_photo.py COM5 prepare $comparison
+    if ($LASTEXITCODE) { throw "Check the journal before continuing" }
+    node --test backend/checks/board.test.mjs
+    if ($LASTEXITCODE) { throw "Inspect pending work before retrying" }
+    & $env:PYTHON edge/firmware/checks/check_power_photo.py COM5 verify $comparison
+} finally {
+    Remove-Item Env:ATLAG_BOARD_PORT, Env:ATLAG_BOARD_POWER_CUT
+}
+```
+
+Leave the watchdog option off. Wait for **READY** after the server commits SIM-01 record 000004 and the relay closes the serial port. Unplug USB power for ten seconds, then reconnect to the same port. Keep the camera attached. Confirm the board lost power and record the boot cause. The PC measures port absence, which includes re-enumeration. A port change alone cannot prove loss of supply. The test expects fresh history and a power-on or brownout report.
+
+The relay snapshots 000004–000006 on both sides of the cut, compares the original bytes, and retries Critical before advancing. The low reading at 1800 synthetic seconds must be Undetermined, then Normal at 2700. Expect six unique stored observations and two transitions after two passes. The optional local photo check compares its own parent row, time, reason and digest before acknowledging telemetry and evidence separately. The synthetic image never enters PostgreSQL. This trial interrupts power between committed writes. A cut during a flash write and LTE delivery require separate evidence.
+
 ### Measure start-to-start timing
 
-Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test supports 0.4.0-bench through 0.8.0-bench.
+Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test supports 0.4.0-bench through 0.9.0-bench.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_cadence.py COM5
@@ -76,7 +100,7 @@ Only a timer wake with a valid RTC checksum resumes the run. The board clears th
 
 ### Compare synchronized camera timestamps
 
-Use 0.5.0-bench through 0.8.0-bench and keep the PC awake. From the root run the [USB clock check](checks/check_sync.py) first at eight-second intervals, then at two real 15-minute intervals. The PC sets fixed deadlines for this experiment even if the synthetic condition calls for a shorter interval.
+Use 0.5.0-bench through 0.9.0-bench and keep the PC awake. From the root run the [USB clock check](checks/check_sync.py) first at eight-second intervals, then at two real 15-minute intervals. The PC sets fixed deadlines for this experiment even if the synthetic condition calls for a shorter interval.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe -m unittest discover -s edge/firmware/checks -v
@@ -92,7 +116,7 @@ The script adds both frame radii to the absolute interval error before checking 
 
 ### Measure autonomous camera timing
 
-On 0.6.0-bench through 0.8.0-bench, run the [autonomous check](checks/check_autonomous.py) from the root. Keep the board powered and the PC awake for logging. The two short controls take about 25 seconds each. The full run takes about 31 minutes.
+On 0.6.0-bench through 0.9.0-bench, run the [autonomous check](checks/check_autonomous.py) from the root. Keep the board powered and the PC awake for logging. The two short controls take about 25 seconds each. The full run takes about 31 minutes.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_autonomous.py COM5 --passive
@@ -127,7 +151,7 @@ Send ASCII lines ending in LF or CR. Use `STATUS` to check memory, reset reason,
 | `CLOCK` / `STAMP` | Read microseconds since boot or capture a color-bar frame and return camera start, driver frame and end timestamps. No JPEG leaves the board. |
 | `FRAME` | Request one actual scene. Read `ATLAG FRAME <bytes> <crc32-hex>` through LF, then exactly that many binary bytes, at most 40,000. Use the preview client instead of a text terminal. |
 | `DEMO` | If the synthetic queue is empty, run the [six fixture inputs](tools/bench_inputs.py) through echo reduction and the rule core. Persist the bounded batch in NVS. Report pending count without replacing unacknowledged data. |
-| `PEEK` | Return the first pending compact JSON body or `QUEUE 0`. |
+| `PEEK` / `PEEK 0` | Bare command returns the first pending compact JSON body or `QUEUE 0`. Version 0.9 also accepts a zero-based single-digit offset into the pending records without advancing the queue. Invalid or missing rows are rejected. |
 | `ACK` | Used by the [relay](tools/board_relay.py) after a verified HTTPS receipt. Advance only for a matching node, deployment, record ID, part and SHA-256. |
 | `RESTART` | Software restart. The fixture queue survives, and the volatile SAMPLE trace starts fresh. |
 | `STALL WATCHDOG` | Deliberately suspend the main task once. Expect automatic reboot with `reset=task_wdt` and fresh replay history. A return to the same task reports `WATCHDOG FAIL`. |

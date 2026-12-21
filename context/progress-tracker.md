@@ -24,17 +24,19 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 
 | Handoff | Current position · 2026-12-21 |
 |---|---|
-| Next · operator needed | [ESP-02 Power interruption recovery](esp32-roadmap.md#esp-02-power-interruption-recovery) · 07/08/11, FR-10 and NFR-06. Withhold the committed Critical receipt and snapshot the three pending records before a supervised power cut. Compare identities and bytes after power returns, confirm fresh history and check duplicate replay. |
-| Then | [ESP-03](esp32-roadmap.md#esp-03-clock-accuracy) · Repeat the long USB clock comparison across cold starts and available supplies. Exact matching remains the default. [ESP-04](esp32-roadmap.md#esp-04-camera-fault-recovery) needs a physical camera disconnection and recovery trial. |
-| Also blocked | [ESP-05](esp32-roadmap.md#esp-05-persistent-image-storage) · Repeat with an eligible JPEG pending across operator-controlled power removal. Resume with the original photo metadata, digest and separate receipts. |
-| Last verified board run | [0.8.0-bench on COM5](#usb-journal-and-recovery) · ESP-01 and ESP-06 verified for USB bench scope. ESP-03–05 have partial evidence. Both queues empty, local Warning setting 50% at revision 6. |
+| Next · ESP-03 | [Clock accuracy](esp32-roadmap.md#esp-03-clock-accuracy) · Items 05/07, FR-01/05/07. Compare long timer intervals after cold starts with an independent clock under available power conditions. Keep exact matching as the default. |
+| Then · ESP-04 | [Camera fault recovery](esp32-roadmap.md#esp-04-camera-fault-recovery) · Injected failure is covered. Physical camera disconnection and restoration still need an operator. |
+| Photo check · verified | [ESP-05](esp32-roadmap.md#esp-05-persistent-image-storage) · [The pattern survived a power cut](#usb-power-interruption) with its identity, time and reason. The original image remained after the parent receipt. Field event storage and delivery remain Open. |
+| Last verified board run | [0.9.0-bench on COM5](#usb-power-interruption) · ESP-02 and ESP-05 verified on USB. [ESP-01 and ESP-06](#usb-journal-and-recovery) verified on 0.8.0-bench. Both queues empty, local Warning setting 50% at revision 6. |
 | Open | Confirm the actual PCB revision and [GPIO assignments](esp32-roadmap.md#esp-07-board-specific-gpio-mapping) before adding peripherals. Field clock tolerance, calibration, authorized images, model, LTE and power measurements remain Open. |
 
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
 
-**ESP-01 and ESP-06 · 2026-12-21** · **Verified** on the [USB bench](#usb-journal-and-recovery). A versioned Warning edit changed the same 60% reading from Warning to Normal. The board ran four accelerated cycles with OV2640 test patterns and simulated inputs, retained one record per cycle and kept its first eligible JPEG until a separate receipt. Operator-controlled power interruption, cold-start timing and physical camera disconnection remain **Open**.
+**ESP-02 and ESP-05 · 2026-12-21** · **Verified** across [operator-controlled USB power interruptions](#usb-power-interruption). The three pending records matched byte for byte after power returned. A lost Critical receipt produced no duplicate effects. A separate test-pattern JPEG survived the first cut and its parent receipt. Power loss during an active flash write and LTE delivery remain **Open**.
+
+**ESP-01 and ESP-06 · 2026-12-21** · **Verified** on the [USB bench](#usb-journal-and-recovery). A versioned Warning edit changed the same 60% reading from Warning to Normal. The board ran four accelerated cycles with OV2640 test patterns and simulated inputs, retained one record per cycle and kept its first eligible JPEG until a separate receipt. Cold-start timing and physical camera disconnection remain **Open**.
 
 **SW-05 · Items 10, 12 and 13 · 2026-12-20** · **Verified** in the [two-account exercise](#officer-escalation--2026-12-20). An Officer can explicitly share a reviewed Critical alert with a Viewer. The procedure remains **Provisional** and runs only in the opt-in simulation. The default Viewer still uses held Critical as a proxy.
 
@@ -139,6 +141,10 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](..
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### USB reconnect controls · 2026-12-21
+
+For [ESP-02/05](#usb-power-interruption) on Windows, Python 3.12.5 ran `python -m unittest discover -s edge/firmware/tools` (14/14) and `python -m unittest discover -s edge/firmware/checks` (9/9). The relay tests simulate a transient port listing, an unavailable driver, a successful retry and timeouts with no observed removal or return. Node 24.11.1 and npm 11.6.2 ran `npm.cmd --prefix contracts test` (31/31). With Git OpenSSL and Zig 0.14.1, `npm.cmd --prefix backend test` passed 39 checks with no failures. Three opt-in browser tests and the board test were skipped in that suite. The board test ran separately with the operator.
 
 ### ESP32 host controls · 2026-12-21
 
@@ -375,7 +381,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-07 | [15/5/2-minute bench timing](#device-qa-log), night and power limits on synthetic board traces | Measured night and low-power scheduling, physical battery policy |
 | FR-08 | [Autonomous journal and USB replay](#usb-journal-and-recovery), [host power gating](../edge/firmware/tools/test_outbox.py) | Field telemetry per cycle, batching and LTE |
 | FR-09 | [Stored OV2640 pattern and overflow](#usb-journal-and-recovery), [host event policy](../edge/firmware/tools/test_outbox.py) | Actual event eligibility, delivery, size and timing |
-| FR-10 | [USB replay and separate JPEG receipts across restarts](#usb-journal-and-recovery), [database restart after lost reply](../backend/checks/live-workstation.test.mjs) | Field queue, capacity, power loss and chronological LTE replay |
+| FR-10 | [USB power cut, duplicate Critical receipt and local JPEG recovery](#usb-power-interruption), [database restart after lost reply](../backend/checks/live-workstation.test.mjs) | Field queue and capacity, interruption during a write and chronological LTE replay |
 | FR-11 | [Synthetic phase integration](../edge/firmware/tools/test_calibrate.py) | Calibrated load and independent charging measurements |
 | FR-12 | [HTTPS ingest and storage rollback](../backend/checks/ingest.test.mjs) | Bench deployment and field credential provisioning |
 | FR-13 | [Phone and desktop views](../dashboard/checks/database-monitoring.js) with dated evidence | Hardware readings and evidence through to display |
@@ -388,7 +394,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-03 | [MAE, bias, invalid fraction and repeatability](../edge/firmware/tools/test_calibrate.py) | Synchronized reference levels under site conditions |
 | NFR-04 | [Browser refresh after recovery](../backend/checks/dashboard-browser.mjs) and [separate dashboard and delivery timings](#critical-notifications--2026-12-20) | Synchronized calculation-to-display latency over LTE |
 | NFR-05 | [Cadence traces](../edge/firmware/checks/check_rules.py) | Agreed evaluation period, scheduled denominator and availability |
-| NFR-06 | [Missing-input traces](../edge/firmware/checks/check_rules.py) and [watchdog recovery](#device-qa-log) with three pending records and fresh history | Physical camera and probe disconnections, field fault reporting and queue recovery |
+| NFR-06 | [Power loss and fresh history](#usb-power-interruption), [watchdog recovery](#device-qa-log) and [injected camera failure](#usb-journal-and-recovery) | Physical camera and probe disconnections and field fault reporting |
 | NFR-07 | [Retry and replay](../backend/checks/ingest.test.mjs) | First-attempt LTE rate and recovery within measured capacity |
 | NFR-08 | [Energy comparison](../docs/chapter-3-comparison.md) prepared | Three-day trial without solar, measured Wh/day and separate charging trials |
 | NFR-09 | [Body sizes and monthly projections](../docs/chapter-3-comparison.md) | Actual device payloads and total modem traffic |
@@ -401,6 +407,26 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log
+
+### USB power interruption
+
+**2026-12-21 · Codex with operator · ESP-02 and ESP-05 · Items 07, 08, 11 · [FR-09/10](../docs/validation-plan.md#functional-requirements), [NFR-06/09](../docs/validation-plan.md#non-functional-requirements)** · Windows COM5, USB-powered ESP32-S3 with attached OV2640, branch `feature/esp32-s3-persistent-bench-journal`, base `e6828a2`. Synthetic inputs, no deployment, probe, model or LTE. Verified and saved 0.8.0-bench. From `edge/firmware` ran `python D:\atlag-idf-bench\run_idf.py build` with ESP-IDF 5.5.0. Esptool 4.14.0 at 460800 baud wrote and verified only the app at 0x10000. **0.9.0-bench**, 385,200 bytes, SHA-256 `9e6762ff24e8ca4f93a96b41997a3ba383d33d0406b514b1402946a0e1356a27`.
+
+**Procedure** · Followed the [USB interruption check](../edge/firmware/README.md#test-usb-power-interruption) with Python 3.12.5, pyserial 3.5, Pillow 12.3.0, Node 24.11.1 and Git OpenSSL. Ran `node --test backend/checks/board.test.mjs` against a disposable loopback HTTPS listener and PostgreSQL cluster. The relay committed SIM-01/DEMO-A Critical 000004, withheld its receipt and read all three pending bodies by offset. Before each interruption, 12 cm, Clear at 0.91, 3.92 V and a 50 cm reference at synthetic seconds 0/900 yielded Undetermined then Normal. The watchdog control with `ATLAG_BOARD_WATCHDOG=1` rebooted in 8.750 s and passed full replay.
+
+**First power cut · ESP-05 verified for a bench pattern** · With `ATLAG_BOARD_POWER_CUT=1` the operator unplugged USB and reconnected it after several seconds. Separate journal ID 45 held a 5,868-byte QVGA color-bar JPEG, SHA-256 `f2505f94749b2f56be11b89f97f489637ad131d1a6318bdb7837f550c8e71c89`. `check_power_photo.py COM5 prepare` and `verify` with the same metadata file confirmed revision 6 at 50%, synthetic 40 cm at second 0, Critical, NEW_ALERT and boot-relative frame time 270650 µs. The premature image receipt failed. The parent receipt left identical bytes available. Only the matching local image receipt cleared the slot. The image was never uploaded.
+
+**First relay failure** · Windows briefly listed COM5 after 0.422 s while the port was unavailable. Opening it failed and the temporary server stopped. After reconnect, STATUS reported power_on with fresh history. Manual reads of offsets 0–2 matched the original 344/355/337-byte SHA-256 digests for 000004–000006. The low readings at 1800/2700 s returned Undetermined then Normal. A new database accepted the suffix and both complete passes without duplicates. This did not compare the original database receipt. Updated the relay to wait for a stable port listing and retry failed opens within the operator timeout.
+
+**Second power cut · ESP-02 verified on USB** · The operator disconnected and reconnected USB again with the Critical receipt withheld. The port disappeared and returned stably after 14.594 s including Windows enumeration. The device reported `reset=power_on wake=other replay_at_boot=fresh`. The same temporary database remained available. Before any ACK, all three pending bodies matched the pre-cut bytes in order. Invalid offsets and extra arguments were rejected without moving the cursor. At 1800 s, synthetic 12 cm gave Undetermined with no delta. At 2700 s, the fresh pair supported Normal with zero change. High water alone then established Critical, held through missing inputs.
+
+| SIM-01 / DEMO-A | Bytes | SHA-256 before and after the second cut |
+|---|---:|---|
+| 000004 · Critical | 344 | `534f7654a38fc1ac105b8157ac86b7770fcb4b05bd297da8e2a050f741684876` |
+| 000005 · Undetermined | 355 | `a8a4a58033b393e8e447b5f0788705fb2e68e2f65911c7623d108e70a946550e` |
+| 000006 · Maintenance Alert | 337 | `88c4116e621054a8101bdeac8092fe8b06a221e4f41df2bcf48c82339dcdf2a1` |
+
+The Critical retry returned the original receipt before the board advanced. Two passes left six unique observations, one Warning and one Critical transition, no stored images and no field nodes. Final checks returned `QUEUE 0` and `JOURNAL version=6 warning_pct=50 records=0 photo=0 sequence=45`. Local evidence in `D:\atlag-idf-bench` includes `v09-power-repeat.log`, `v09-power-photo.json` (metadata only), `v09-watchdog.log` and `v09-suffix.log`. Both cuts occurred while the board was idle with committed work pending. Neither tested interruption during a write, LTE or field recovery.
 
 ### USB journal and recovery
 

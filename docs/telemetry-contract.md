@@ -131,6 +131,8 @@ The [watchdog trial](../edge/firmware/README.md#test-watchdog-recovery) withhold
 
 **0.8.0-bench · USB journal** · The [settings and storage check](../edge/firmware/README.md#test-settings-camera-recovery-and-the-persistent-queue) uses a separate synthetic sequence. Each local row preserves its applied Warning percentage and revision, simulated elapsed seconds, camera result, current condition, held alert and schedule. A saved color-bar JPEG retains its original record and boot-relative frame time after the telemetry receipt. The local row and test receipt formats are confined to USB. The v1 body, device HTTPS settings and SIM-01 replay remain unchanged.
 
+**0.9.0-bench · USB power trial** · A [read-only queue offset](../edge/firmware/README.md#usb-commands) exposes pending SIM-01 records by position so the relay can compare the entire outstanding batch before and after power removal. Only the existing matching receipt for the oldest record advances the cursor. The local pattern journal has its own identity and receipt path. No wire fields change.
+
 ## Backend read model and dashboard mapping
 
 | Backend projection | Dashboard meaning |
