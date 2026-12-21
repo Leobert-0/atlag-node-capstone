@@ -99,6 +99,7 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
         const view = await (await context.get(api + '/overview')).json();
         assert.ok(view.deployments.length > 0 && view.deployments.every(d => d.held_alert === 'CRITICAL'));
         assert.ok(view.deployments.every(d => d.evidence.status === 'UNAVAILABLE'));
+        assert.ok([...view.deployments, ...page.observations].every(r => !('evidence_status' in r)));
         assert.equal(view.counts.registered, view.deployments.length);
         assert.deepEqual((await (await context.get(api + '/history?node=PAGES')).json()).observations, []);
         assert.deepEqual((await (await context.get(api + '/history?node=LOAD-2')).json()).observations, []);

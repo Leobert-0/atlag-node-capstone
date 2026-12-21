@@ -3,7 +3,19 @@ import { readFileSync } from 'node:fs';
 const statusSql = readFileSync(new URL('./queries/demo-status.sql', import.meta.url), 'utf8');
 const severity = ['CRITICAL', 'WARNING', 'MAINTENANCE_ALERT'];
 
-function project(row, now) {
+function withUploadStatus({ pending_at, failed_at, no_photo_at, ...row }, now) {
+  const received = time => time && time <= now;
+  const matchingImage = row.payload ? row.captured_at : row.latest && row.evidence_record_id === row.latest.id;
+  let status = 'UNKNOWN';
+  if (matchingImage) status = row.expires_at <= now ? 'EXPIRED' : 'AVAILABLE';
+  else if (received(failed_at)) status = 'FAILED';
+  else if (received(pending_at)) status = 'PENDING';
+  else if (received(no_photo_at)) status = 'UNAVAILABLE';
+  return { ...row, evidence_status: status };
+}
+
+function project(input, now) {
+  const row = withUploadStatus(input, now);
   const { evidence_ref, captured_at, expires_at, evidence_record_id, evidence_reason, evidence_blockage, evidence_conf, ...site } = row;
   const age = date => date === null ? null : Math.max(0, (now - date) / 1000);
   const silence = age(site.last_contact_at);
@@ -19,7 +31,7 @@ function project(row, now) {
     ref: expires_at <= now ? null : evidence_ref,
     record_id: evidence_record_id, captured_at, expires_at, reason: evidence_reason,
     blockage: evidence_blockage, conf: evidence_conf,
-  } : { status: 'UNAVAILABLE' };
+  } : { status: site.evidence_status };
   return { ...site, age_seconds: ageSeconds, contact, reading, current_condition: current,
     held_alert: site.latest?.alert ?? null, open_seconds: age(site.opened_at), evidence };
 }
@@ -32,6 +44,7 @@ export async function overview(db, now = new Date(), escalatedOnly = false) {
       if (escalatedOnly) {
         // An earlier image or last valid state may come from outside this alert.
         site.evidence = { status: 'UNAVAILABLE' };
+        delete site.evidence_status;
         site.last_valid_state = null;
         site.last_valid_at = null;
       }
@@ -71,12 +84,14 @@ export async function deploymentDetail(db, node, dep, now) {
 
 const historySql = `
   SELECT o.payload, o.measured_at, o.received_at, o.clock_trusted, d.site, d.end_at,
+         o.pending_at, o.failed_at, o.no_photo_at,
          t.id IS NOT NULL AS alert_changed, t.prior_alert,
          e.captured_at, e.reason AS evidence_reason, e.expires_at,
          CASE WHEN e.expires_at > $5 THEN e.evidence_ref END AS evidence_ref
   FROM demo_observations o JOIN demo_deployments d USING (node_id,dep)
   LEFT JOIN demo_alert_transitions t USING (node_id,dep,id)
   LEFT JOIN demo_evidence e ON (e.node_id,e.dep,e.id)=(o.node_id,o.dep,o.id) AND NOT $11::boolean
+    AND e.received_at <= $5 AND e.captured_at <= $5
   WHERE ($1::text IS NULL OR o.node_id=$1) AND ($2::text IS NULL OR o.dep=$2)
     AND ($3::timestamptz IS NULL OR o.measured_at >= $3)
     AND ($4::timestamptz IS NULL OR o.measured_at < $4)
@@ -88,9 +103,11 @@ const historySql = `
 export async function history(db, { node, dep, from, until, cursor, limit }, now = new Date(), escalatedOnly = false) {
   const result = await db.query(historySql, [node, dep, from, until, now,
     ...(cursor ?? [null,null,null,null]), limit + 1, escalatedOnly]);
-  const rows = result.rows.slice(0, limit).map(({ payload, end_at, ...extra }) => ({
-    ...payload, ...extra, closed: end_at !== null && end_at <= now,
-  }));
+  const rows = result.rows.slice(0, limit).map(row => {
+    const { payload, end_at, ...extra } = withUploadStatus(row, now);
+    if (escalatedOnly) delete extra.evidence_status;
+    return { ...payload, ...extra, closed: end_at !== null && end_at <= now };
+  });
   const last = rows.at(-1);
   const next = result.rowCount > limit ? [last.ts, last.node_id, last.dep, last.id] : null;
   return { rows, next };
@@ -98,7 +115,7 @@ export async function history(db, { node, dep, from, until, cursor, limit }, now
 
 const columns = ['node_id','dep','site','closed','id','v','ts','measured_at','received_at','clock_trusted',
   'lat','lon','level_cm','level_pct','rate_cm15','blockage','conf','state','alert','alert_changed','prior_alert',
-  'q','batt_v','charging','e_cycle_j','next_min','comm','degraded','captured_at','evidence_reason','expires_at','evidence_ref'];
+  'q','batt_v','charging','e_cycle_j','next_min','comm','degraded','captured_at','evidence_reason','expires_at','evidence_ref','evidence_status'];
 
 export function historyCsv(rows, header = true) {
   function cell(value) {

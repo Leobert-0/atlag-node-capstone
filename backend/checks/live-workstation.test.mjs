@@ -83,6 +83,8 @@ test('persistent HTTPS replay survives a PostgreSQL restart, lost ACK and site c
     assert.deepEqual([site.latest.lat, site.latest.lon], [site.lat, site.lon]);
   }
   const first = before.deployments.find(s => s.node_id === 'SIM-01');
+  assert.equal(first.evidence_status, 'UNAVAILABLE');
+  assert.equal(before.deployments.find(s => s.node_id === 'SIM-02').evidence_status, 'AVAILABLE');
   assert.deepEqual([first.latest.state,first.held_alert], ['UNDETERMINED','CRITICAL']);
   const path = 'deployments/SIM-01/DEMO-A';
   const { transitions } = await api(path);
@@ -125,9 +127,11 @@ test('persistent HTTPS replay survives a PostgreSQL restart, lost ACK and site c
   assert.equal(failed.find(r => r.node === 'SIM-02').error.message, 'lost reply');
   const counts = async () => (await db.pool.query(`SELECT
     (SELECT count(*) FROM observations) AS readings,
+    (SELECT count(*) FROM evidence_reports) AS reports,
     (SELECT count(*) FROM event_evidence) AS images,
     (SELECT count(*) FROM alert_transitions) AS changes`)).rows[0];
   const committed = await counts();
+  assert.equal(committed.reports, committed.readings);
   assert.equal(Number(committed.images), 4);
   await close();
   await start(false);

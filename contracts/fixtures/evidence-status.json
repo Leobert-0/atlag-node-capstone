@@ -1,0 +1,6 @@
+{
+  "expected": { "v": 1, "status": "PENDING" },
+  "noPhoto": { "v": 1, "status": "NONE" },
+  "abandoned": { "v": 1, "status": "FAILED" },
+  "legacy": null
+}

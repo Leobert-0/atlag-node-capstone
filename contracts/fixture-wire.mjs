@@ -8,6 +8,18 @@ const valid = ajv.compile(schema);
 export const validTimestamp = ajv.compile(schema.properties.ts);
 export const numberTokenLimit = 11;
 export const payloadLimit = 512;
+export const evidenceStatusLimit = 32;
+const validReport = ajv.compile({
+  type: 'object', additionalProperties: false, required: ['v', 'status'],
+  properties: { v: { const: 1 }, status: { enum: ['PENDING', 'NONE', 'FAILED'] } },
+});
+
+export function encodeEvidenceStatus(report) {
+  if (!validReport(report)) throw new Error(ajv.errorsText(validReport.errors));
+  const body = JSON.stringify(report);
+  if (Buffer.byteLength(body) > evidenceStatusLimit) throw new Error('Evidence report too large');
+  return body;
+}
 
 // Host-side fixture profile. The byte budget applies to the actual encoded body.
 export function encodeObservation(observation) {
