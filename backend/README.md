@@ -62,6 +62,14 @@ On startup the launcher upgrades existing cursors to one per deployment. It rest
 
 The continuous replay reports one upload per sample with zero earlier readings pending. Its cursor waits for the previous receipt. The disposable signed-in demo and the [delivery timelines](../contracts/fixtures/delivery.json) exercise batching, suspension and unknown counts. The [health scheduler](health-scheduler.mjs) runs independently of the replay loop and the browser.
 
+## Simulate Critical notifications
+
+The [notification worker](critical-notifications.mjs) runs in `demo:signin`, `demo:live` and the standalone service with signed-in reads. Its only destination is a local PostgreSQL table. It has no external delivery channel or recipient settings. The [eligibility rules](../docs/telemetry-contract.md#simulated-critical-notifications) use the device's current condition and held alert. The worker can continue while the browser is closed.
+
+Run `npm.cmd --prefix backend run demo:signin` and open **Canal inlet → Alert history → Simulated Critical notifications** as Officer. The seeded example replays a temporary failure and a successful retry five simulated seconds later. In `demo:live`, fresh Critical readings use the one-second worker. A delivery time measures the interval from telemetry receipt to the simulated inbox. Check the alert display timer separately.
+
+From the root, run `node --test backend/checks/critical-notifications.test.mjs` for deterministic failures, a lost confirmation, a PostgreSQL restart, concurrent retries, backfill and retirement. The [HTTPS check](checks/ingest.test.mjs) verifies that notification retries leave the original device receipt unchanged. The [browser check](checks/alert-display.test.mjs) measures simulated delivery separately from dashboard latency.
+
 ## Run the local ingest service
 
 Supply `DATABASE_URL` for a dedicated PostgreSQL database, plus `TLS_CERT_FILE` and `TLS_KEY_FILE` for a certificate and its private key. Run `npm.cmd --prefix backend run migrate` with a database role able to install `btree_gist`. Use a separate role for the listener. The [integration test](checks/ingest.test.mjs) contains the exercised grants, including a column-level update grant for the deployment row lock and metadata-only reads on the evidence table. Keep the database, SSL key and plaintext credentials private.
@@ -69,6 +77,14 @@ Supply `DATABASE_URL` for a dedicated PostgreSQL database, plus `TLS_CERT_FILE` 
 For SW-01, run `npm.cmd --prefix backend ci` to refresh the locally packaged contract, apply [migration 007](migrations/007_evidence_reports.sql) and grant `SELECT, INSERT ON evidence_reports` to the device-ingest role. Apply [migration 008](migrations/008_applied_settings.sql) and grant the ingest role `SELECT ON simulation_revisions` for SW-02. The simulation launchers apply migrations automatically. The existing read views continue to restrict access to simulated deployments.
 
 For SW-03, apply [migration 009](migrations/009_device_health.sql) and grant the configured reader `SELECT, INSERT ON demo_health_events`. This also applies to existing signed-in services. The [optional delivery reports](../docs/telemetry-contract.md#upload-plans-and-queued-readings) use the existing observation grants.
+
+For SW-04, apply [migration 010](migrations/010_critical_notifications.sql) before starting the service. Replace the example roles below with the configured logins. The standalone service runs its simulation worker on the ingest pool when `OPERATOR_DATABASE_URL` is set. A standalone ingest process without the worker needs only the first of these grants. The launcher configures its own roles.
+
+```sql
+GRANT SELECT, INSERT, UPDATE(ended_at) ON critical_notifications TO device_ingest;
+GRANT UPDATE(status, next_attempt_at, cancelled_reason) ON critical_notifications TO device_ingest;
+GRANT SELECT, INSERT ON notification_attempts, simulated_deliveries TO device_ingest;
+```
 
 For a fresh fixture database, set `DEMO_DEVICE_TOKEN` to a random 32-byte base64url token and run `npm.cmd --prefix backend run register:demo` once. The command registers SIM-01 / DEMO-A, stores the token digest and rejects an existing registration. Run `npm.cmd --prefix backend start`. The HTTPS listener binds to 127.0.0.1 on port 8443, overridable with `PORT`. Send the device token as a Bearer credential. The exact paths, headers and acknowledgement fields are in the [telemetry contract](../docs/telemetry-contract.md).
 
@@ -100,6 +116,7 @@ For the disposable local demonstration run `npm.cmd --prefix backend run demo:si
        demo_evidence, operator_simulated_images, operator_accounts TO operator_web;
    GRANT SELECT, INSERT, DELETE ON operator_sessions TO operator_web;
    GRANT SELECT, INSERT ON demo_health_events TO operator_web;
+   GRANT SELECT ON demo_critical_notifications TO operator_web;
    GRANT UPDATE(salt, scrypt_v1, version) ON operator_accounts TO operator_web;
    GRANT INSERT ON operator_accounts, simulation_nodes, site_thresholds TO operator_web;
    GRANT SELECT, UPDATE(role, enabled, version) ON managed_accounts TO operator_web;

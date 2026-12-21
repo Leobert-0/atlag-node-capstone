@@ -80,6 +80,10 @@ export function demoReads(pool, clock = () => new Date(), { authenticated = fals
       data.settings = rows[0];
     }
     if (req.operator?.role === 'Officer') {
+      const notifications = await pool.query(`SELECT * FROM demo_critical_notifications
+        WHERE node_id=$1 AND dep=$2 AND queued_at <= $3 ORDER BY queued_at DESC,record_id DESC LIMIT 20`,
+      [node,dep,data.evaluated_at]);
+      data.notifications = notifications.rows;
       const { rows } = await pool.query(`SELECT * FROM officer_actions WHERE node_id=$1 AND dep=$2
         ORDER BY recorded_at DESC`, [node,dep]);
       data.actions = rows;

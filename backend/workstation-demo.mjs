@@ -16,6 +16,7 @@ import atlag from '../contracts/fixtures/atlag.json' with { type: 'json' };
 import { registerDemo } from './demo-registry.mjs';
 import { demoReads } from './demo-reads.mjs';
 import { startHealthScheduler } from './health-scheduler.mjs';
+import { processNotifications, startNotificationWorker } from './critical-notifications.mjs';
 import { operatorAuth, provisionAccount, roles } from './operator-auth.mjs';
 import { readPassword } from './provision-operator.mjs';
 import { migrate } from './migrate.mjs';
@@ -44,8 +45,7 @@ async function seed(pool) {
     async function save(sample, receipt = sample.ts, report = reports.legacy, deliveryReport) {
       const record = { ...sample, node_id: node, lat, lon };
       const key = [node, record.dep, record.id];
-      await commitPart(pool, key, 'telemetry', record, sha256(encodeObservation(record)), null, deliveryReport);
-      await pool.query('UPDATE observations SET received_at=$4 WHERE (node_id,dep,id)=($1,$2,$3)', [...key, receipt]);
+      await commitPart(pool, key, 'telemetry', record, sha256(encodeObservation(record)), null, deliveryReport, receipt);
       if (report) {
         await commitPart(pool, key, 'evidence-status', report.status, sha256(encodeEvidenceStatus(report)));
         await pool.query('UPDATE evidence_reports SET received_at=$4 WHERE (node_id,dep,id)=($1,$2,$3)', [...key, receipt]);
@@ -82,7 +82,7 @@ async function seed(pool) {
 }
 
 const dir = await mkdtemp(join(tmpdir(), 'atlag-demo-'));
-let database, reader, server, terminal, simulation, stopHealth;
+let database, reader, server, terminal, simulation, stopHealth, stopNotifications;
 let requestStop;
 const stopped = new Promise(resolve => { requestStop = resolve; });
 process.once('SIGINT', requestStop);
@@ -106,6 +106,10 @@ try {
   if (signedIn && !live) {
     await provisionAccount(database.pool, accountRole.toLowerCase(), accountRole, await readPassword());
     await database.pool.query(operatorGrants);
+    // Replay a temporary failure and retry on the same clock as the seeded readings.
+    const criticalTime = Date.parse(samples[3].ts);
+    await processNotifications(database.pool, new Date(criticalTime), 'UNAVAILABLE');
+    await processNotifications(database.pool, new Date(criticalTime + 5000));
   }
   reader = new Pool({ ...database.pool.options, password: database.pool.options.password, options: '-c role=demo_reader' });
   const started = Date.now();
@@ -114,6 +118,7 @@ try {
   stopHealth = startHealthScheduler(signedIn ? { operatorPool:reader, clock } : { demoPool:reader, clock });
   const app = express();
   if (signedIn) {
+    stopNotifications = startNotificationWorker(database.pool, clock);
     app.use('/v1/operator', operatorAuth(reader), demoReads(reader, clock,
       { authenticated: true, provisionToken: simulation?.provisionToken }));
     app.get('/evidence-demo.jpg', (req, res) => res.sendStatus(404));
@@ -142,7 +147,7 @@ try {
   await stopped;
 } finally {
   terminal?.close();
-  await stopHealth?.();
+  await Promise.all([stopHealth?.(), stopNotifications?.()]);
   await simulation?.stop();
   if (server?.listening) await new Promise(resolve => server.close(resolve));
   if (reader) await reader.end();

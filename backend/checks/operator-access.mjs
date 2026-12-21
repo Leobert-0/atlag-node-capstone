@@ -31,7 +31,7 @@ async function replaySettings(directory, initial, configured) {
 export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, directory, addNode, observe, records }) {
   await pool.query(`CREATE ROLE test_operator;
     GRANT SELECT ON demo_deployments,demo_observations,demo_alert_transitions,demo_evidence,
-      operator_accounts,operator_simulated_images TO test_operator;
+      operator_accounts,operator_simulated_images,demo_critical_notifications TO test_operator;
     GRANT SELECT,INSERT,DELETE ON operator_sessions TO test_operator;
     GRANT SELECT,INSERT ON demo_health_events TO test_operator;
     GRANT UPDATE(salt,scrypt_v1,version) ON operator_accounts TO test_operator;
@@ -88,10 +88,14 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
         assert.equal((await context.get(api + path)).status(), access[role][i], role + ' ' + path);
       }
       if (role === 'Officer') {
+        assert.ok(Array.isArray((await (await context.get(api + '/deployments/PHOTO/DEMO-A')).json()).notifications));
         assert.equal((await context.get(api + '/deployments/PRIVATE/DEMO-A')).status(), 404);
         now = new Date(image.captured_at.getTime() + 720 * 3600_000);
         assert.equal((await context.get(api + imagePath)).status(), 404);
         now = new Date('2026-11-03T10:30:00+08:00');
+      }
+      if (role === 'Maintenance') {
+        assert.equal((await (await context.get(api + '/deployments/PHOTO/DEMO-A')).json()).notifications, undefined);
       }
       if (role === 'Viewer') {
         const page = await (await context.get(api + '/history?limit=2')).json();
@@ -124,6 +128,8 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
     await pool.query("UPDATE operator_accounts SET enabled=true WHERE username='officer'");
     assert.equal((await context.get(api + '/overview')).status(), 401);
     await assert.rejects(webPool.query('SELECT jpeg FROM event_evidence'), { code: '42501' });
+    await assert.rejects(webPool.query('SELECT * FROM simulated_deliveries'), { code: '42501' });
+    await assert.rejects(webPool.query('DELETE FROM critical_notifications'), { code: '42501' });
     await assert.rejects(webPool.query("UPDATE operator_accounts SET role='Officer'"), { code: '42501' });
   });
   async function checkHealth() {

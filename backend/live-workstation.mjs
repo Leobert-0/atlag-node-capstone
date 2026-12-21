@@ -20,7 +20,7 @@ export const sites = ['Canal inlet', 'West crossing', 'Meadow culvert', 'East ou
 const offsets = [40, 34.5, 119, 17, 19, 21, 23, 25, 27, 29];
 
 export const operatorGrants = `GRANT SELECT ON demo_deployments,demo_observations,demo_alert_transitions,
-    demo_evidence,operator_accounts,operator_simulated_images,simulation_settings TO demo_reader;
+    demo_evidence,operator_accounts,operator_simulated_images,simulation_settings,demo_critical_notifications TO demo_reader;
   GRANT SELECT,INSERT,DELETE ON operator_sessions TO demo_reader;
   GRANT SELECT,INSERT ON demo_health_events TO demo_reader;
   GRANT UPDATE(salt,scrypt_v1,version) ON operator_accounts TO demo_reader;
@@ -79,6 +79,7 @@ export async function initializeSimulation(pool, credentials, now = new Date()) 
     await db.query(`GRANT SELECT,UPDATE(last_contact_at) ON nodes TO replay_ingest;
       GRANT SELECT,UPDATE(site) ON deployments TO replay_ingest;
       GRANT SELECT,INSERT ON observations,evidence_reports TO replay_ingest;
+      GRANT SELECT,INSERT,UPDATE(ended_at) ON critical_notifications TO replay_ingest;
       GRANT SELECT ON simulation_settings,simulation_revisions TO replay_ingest;
       GRANT SELECT(node_id,dep,id,captured_at,reason,digest),INSERT ON event_evidence TO replay_ingest`);
     await db.query('COMMIT');

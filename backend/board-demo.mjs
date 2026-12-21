@@ -20,6 +20,7 @@ export async function loadBoardTrace(pool, directory, serialPort, { recovery = f
     CREATE ROLE bench_ingest;
     GRANT SELECT, UPDATE(last_contact_at) ON nodes TO bench_ingest;
     GRANT SELECT, UPDATE(site) ON deployments TO bench_ingest;
+    GRANT SELECT, INSERT, UPDATE(ended_at) ON critical_notifications TO bench_ingest;
     GRANT SELECT, INSERT ON observations TO bench_ingest`);
   const tls = await loopbackCertificate(directory);
   const ingest = new Pool({ ...pool.options, password: pool.options.password, options: '-c role=bench_ingest' });

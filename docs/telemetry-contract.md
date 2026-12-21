@@ -183,6 +183,26 @@ Node Detail treats the protected JPEG download separately from the monitoring re
 
 An authenticated user of any role can `POST /v1/operator/password` with only `current_password` and `new_password`. Require the same origin and a different new password of at least 12 characters and at most 512 bytes. The session determines the account. Invalid fields return 400, an expired session returns 401 and an incorrect current password returns 403. The provisional limit is five password submissions per account per minute in one server process. Excess attempts return 429. A successful 204 clears the cookie, rotates the account session epoch, increments its revision and records a password event without credentials. All devices must sign in again. Forgotten-password recovery is Open.
 
+### Simulated Critical notifications
+
+**Provisional · SW-04 workstation profile.** The [simulation](../backend/critical-notifications.mjs) queues one notification per uninterrupted device-held Critical episode. Require an active simulated deployment, a newly inserted trusted observation, both `state` and `alert` equal to `CRITICAL`, and age at receipt from zero up to but excluding 2.5 sampling intervals. It must be the latest eligible observation by measurement time then ID. A first fresh confirmation after stale backlog can qualify. Replays, future or uncertain timestamps, older arrivals, a lower or unknown condition with a held Critical, and field installations cannot create notifications. Migration does not send historical alerts.
+
+Save the intent atomically with the observation. Its key is the original node, deployment and triggering record ID, even when backfill changes the historical transition list. A later trusted latest record with `alert` below Critical or null ends the episode. An earlier release arriving out of order cannot split it. Device ACKs cover committed telemetry only. Evidence, officer acknowledgements, escalation and dispatch have independent workflows.
+
+The signed-in service checks up to 20 due records on startup and every second. Each row is locked during the local transaction. Pending attempts stop if the installation becomes inactive, the alert ends or the triggering measurement becomes stale. A simulated provider stores at most one inbox row per key. These checks exercise local database behavior only.
+
+| Result | Stored status and next step |
+|---|---|
+| Accepted locally | `DELIVERED`. Keep the first inbox time across retries. |
+| Unavailable or confirmation lost | `RETRY` after 5 then 15 seconds. A retry can confirm the previous inbox entry without sending again. |
+| Rejection or three attempts without acceptance | `FAILED`. No automatic retries remain. |
+| Final reply lost | `UNCONFIRMED`. Hide delivery time until confirmed. |
+| Inactive installation, ended Critical or stale reading before delivery | `CANCELLED` with the reason. |
+
+Officer deployment detail includes `notifications`, up to 20 newest first, with the triggering ID, measurement and queue times, status, retry deadline, cancellation reason, delivery time and ordered attempts. Each attempt records its number, time, outcome and failure reason. `latency_ms` measures telemetry receipt to first simulated delivery. Confirmation may arrive later. Measure calculation-to-screen latency separately for NFR-04. Public demo reads and other roles omit the notification log.
+
+**Open** · The team must select recipients and a channel before an authorized test of real delivery. There is no external provider, message destination or automatic dispatch in this release.
+
 ### Signed-in actions and settings
 
 The Administrator map proposes six-decimal coordinates for a new installation. Manual entry remains available. Only explicit submission calls the existing deployment endpoint. All selected locations are simulated.

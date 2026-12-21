@@ -11,6 +11,7 @@ import https from 'node:https';
 import { listenLoopback as listen, startPostgres } from '../workstation-postgres.mjs';
 import { Pool } from 'pg';
 import { createApp } from '../app.mjs';
+import { processNotifications } from '../critical-notifications.mjs';
 import { migrate } from '../migrate.mjs';
 import { registerDemo } from '../demo-registry.mjs';
 import { checkDemoReads } from './demo-reads.mjs';
@@ -33,6 +34,8 @@ before(async () => {
     GRANT SELECT, UPDATE(last_contact_at) ON nodes TO fixture_ingest;
     GRANT SELECT, UPDATE(site) ON deployments TO fixture_ingest;
     GRANT SELECT, INSERT ON observations,evidence_reports TO fixture_ingest;
+    GRANT SELECT, INSERT, UPDATE(ended_at,status,next_attempt_at,cancelled_reason) ON critical_notifications TO fixture_ingest;
+    GRANT SELECT, INSERT ON notification_attempts,simulated_deliveries TO fixture_ingest;
     GRANT SELECT ON simulation_settings,simulation_revisions TO fixture_ingest;
     GRANT SELECT(node_id,dep,id,captured_at,reason,digest), INSERT ON event_evidence TO fixture_ingest`);
   ingestPool = new Pool({ ...pool.options, password: pool.options.password,
@@ -201,4 +204,22 @@ test('only a trusted measurement can confirm its effective settings revision', a
   assert.equal((await send(before,0)).body.applied_version,0);
   const { rows } = await pool.query('SELECT applied_version FROM observations WHERE node_id=$1 ORDER BY measured_at',[node]);
   assert.deepEqual(rows.map(row => row.applied_version),[0,1]);
+});
+
+test('HTTPS Critical receipt stays identical across a simulated delivery failure and a retry', async () => {
+  const node = 'NOTICE';
+  tokens[node] = randomBytes(32).toString('base64url');
+  await registerDemo(pool,node,tokens[node]);
+  const ts = new Date(Date.now()-1000).toISOString().replace(/\.\d+Z$/,'Z');
+  const record = { ...records[3], node_id:node, ts };
+  const reply = await put(record);
+  assert.equal(reply.status,200);
+  assert.deepEqual(Object.keys(reply.body).sort(),['dep','id','node_id','part','sha256']);
+  const now = Date.now()+100;
+  await processNotifications(ingestPool,new Date(now),'UNAVAILABLE');
+  assert.deepEqual(await put(record),reply);
+  await processNotifications(ingestPool,new Date(now+5000));
+  const { rows } = await pool.query('SELECT * FROM demo_critical_notifications WHERE node_id=$1',[node]);
+  assert.equal(rows.length,1);
+  assert.deepEqual(rows[0].attempts.map(a=>a.outcome),['FAILED','DELIVERED']);
 });

@@ -12,10 +12,12 @@ export const at = (time) => "2026-11-03T" + time + ":00+08:00";
 const fmt = (options) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", ...options });
 const clock = fmt({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const preciseClock = fmt({ hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 const calendar = fmt({ day: "2-digit", month: "short", year: "numeric" });
 export const time = (iso) => clock.format(new Date(iso));
 export const date = (iso) => calendar.format(new Date(iso));
 export const stamp = (iso) => date(iso) + " · " + time(iso) + " PHT";
+export const preciseStamp = (iso) => date(iso) + " · " + preciseClock.format(new Date(iso)) + " PHT";
 export const minutes = (end, start) =>
   Math.floor((Date.parse(end) - Date.parse(start)) / 60000);
 export const duration = (n) =>

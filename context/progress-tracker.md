@@ -10,15 +10,17 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 
 | Handoff | Current position · 2026-12-20 |
 |---|---|
-| Next · planned | [SW-04 Critical notifications](software-roadmap.md#sw-04-critical-notifications) · Build items 10, 11, 13 · FR-15/16, NFR-04, NFR-12 |
-| First action | Define which Critical transitions qualify. Use synthetic events to test a single intended notification across duplicate telemetry, retries, restart and historical backfill. Keep real delivery disabled. |
-| Last verified software | [SW-03 Device health and connectivity](#device-health-and-connectivity--2026-12-20) · `feature/device-health-and-connectivity` · [signed-in checks](../backend/checks/operator-access.mjs) |
-| Open | Notification recipients and channel, board support for delivery reports, field power policy, missed-upload limits, LTE timing and availability. |
+| Active · blocked on real delivery | [SW-04 Critical notifications](software-roadmap.md#sw-04-critical-notifications) · Build items 10, 11, 13 · FR-15/16, NFR-04, NFR-12. Confirm recipients and channel before provider integration and an authorized delivery test. |
+| Next · SW-05 | [Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Confirm who can escalate, Viewer visibility and when a new review is required. Use synthetic role and event cases while those decisions are Open. |
+| Last verified software | [SW-04 simulation](#critical-notifications--2026-12-20) · `feature/critical-alert-notifications` · [restart and delivery checks](../backend/checks/critical-notifications.test.mjs) |
+| Open | Notification and escalation decisions above, board support for delivery reports, field power policy, missed-upload limits, LTE timing and availability. |
 | Parallel work | [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management) can use synthetic inputs while site authorization and collection terms remain Open. |
 
 At the end of a software session, update the date, active milestone and status, next action, last verified branch and commit or artifact, and unresolved dependencies. Keep prior evidence in the dated log. Record plan changes in the [roadmap history](software-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-04 · Items 10, 11 and 13 · 2026-12-20** · **Verified** in [workstation simulation](#critical-notifications--2026-12-20). Officers can inspect delivery attempts for a held Critical alert in Node Detail. Real delivery is disabled pending approval of recipients and channel.
 
 **SW-03 · Items 07, 08, 10 and 11 · 2026-12-20** · **Verified** in software. Node Detail distinguishes sampling from uploads and shows the reported queue, device faults and recent health changes. The [signed-in checks](#device-health-and-connectivity--2026-12-20) distinguish restored contact with old data from a fresh reading. Field behavior remains **Open**.
 
@@ -119,6 +121,20 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4 and esp_jpeg 1.3.2](..
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Critical notifications · 2026-12-20
+
+**SW-04 · 10, 11 and 13 · FR-15/16 and NFR-04/12 preparation** · Codex on Windows, branch `feature/critical-alert-notifications` after `93b182d`. [Migration 010](../backend/migrations/010_critical_notifications.sql) records a single notification for the first fresh, trusted Critical condition with a held Critical alert during a simulated episode. [Eligibility and retry rules](../docs/telemetry-contract.md#simulated-critical-notifications) are **Provisional**. The worker checks every second and retries after 5 and 15 seconds. Only Officers see the log.
+
+| Procedure | Verified workstation result |
+|---|---|
+| `npm.cmd --prefix backend test` with Git OpenSSL, Zig 0.14.1 via `ATLAG_ZIG`, `ATLAG_BROWSER_CHECK=1` and no board port | 43 passed, physical USB test skipped. Node 24.11.1, npm 11.6.2, PostgreSQL 18.7, Edge 159.0.4402.72. The first run hit a Vite lock during concurrent builds. The alert test now bypasses the project lock in its own fresh output directory. The full rerun passed. |
+| [Controlled PostgreSQL replay](../backend/checks/critical-notifications.test.mjs) and [HTTPS ingest](../backend/checks/ingest.test.mjs) in that suite | Duplicate telemetry, failure at +1 s, lost reply at +6 s, restart and competing retries at +21 s produced one inbox entry with 6,000 ms latency and zero officer actions. HTTPS receipts matched across failure and retry. Checked release and reopening, backfill, stale and retired sites, rejection, exhausted retries and a lost final reply. |
+| [Signed-in dashboard replay](../backend/checks/alert-display.test.mjs) in that suite | Critical receipt to simulated delivery took 433 ms connected and 791 ms with delayed telemetry. Decision to display took 14.771 s on desktop and phone. With an 18.003 s pre-send delay it took 29.816 s for Officer and Maintenance and 30.314 s for Viewer. These are separate workstation measurements. |
+| `node backend/workstation-demo.mjs --signin` with a disposable Officer, read SIM-01 / DEMO-A, acknowledge and reload | Record 000004 showed an unavailable simulator at 10:20:00 PHT and delivery at 10:20:05. Acknowledgement added one action. The delivery history and held Critical alert stayed unchanged. |
+| `npm.cmd --prefix contracts test`, `node --test dashboard/checks/simulator.test.js` and `npm.cmd --prefix dashboard run build` | 31 contract checks and four simulator checks passed. Vite 8.4.2 built the dashboard. |
+
+**Open** · Confirm authorized recipients and channel before integrating a provider. No external messages were sent. Physical delivery, LTE timing and formal escalation still require separate evidence.
 
 ### Device health and connectivity · 2026-12-20
 
@@ -320,13 +336,13 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-12 | [HTTPS ingest and storage rollback](../backend/checks/ingest.test.mjs) | Bench deployment and field credential provisioning |
 | FR-13 | [Phone and desktop views](../dashboard/checks/database-monitoring.js) with dated evidence | Hardware readings and evidence through to display |
 | FR-14 | [Contact thresholds and backlog recovery](../backend/checks/demo-reads.mjs) and [signed-in scheduler](#device-health-and-connectivity--2026-12-20) | Physical outage, batching, suspension and reconnect |
-| FR-15 | [Ranking and relocation](../backend/checks/demo-reads.mjs) and [officer audit](../backend/checks/operator-access.mjs) | Real alert review and escalation procedure |
+| FR-15 | [Ranking and relocation](../backend/checks/demo-reads.mjs), [officer audit](../backend/checks/operator-access.mjs) and [simulated notifications](#critical-notifications--2026-12-20) | Authorized delivery, real alert review and escalation procedure |
 | FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions and review policy |
 | FR-17 | [Filtered archive, paging and CSV](../dashboard/checks/database-history.js) and [persisted actions](../backend/checks/operator-access.mjs) | Approved signed-in export roles and field audit review |
 | NFR-01 | [Held-out scoring arithmetic](../edge/ml/test_manifest.py) | Authorized originals, actual accuracy and severe recall |
 | NFR-02 | [Timing comparison](../docs/chapter-3-comparison.md) prepared | ESP32 inference distribution, model size and peak memory |
 | NFR-03 | [MAE, bias, invalid fraction and repeatability](../edge/firmware/tools/test_calibrate.py) | Synchronized reference levels under site conditions |
-| NFR-04 | [Browser refresh after recovery](../backend/checks/dashboard-browser.mjs) | Synchronized calculation-to-display latency over LTE |
+| NFR-04 | [Browser refresh after recovery](../backend/checks/dashboard-browser.mjs) and [separate dashboard and delivery timings](#critical-notifications--2026-12-20) | Synchronized calculation-to-display latency over LTE |
 | NFR-05 | [Cadence traces](../edge/firmware/checks/check_rules.py) | Agreed evaluation period, scheduled denominator and availability |
 | NFR-06 | [Missing-input traces](../edge/firmware/checks/check_rules.py) and [watchdog recovery](#device-qa-log) with three pending records and fresh history | Physical camera and probe disconnections, field fault reporting and queue recovery |
 | NFR-07 | [Retry and replay](../backend/checks/ingest.test.mjs) | First-attempt LTE rate and recovery within measured capacity |
