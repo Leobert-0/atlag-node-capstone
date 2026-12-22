@@ -387,6 +387,26 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
           } else {
             assert.equal(await page.getByLabel('Officer note').count(), 0);
             assert.equal(await page.getByText('Review completed',{exact:true}).count(),0);
+            // SW-07: expire a loaded preview before the next 15 s poll. Move
+            // the API evaluation clock, leaving the JPEG capture time intact.
+            const previous = now;
+            const expiry = await browserContext.newPage();
+            try {
+              await expiry.clock.install();
+              now = new Date(image.captured_at.getTime() + 720 * 3600_000 - 6000);
+              await expiry.goto(page.url());
+              const photo = expiry.locator('#evidence img');
+              await photo.waitFor({ timeout:7000 });
+              const src = await photo.getAttribute('src');
+              assert.ok(src.startsWith('blob:'));
+              await expiry.clock.fastForward(6001);
+              await expiry.locator('#evidence').getByText('Evidence expired').waitFor({ timeout:3000 });
+              assert.equal(await photo.count(), 0);
+              assert.equal(await expiry.evaluate(url => fetch(url).then(() => true, () => false), src), false);
+            } finally {
+              now = previous;
+              await expiry.close();
+            }
             // A private image can expire or access can change after the
             // detail response. Only temporary download failures offer retry.
             const probe = await browserContext.newPage();

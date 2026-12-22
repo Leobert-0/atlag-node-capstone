@@ -8,7 +8,7 @@ function withUploadStatus({ pending_at, failed_at, no_photo_at, ...row }, now) {
   const received = time => time && time <= now;
   const matchingImage = row.payload ? row.captured_at : row.latest && row.evidence_record_id === row.latest.id;
   let status = 'UNKNOWN';
-  if (matchingImage) status = row.expires_at <= now ? 'EXPIRED' : 'AVAILABLE';
+  if (matchingImage) status = !row.evidence_ref || row.expires_at <= now ? 'EXPIRED' : 'AVAILABLE';
   else if (received(failed_at)) status = 'FAILED';
   else if (received(pending_at)) status = 'PENDING';
   else if (received(no_photo_at)) status = 'UNAVAILABLE';
@@ -31,9 +31,10 @@ function project(input, now) {
     : silence >= staleAfterSeconds(uploadMinutes) ? 'STALE' : 'ONLINE';
   const reading = ageSeconds === null ? 'UNAVAILABLE' : ageSeconds >= staleAfterSeconds(sampleMinutes) ? 'STALE' : 'FRESH';
   const current = reading === 'FRESH' && contact === 'ONLINE' ? site.latest.state : null;
-  const evidence = evidence_ref ? {
-    status: expires_at <= now ? 'EXPIRED' : 'AVAILABLE',
-    ref: expires_at <= now ? null : evidence_ref,
+  const expired = !evidence_ref || expires_at <= now;
+  const evidence = captured_at ? {
+    status: expired ? 'EXPIRED' : 'AVAILABLE',
+    ref: expired ? null : evidence_ref,
     record_id: evidence_record_id, captured_at, expires_at, reason: evidence_reason,
     blockage: evidence_blockage, conf: evidence_conf,
   } : { status: site.evidence_status };

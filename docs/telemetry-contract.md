@@ -170,6 +170,12 @@ The [scheduler](../backend/health-scheduler.mjs) checks active simulated deploym
 
 **Provisional dashboard refresh for item 11.** The connected Overview, Maintenance and Node Detail screens request the latest projection 15 seconds after the previous request finishes, with a 10-second timeout. Hidden tabs pause polling and hide previous readings until a successful refresh on return. Reconnection also triggers a read when idle. Failed refreshes hide readings and offer a retry. A dashboard read failure alone establishes no device outage. These browser timings leave part of the [NFR-04](validation-plan.md#non-functional-requirements) budget for delivery and rendering. They do not change the monitoring cadence, contact thresholds or health scheduler.
 
+### Simulated evidence retention
+
+**SW-07 · Provisional** · At capture plus 720 hours, Detail, Overview, History and demo CSV withhold the image reference. An authorized JPEG request returns 404 even if cleanup is delayed or an incident hold is active. The [retention worker](../backend/README.md#exercise-retention-in-a-synthetic-database) checks unheld simulated images at startup and once per minute. Clearing a JPEG and recording the purge commit together. A purged record remains expired even if a replay evaluates it at an earlier time. Its original capture time and receipt remain available.
+
+Signed-in Detail calculates the remaining preview time from `expires_at` minus `evaluated_at`, starting at the browser's request time. At expiry it cancels outstanding image work and releases the local image URL without waiting for the next poll. A hidden tab or failed monitoring refresh also drops the preview. A fresh authorized read is required to reload it.
+
 ### Signed-in operator API
 
 The signed-in simulation mounts `/v1/operator` on a separate service configuration from the public fixture API. `POST /session` accepts JSON username and password, sets a Secure, HttpOnly, SameSite=Strict host cookie, and returns username, role and absolute expiry. `GET /session` restores the session and `DELETE /session` revokes it. Sign-in and logout require the same Origin as the service. Session expiry uses wall time independently of the simulation clock. Protected reads require a valid enabled account. An absent or expired session returns 401, and a disallowed role returns 403.

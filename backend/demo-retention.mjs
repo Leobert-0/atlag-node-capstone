@@ -5,14 +5,36 @@ import { Pool } from 'pg';
 export async function purgeExpired(db, now = new Date(), reference = null) {
   const result = await db.query(`
     WITH changed AS (
-      UPDATE event_evidence e SET jpeg=NULL, removed_at=$1
-      FROM nodes n WHERE n.node_id=e.node_id AND n.simulated
-        AND e.captured_at + interval '720 hours' <= $1 AND e.removed_at IS NULL
-        AND cardinality(e.incident_holds)=0 AND ($2::uuid IS NULL OR e.evidence_ref=$2)
-      RETURNING e.evidence_ref
+      UPDATE simulated_purge_candidates SET jpeg=NULL, removed_at=$1
+      WHERE captured_at <= $1::timestamptz - interval '720 hours'
+        AND ($2::uuid IS NULL OR evidence_ref=$2)
+      RETURNING evidence_ref
     ) INSERT INTO evidence_retention_events(evidence_ref,action,recorded_at)
       SELECT evidence_ref,'purge',$1 FROM changed`, [now, reference]);
   return result.rowCount;
+}
+
+// Complete the startup sweep before serving a restored simulation. Normal
+// reads enforce the deadline independently of cleanup or worker availability.
+export async function startRetentionWorker(pool, {
+  clock = () => new Date(), schedule = setInterval, onFailure = () => console.error('Simulated evidence cleanup failed. Will retry.'),
+} = {}) {
+  await purgeExpired(pool, clock());
+  let running, stopped = false;
+  function tick() {
+    if (stopped) return;
+    running ??= purgeExpired(pool, clock())
+      .catch(() => onFailure())
+      .finally(() => { running = null; });
+    return running;
+  }
+  const timer = schedule(tick, 60_000);
+  timer.unref();
+  return async () => {
+    stopped = true;
+    clearInterval(timer);
+    await running;
+  };
 }
 
 export async function changeHold(pool, action, ref, incident, now = new Date()) {

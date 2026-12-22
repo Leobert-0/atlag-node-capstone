@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-06 account checks](progress-tracker.md#accounts-and-access--2026-12-23) are verified in simulation. Forgotten-password recovery stays disabled. Field access, escalation and notification policies remain Open. Next independent work is [SW-07 privacy and retention](#sw-07-privacy-and-retention).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-07 retention checks](progress-tracker.md#privacy-and-retention--2026-12-23) are verified in simulation. Incident review, backup and training-copy policies remain Open. Next independent work is [SW-08 History and CSV](#sw-08-history-and-csv). Keep signed-in exports denied pending approval.
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -20,7 +20,7 @@ Unchecked tasks are **planned** unless the handoff marks them **in progress** or
 | [SW-04 Critical notifications](#sw-04-critical-notifications) | 2 · Alerts | High | Simulated delivery and retries | Recipients and channel |
 | [SW-05 Escalation and officer workflow](#sw-05-escalation-and-officer-workflow) | 2 | High | Role and event simulations | Escalation authority and Viewer scope |
 | [SW-06 Accounts and access](#sw-06-accounts-and-access) | 3 · Administration | Medium | Synthetic account, audit and session checks verified | Field access policy and recovery |
-| [SW-07 Privacy and retention](#sw-07-privacy-and-retention) | 3 | Medium | Expiry, holds and backup tests | Incident and collection terms |
+| [SW-07 Privacy and retention](#sw-07-privacy-and-retention) | 3 | Medium | Synthetic expiry, holds and restore verified | Incident, backup and collection terms |
 | [SW-08 History and CSV](#sw-08-history-and-csv) | 4 · Reporting | Medium | Export tests with synthetic records | Signed-in export grants |
 | [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility) | 4 | Medium | Screen, keyboard and contrast review | First-time participants |
 | [SW-10 Dataset management](#sw-10-dataset-management) | 5 · AI | Parallel | Synthetic imports, labels and splits | Site permission and approved originals |
@@ -118,7 +118,7 @@ Build items 06, 09, 12, 13 · NFR-12, NFR-13
 
 - [x] Exercise [simulated image expiry, holds, release and purge](../backend/README.md#exercise-retention-in-a-synthetic-database).
 - [ ] Agree incident authority, private review, backup expiry and [training-copy retention](../docs/photo-labeling.md#private-storage-and-retention). Keep dataset and monitoring storage separate.
-- [ ] Schedule expiry and record deletion outcomes. Cover previews, retained incident copies, exports and backup restoration.
+- [x] Schedule simulated expiry and record deletion outcomes. Verify preview expiry, incident holds, synthetic exports and [backup restoration](../backend/checks/retention.test.mjs). See [workstation results and limits](progress-tracker.md#privacy-and-retention--2026-12-23).
 
 **Verify** that normal access expires at the agreed boundary, a hold preserves only authorized review material, and replay or restore cannot silently republish expired evidence. Keep the initial 30-day rule provisional.
 
