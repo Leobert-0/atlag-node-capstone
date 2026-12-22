@@ -7,6 +7,7 @@ import { createApp } from '../app.mjs';
 import { recordHealth } from '../health-scheduler.mjs';
 import { changeHold, purgeExpired } from '../demo-retention.mjs';
 import { checkHistoryBrowser } from './dashboard-browser.mjs';
+import { checkHistoryExport } from './history-export.mjs';
 import { checkOperatorAccess } from './operator-access.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -34,6 +35,7 @@ export async function checkDemoReads(t, { pool, put, tokens, tls, listen, ingest
     return new Promise((resolve, reject) => {
       const req = https.get({ host: '127.0.0.1', port: target.address().port, ca: tls.cert, path, agent: false }, res => {
         let body = '';
+        res.setEncoding('utf8');
         res.on('data', chunk => { body += chunk; });
         res.on('error', reject);
         res.on('end', () => resolve({ status: res.statusCode, body,
@@ -394,4 +396,6 @@ export async function checkDemoReads(t, { pool, put, tokens, tls, listen, ingest
     const competing = await Promise.all([report(reports.noPhoto, race), put(race, image)]);
     assert.deepEqual(competing.map(r => r.status).sort(), [200,409]);
   });
+  now = new Date('2026-11-05T00:00:00+08:00');
+  await t.test('SW-08 History and CSV', sub => checkHistoryExport(sub, { pool, addNode, observe, get }));
 }

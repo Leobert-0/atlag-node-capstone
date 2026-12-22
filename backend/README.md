@@ -16,6 +16,10 @@ npm.cmd --prefix backend test
 
 The suite creates a temporary PostgreSQL cluster and loopback TLS server on available ports, registers simulated devices, generates one-day test credentials and removes its temporary files on exit. It uses the shared six observations and the dashboard's generated JPEG. It exercises real commits, rollback, competing retries, relocation and cross-process queue recovery. Set `PYTHON` to select a different Python executable if needed.
 
+### Compare History and CSV
+
+For SW-08 run `node --test backend/checks/ingest.test.mjs` with the prerequisites above. The [comparison](checks/history-export.mjs) uses Python's standard CSV reader on the full synthetic export. It checks all 34 columns against the same [History filters](../docs/telemetry-contract.md#history-filters-and-csv) with repeated timestamps and a late observation after relocation. Run the browser-enabled npm suite to exercise the desktop and phone controls. Signed-in CSV requests remain forbidden.
+
 ## ESP32-S3 USB replay
 
 Use the [bench board](../edge/firmware/README.md#esp32-s3-bench-firmware), Node 24, OpenSSL and the dependency installs from the root README. Close other serial clients first. From the repository root on the development PC run

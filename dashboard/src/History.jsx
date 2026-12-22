@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Download, Archive } from "lucide-react";
-import { PageTitle, Badge, Panel, Time } from "./ui";
+import { PageTitle, Badge, Panel, Time, flagText, states } from "./ui";
 import { exportCsv, historyRows } from "./data";
 import { ActionText } from "./OfficerActions";
 export function History({ deployments, now, role }) {
@@ -119,6 +119,12 @@ export function HistoryFilters({ deployments, values, change }) {
   );
 }
 
+function alertChange(row) {
+  if (!row.prior_alert) return "Alert opened";
+  const previous = states[row.prior_alert][0];
+  return row.alert ? "Changed from " + previous : previous + " released";
+}
+
 export function HistoryTable({ records }) {
   return (
     <div className="table-wrap">
@@ -141,9 +147,9 @@ export function HistoryTable({ records }) {
           {records.map((r) => (
             <tr key={[r.node_id, r.dep, r.id].join("/")}>
               <td data-label="Measured">
-                <Time value={r.ts} />
+                <Time value={r.ts} seconds />
                 {r.clock_trusted === false && <small>Device clock uncertain</small>}
-                {r.clock_trusted !== undefined && <small>Received <Time value={r.received_at} /></small>}
+                {r.clock_trusted !== undefined && <small>Received <Time value={r.received_at} seconds /></small>}
               </td>
               <td data-label="Deployment">
                 {r.site}
@@ -151,23 +157,23 @@ export function HistoryTable({ records }) {
                   {r.node_id} · {r.dep}
                   {r.closed ? " · Closed" : ""}
                 </small>
-                {r.applied_version != null && <small>Applied revision {r.applied_version}</small>}
+                <small>Record {r.id}{r.applied_version != null && " · Applied revision " + r.applied_version}</small>
               </td>
               <td data-label="Condition">
                 <Badge code={r.state} />
               </td>
               <td data-label="Held alert">
                 {r.alert ? <Badge code={r.alert} /> : "None"}
+                {r.alert_changed && <small>{alertChange(r)}</small>}
                 {r.actions?.map(action => <small key={action.request_id} className="action-summary">
                   <ActionText action={action} />
                 </small>)}
               </td>
               <td data-label="Level">
-                {r.level_cm === null
-                  ? "Unavailable"
-                  : r.level_cm + " cm · " + r.level_pct + "%"}
+                <span>{r.level_cm === null ? "Unavailable" : r.level_cm + " cm · " + r.level_pct + "%"}</span>
+                <small>15 min change · {r.rate_cm15 == null ? "Unavailable" : r.rate_cm15 + " cm"}</small>
               </td>
-              <td data-label="Quality">{r.q.join(", ") || "No flags"}</td>
+              <td data-label="Quality">{r.q.length ? flagText(r.q) : "No flags"}</td>
             </tr>
           ))}
         </tbody>

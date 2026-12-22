@@ -112,24 +112,33 @@ export async function deploymentDetail(db, node, dep, now) {
     samples: samples.reverse(), transitions: transitions.reverse(), health_events };
 }
 
+// Page after applying access and time filters. Compute transitions once over
+// each relevant deployment's full timeline, including events before the page.
 const historySql = scope => `
-  SELECT o.payload, o.measured_at, o.received_at, o.clock_trusted, d.site, d.end_at,
+  WITH page AS MATERIALIZED (
+    SELECT o.*, d.site, d.end_at
+    FROM demo_observations o JOIN demo_deployments d USING (node_id,dep)
+    ${escalationJoin(scope)}
+    WHERE ($1::text IS NULL OR o.node_id=$1) AND ($2::text IS NULL OR o.dep=$2)
+      AND ($3::timestamptz IS NULL OR o.measured_at >= $3)
+      AND ($4::timestamptz IS NULL OR o.measured_at < $4)
+      AND ($6::timestamptz IS NULL OR (o.measured_at,o.node_id,o.dep,o.id) < ($6,$7,$8,$9))
+      AND (NOT $11::boolean OR (o.clock_trusted AND o.received_at <= $5 AND o.measured_at <= $5
+        AND o.payload->>'alert' = 'CRITICAL'))
+    ORDER BY o.measured_at DESC,o.node_id DESC,o.dep DESC,o.id DESC LIMIT $10
+  ), transitions AS MATERIALIZED (
+    SELECT node_id,dep,id,prior_alert FROM demo_alert_transitions
+    WHERE NOT $11::boolean AND (node_id,dep) IN (SELECT node_id,dep FROM page)
+  )
+  SELECT o.payload, o.measured_at, o.received_at, o.clock_trusted, o.site, o.end_at,
          o.pending_at, o.failed_at, o.no_photo_at, o.applied_version,
          t.id IS NOT NULL AS alert_changed, t.prior_alert,
          e.captured_at, e.reason AS evidence_reason, e.expires_at,
          CASE WHEN e.expires_at > $5 THEN e.evidence_ref END AS evidence_ref
-  FROM demo_observations o JOIN demo_deployments d USING (node_id,dep)
-  ${escalationJoin(scope)}
-  LEFT JOIN demo_alert_transitions t USING (node_id,dep,id)
+  FROM page o LEFT JOIN transitions t USING (node_id,dep,id)
   LEFT JOIN demo_evidence e ON (e.node_id,e.dep,e.id)=(o.node_id,o.dep,o.id) AND NOT $11::boolean
     AND e.received_at <= $5 AND e.captured_at <= $5
-  WHERE ($1::text IS NULL OR o.node_id=$1) AND ($2::text IS NULL OR o.dep=$2)
-    AND ($3::timestamptz IS NULL OR o.measured_at >= $3)
-    AND ($4::timestamptz IS NULL OR o.measured_at < $4)
-    AND ($6::timestamptz IS NULL OR (o.measured_at,o.node_id,o.dep,o.id) < ($6,$7,$8,$9))
-    AND (NOT $11::boolean OR (o.clock_trusted AND o.received_at <= $5 AND o.measured_at <= $5
-      AND o.payload->>'alert' = 'CRITICAL'))
-  ORDER BY o.measured_at DESC,o.node_id DESC,o.dep DESC,o.id DESC LIMIT $10`;
+  ORDER BY o.measured_at DESC,o.node_id DESC,o.dep DESC,o.id DESC`;
 
 export async function history(db, { node, dep, from, until, cursor, limit }, now = new Date(), viewerScope = null) {
   const result = await db.query(historySql(viewerScope), [node, dep, from, until, now,

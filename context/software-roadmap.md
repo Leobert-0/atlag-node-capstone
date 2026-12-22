@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-07 retention checks](progress-tracker.md#privacy-and-retention--2026-12-23) are verified in simulation. Incident review, backup and training-copy policies remain Open. Next independent work is [SW-08 History and CSV](#sw-08-history-and-csv). Keep signed-in exports denied pending approval.
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-08 History and CSV checks](progress-tracker.md#history-and-csv--2026-12-23) are verified for synthetic records. Keep signed-in exports denied pending approval. Next independent work is [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -21,7 +21,7 @@ Unchecked tasks are **planned** unless the handoff marks them **in progress** or
 | [SW-05 Escalation and officer workflow](#sw-05-escalation-and-officer-workflow) | 2 | High | Role and event simulations | Escalation authority and Viewer scope |
 | [SW-06 Accounts and access](#sw-06-accounts-and-access) | 3 · Administration | Medium | Synthetic account, audit and session checks verified | Field access policy and recovery |
 | [SW-07 Privacy and retention](#sw-07-privacy-and-retention) | 3 | Medium | Synthetic expiry, holds and restore verified | Incident, backup and collection terms |
-| [SW-08 History and CSV](#sw-08-history-and-csv) | 4 · Reporting | Medium | Export tests with synthetic records | Signed-in export grants |
+| [SW-08 History and CSV](#sw-08-history-and-csv) | 4 · Reporting | Medium | Synthetic History and CSV comparison verified | Signed-in export grants and fields |
 | [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility) | 4 | Medium | Screen, keyboard and contrast review | First-time participants |
 | [SW-10 Dataset management](#sw-10-dataset-management) | 5 · AI | Parallel | Synthetic imports, labels and splits | Site permission and approved originals |
 | [SW-11 Model evaluation and release](#sw-11-model-evaluation-and-release) | 5 | Parallel | Candidate comparison and release tooling | Study dataset and board profiling |
@@ -130,7 +130,7 @@ Build items 04, 10, 12, 13 · FR-16, FR-17, NFR-12
 
 - [x] Verify [fixture CSV and paged History](../dashboard/checks/database-history.js) with historical deployments and filters.
 - [ ] Confirm export roles and permitted fields. Keep authenticated export denied until approved. Enforce scope in the API and reflect it in the UI.
-- [ ] Review filters, alert transitions, data-quality fields and time zones. Compare a large export with the same authorized History query across page boundaries.
+- [x] Review filters, alert transitions, data-quality fields and time zones. Compare a [large synthetic export](../backend/checks/history-export.mjs) with the same permitted demo History query across page boundaries. See [workstation evidence](progress-tracker.md#history-and-csv--2026-12-23).
 
 **Verify** matching order, counts, deployment IDs, timestamps, units and nulls. Include rejected access, relocation and late records in the checks.
 

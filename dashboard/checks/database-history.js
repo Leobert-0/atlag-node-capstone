@@ -11,6 +11,10 @@ async (page) => {
     check(await critical.getByText("Critical", { exact: true }).count() === 2, "Expected measured and held Critical");
     check(await critical.locator("time").first().getAttribute("datetime") === "2026-11-03T10:20:00+08:00",
       "Device timestamp changed");
+    await critical.getByText("Changed from Warning", { exact: true }).waitFor();
+    await critical.getByText("Record 000004", { exact: true }).waitFor();
+    await critical.getByText("Camera fault · Missing 15-minute baseline", { exact: true }).waitFor();
+    await page.getByText("15 min change · -0.5 cm", { exact: true }).first().waitFor();
     check(await page.locator("tbody tr").count() === 7, "Missing or duplicate queue record");
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "History overflows viewport");
     await page.getByRole("combobox", { name: "Node", exact: true }).selectOption("ARCHIVE");
@@ -18,14 +22,26 @@ async (page) => {
     await page.getByLabel("From", { exact: true }).fill("2026-11-03");
     await page.getByLabel("Through", { exact: true }).fill("2026-11-03");
     await page.getByText("ARCHIVE · DEMO-A · Closed").first().waitFor();
+    check(await page.locator("tbody tr").count() === 3, "Expected all three retired readings");
+    const exportLink = page.getByRole("link", { name: "Export demo CSV" });
+    const query = new URL(await exportLink.getAttribute("href"), page.url()).searchParams;
+    check(query.get("node") === "ARCHIVE" && query.get("dep") === "DEMO-A", "Export dropped the selected deployment");
+    check(Date.parse(query.get("from")) === Date.parse("2026-11-02T16:00:00Z") &&
+      Date.parse(query.get("until")) === Date.parse("2026-11-03T16:00:00Z"),
+      "Export must cover the entire Philippine calendar day");
     const [download] = await Promise.all([page.waitForEvent("download"),
-      page.getByRole("link", { name: "Export demo CSV" }).click()]);
+      exportLink.click()]);
     check(download.suggestedFilename() === "atlag-synthetic-history.csv", "Incorrect export");
+    await page.getByLabel("Through", { exact: true }).fill("2026-11-02");
+    await page.getByRole("alert").filter({ hasText: "The end date must be on or after the start date." }).waitFor();
+    check(await exportLink.count() === 0, "Invalid range offered a download");
     await page.getByRole("button", { name: "Reset filters" }).click();
   }
   await page.getByRole("combobox", { name: "Node", exact: true }).selectOption("PAGES");
   await page.getByRole("button", { name: "Next page" }).click();
   await page.getByText("Page 2", { exact: true }).waitFor();
+  const full = new URL(await page.getByRole("link", { name: "Export demo CSV" }).getAttribute("href"), page.url());
+  check(full.search === "?node=PAGES", "Export should include the whole result from page two");
   await page.getByRole("button", { name: "Previous page" }).click();
   await page.getByText("Page 1", { exact: true }).waitFor();
   await page.route("**/v1/demo/history?**", route => route.fulfill({ status: 503, body: "{}" }));

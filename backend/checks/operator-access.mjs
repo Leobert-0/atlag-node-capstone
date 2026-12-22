@@ -89,6 +89,9 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
       for (const [i, path] of routes.entries()) {
         assert.equal((await context.get(api + path)).status(), access[role][i], role + ' ' + path);
       }
+      const exportPath = '/history.csv?node=ARCHIVE&dep=DEMO-A';
+      assert.equal((await context.get(api + exportPath)).status(), 403, role);
+      assert.equal((await context.get('/v1/demo' + exportPath)).status(), 404, role);
       if (role === 'Officer') {
         assert.ok(Array.isArray((await (await context.get(api + '/deployments/PHOTO/DEMO-A')).json()).notifications));
         assert.equal((await context.get(api + '/deployments/PRIVATE/DEMO-A')).status(), 404);
@@ -384,6 +387,7 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
             await page.getByRole('navigation').getByText('History').click();
             await page.getByRole('combobox',{name:'Node',exact:true}).selectOption('PHOTO');
             await page.getByText('Initial review',{exact:true}).waitFor();
+            assert.equal(await page.getByText('Export demo CSV').count(), 0);
           } else {
             assert.equal(await page.getByLabel('Officer note').count(), 0);
             assert.equal(await page.getByText('Review completed',{exact:true}).count(),0);
@@ -430,6 +434,7 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
           await page.getByRole('heading', { name: 'Observation history' }).waitFor();
           await page.locator('tbody tr').first().waitFor();
           assert.equal(await page.getByText('Export demo CSV').count(), 0);
+          assert.equal(await page.locator('tbody').getByText(/Alert opened|Changed from|released/).count(), 0);
         }
         if (role === 'Administrator') {
           await page.getByLabel('Active installation').selectOption('PHOTO');
