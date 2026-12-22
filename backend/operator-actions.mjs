@@ -28,8 +28,14 @@ function write(pool, clock, operation) {
     const db = await pool.connect();
     try {
       await db.query('BEGIN');
-      // Serialize role changes with this account's in-flight writes.
-      await db.query('SELECT username FROM managed_accounts WHERE username=$1 FOR SHARE', [req.operator.username]);
+      // Lock both accounts in one order before rechecking access. Two admins
+      // editing each other must not each hold a share lock the other needs.
+      if (operation === account && req.body.version !== 0) {
+        await db.query(`SELECT username FROM managed_accounts WHERE username IN ($1,$2)
+          ORDER BY username FOR NO KEY UPDATE`, [req.operator.username, req.body.username]);
+      } else {
+        await db.query('SELECT username FROM managed_accounts WHERE username=$1 FOR SHARE', [req.operator.username]);
+      }
       const session = await db.query(`SELECT a.username FROM operator_accounts a JOIN operator_sessions s
         USING (username,session_epoch) WHERE token_digest=$1 AND enabled AND role=$2 AND expires_at>clock_timestamp()`,
       [req.sessionDigest, req.operator.role]);
@@ -88,19 +94,26 @@ async function audit(db, req, operation, subject, dep, version, changes) {
   return result.rows[0];
 }
 
-async function account(db, req) {
+function validateAccount(req, res, next) {
   checkFields(req.body, ['username','role','password','version','enabled']);
   const { username, role, password, version, enabled } = req.body;
   if (typeof username !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(username) || !roles.includes(role) ||
-      !Number.isSafeInteger(version) || typeof enabled !== 'boolean') throw invalid('Check the username and role.');
+      typeof enabled !== 'boolean') throw invalid('Check the username and role.');
+  if (!Number.isInteger(version) || version < 0 || version >= 2147483647) throw invalid('Invalid account version.');
   if (username === req.operator.username) throw invalid('Use a different administrator to edit your own account.');
   if (version === 0) {
     if (!enabled || typeof password !== 'string' || password.length < 12 || Buffer.byteLength(password) > 512) {
       throw invalid('Use a password of at least 12 characters and at most 512 bytes.');
     }
+  } else if (password !== undefined) throw invalid('Unexpected password field');
+  next();
+}
+
+async function account(db, req) {
+  const { username, role, password, version, enabled } = req.body;
+  if (version === 0) {
     await provisionAccount(db, username, role, password);
   } else {
-    if (password !== undefined) throw invalid('Unexpected password field');
     const changed = await db.query(`UPDATE managed_accounts SET role=$2,enabled=$3,version=version+1
       WHERE username=$1 AND version=$4 AND (role,enabled) IS DISTINCT FROM ($2,$3)`, [username,role,enabled,version]);
     if (!changed.rowCount) throw conflict();
@@ -173,7 +186,7 @@ export function operatorActions(pool, clock, provisionToken, simulateEscalation)
     const { rows: events } = await pool.query('SELECT * FROM administration_events ORDER BY event_id DESC LIMIT 50');
     res.json({ source:'SIMULATED', deployments, accounts, events, actor:req.operator.username });
   });
-  router.post('/administration/accounts', json, write(pool, clock, account));
+  router.post('/administration/accounts', json, validateAccount, write(pool, clock, account));
   router.post('/administration/deployments', json, write(pool, clock, (db,req,now) => install(db,req,now,provisionToken)));
   router.post('/administration/deployments/:node/:dep/thresholds', json, write(pool, clock, thresholds));
   return router;

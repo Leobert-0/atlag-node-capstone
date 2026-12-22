@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-05 simulation](progress-tracker.md#officer-escalation--2026-12-20) is verified. Escalation policy and real notification delivery remain Open. Next independent work is [SW-06 accounts and access](#sw-06-accounts-and-access).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-06 account checks](progress-tracker.md#accounts-and-access--2026-12-23) are verified in simulation. Forgotten-password recovery stays disabled. Field access, escalation and notification policies remain Open. Next independent work is [SW-07 privacy and retention](#sw-07-privacy-and-retention).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -19,7 +19,7 @@ Unchecked tasks are **planned** unless the handoff marks them **in progress** or
 | [SW-03 Device health and connectivity](#sw-03-device-health-and-connectivity) | 1 | High | Contact, batching and recovery traces | Upload policy and field behavior |
 | [SW-04 Critical notifications](#sw-04-critical-notifications) | 2 · Alerts | High | Simulated delivery and retries | Recipients and channel |
 | [SW-05 Escalation and officer workflow](#sw-05-escalation-and-officer-workflow) | 2 | High | Role and event simulations | Escalation authority and Viewer scope |
-| [SW-06 Accounts and access](#sw-06-accounts-and-access) | 3 · Administration | Medium | Recovery and session tests | Field access policy |
+| [SW-06 Accounts and access](#sw-06-accounts-and-access) | 3 · Administration | Medium | Synthetic account, audit and session checks verified | Field access policy and recovery |
 | [SW-07 Privacy and retention](#sw-07-privacy-and-retention) | 3 | Medium | Expiry, holds and backup tests | Incident and collection terms |
 | [SW-08 History and CSV](#sw-08-history-and-csv) | 4 · Reporting | Medium | Export tests with synthetic records | Signed-in export grants |
 | [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility) | 4 | Medium | Screen, keyboard and contrast review | First-time participants |
@@ -106,8 +106,9 @@ Build items 10, 12, 13 · FR-15, FR-16, NFR-04, NFR-12
 Build items 12, 13 · FR-16, NFR-12, NFR-13
 
 - [x] Verify sign-in, expiry, role restrictions, account revocation and [signed-in password changes](../backend/checks/live-workstation.test.mjs) in simulation.
-- [ ] Agree field roles, overlapping grants, provisioning, session duration and recovery authority. Implement forgotten-password recovery separately from a signed-in password change.
-- [ ] Review audit coverage and test recovery, revoked sessions, unauthorized direct requests and concurrent account edits.
+- [x] Review [account audit coverage](../docs/telemetry-contract.md#account-edits-and-audit) and test revoked sessions, unauthorized direct requests, competing edits and rollback with [synthetic accounts](../backend/checks/accounts.mjs). See [workstation results](progress-tracker.md#accounts-and-access--2026-12-23).
+- [ ] Agree field roles, overlapping grants, provisioning, session duration, recovery authority and identity verification.
+- [ ] Implement and test forgotten-password recovery separately from a signed-in password change. Keep it disabled pending agreement.
 
 **Verify** that a recovered account can sign in, stale credentials and invalidated sessions fail, and audit records contain no passwords or tokens.
 

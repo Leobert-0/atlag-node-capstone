@@ -8,11 +8,12 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 Follow the [software roadmap](software-roadmap.md) for the agreed sequence and checklists. Use this section to resume work, and keep dated test results under [Module Status](#module-status). The SW identifiers are independent of the original [build items](build-plan.md).
 
-| Handoff | Current position · 2026-12-20 |
+| Handoff | Current position · 2026-12-23 |
 |---|---|
-| Active · blocked on policy | [SW-05 Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Build items 10, 12, 13 · FR-15/16, NFR-04, NFR-12. Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
-| Next · SW-06 | [Accounts and access](software-roadmap.md#sw-06-accounts-and-access) · Review existing account audit coverage. Test competing account edits, revoked sessions and direct requests with synthetic accounts. Confirm recovery authority and provisioning before enabling recovery. |
-| Last verified software | [SW-05 simulation](#officer-escalation--2026-12-20) · `feature/alert-escalation-workflow` · [role and escalation checks](../backend/checks/escalation.mjs) |
+| Active · SW-06 awaiting policy | [Accounts and access](software-roadmap.md#sw-06-accounts-and-access) · Items 12/13, FR-16, NFR-12/13. Synthetic checks verified. Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
+| Next · SW-07 | [Privacy and retention](software-roadmap.md#sw-07-privacy-and-retention) · Exercise scheduled expiry, deletion outcomes and restore with synthetic evidence. Keep the 30-day period Provisional and confirm incident and backup policies separately. |
+| Last verified software | [SW-06 workstation checks](#accounts-and-access--2026-12-23) · `feature/accounts-and-access` · [account checks](../backend/checks/accounts.mjs) and [migration 012](../backend/migrations/012_account_audit.sql) |
+| Pending policy · SW-05 | [Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
 | Open | [SW-04](software-roadmap.md#sw-04-critical-notifications) needs approved recipients and a channel before integration and an authorized delivery test. Board delivery reports, field power policy, missed-upload limits, LTE timing and availability remain Open. |
 | Parallel work | [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management) can use synthetic inputs while site authorization and collection terms remain Open. |
 
@@ -40,6 +41,8 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-06 · Items 12 and 13 · 2026-12-23** · **Verified** for [synthetic account edits and audit](#accounts-and-access--2026-12-23). Competing edits preserve one change and one audit event. Revoked sessions remain invalid after access is restored. Forgotten-password recovery stays disabled. Field policy remains **Open**.
 
 **ESP-19 · Items 05–07 · 2026-12-21** · **Verified** for [offline practice fusion](#offline-practice-fusion). The board reduced five simulated echoes and applied its own INT8 results to the ordered rules. All five outcomes and six autonomous cycles passed. Physical fusion and field scheduling remain **Open**.
 
@@ -164,6 +167,23 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Accounts and access · 2026-12-23
+
+**SW-06 · 12 and 13 · FR-16, NFR-12/13 preparation** · Windows, `feature/accounts-and-access` after `30eb5dd`. The [account checks](../backend/checks/accounts.mjs) reproduced a 503 when two administrators demoted one another. [Operator writes](../backend/operator-actions.mjs) now lock accounts in username order before rechecking the session. Invalid version bounds return 400. [Migration 012](../backend/migrations/012_account_audit.sql) restricts account and signed-in password audit fields.
+
+| Procedure | Verified workstation result |
+|---|---|
+| `node --test backend/checks/ingest.test.mjs` with Git OpenSSL and `ATLAG_ZIG` set to Zig 0.14.1 | 30 passed. Two administrators editing one revision received 200 and 409. Simultaneous reciprocal demotions returned 200 and 401. Each race produced one change and one matching audit event. |
+| Direct HTTPS replay in that suite with synthetic accounts and the PHOTO fixture clock | Denied unauthenticated, wrong-role and cross-origin changes, forged actors and attempts to set another account's password. Two Officer sessions lost image access after a role change. Disabling blocked sign-in. Re-enabling allowed a fresh login while all three earlier sessions remained invalid for reads and writes. |
+| Compare database and API events, inject extra password/token fields and temporarily deny audit insertion in the test database | Four account revisions retained actor, time, subject, role and enabled flag. PostgreSQL rejected both invalid payloads. The failed audit write rolled back the edit and preserved the session. |
+| Temporary PostgreSQL 18.7 cluster with migrations 001–011, one account and one password event. Run `migrate(pool)` twice | Twelve migration rows. Both synthetic events remained unchanged. |
+| `npm.cmd --prefix backend test` with Git OpenSSL, Zig 0.14.1, `ATLAG_BROWSER_CHECK=1` and no board port | 50 passed, only the physical USB test skipped. Includes all four roles on desktop and phone, signed-in password changes, access revocation and restart. Node 24.11.1, npm 11.6.2, Edge 159.0.4402.72, Python 3.12.5. |
+| `npm.cmd --prefix contracts test`, `node --test dashboard/checks/simulator.test.js`, `npm.cmd --prefix dashboard run build` | 33 contract checks and four simulator checks passed. Vite 8.4.2 built the dashboard. |
+
+**Audit boundary** · The [signed-in API](../docs/telemetry-contract.md#account-edits-and-audit) audits account creation, access changes and self-service password changes. Setup accounts created by the CLI or launcher have no signed-in actor and no administration event. The dataset workspace uses a separate schema.
+
+**Open** · On 2026-12-23 the user selected synthetic accounts only and kept forgotten-password recovery disabled. Confirm recovery authority, identity verification, provisioning, overlapping grants and session duration before field use. Recovery sign-in and invalidation tests remain pending. No field accounts or real imagery were used.
 
 ### Practice fusion controls · 2026-12-21
 
@@ -438,7 +458,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-13 | [Phone and desktop views](../dashboard/checks/database-monitoring.js) with dated evidence | Hardware readings and evidence through to display |
 | FR-14 | [Contact thresholds and backlog recovery](../backend/checks/demo-reads.mjs) and [signed-in scheduler](#device-health-and-connectivity--2026-12-20) | Physical outage, batching, suspension and reconnect |
 | FR-15 | [Ranking and relocation](../backend/checks/demo-reads.mjs), [officer audit](../backend/checks/operator-access.mjs) and [simulated notifications](#critical-notifications--2026-12-20) | Authorized delivery, real alert review and escalation procedure |
-| FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs), [simulated escalation](#officer-escalation--2026-12-20) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions and review policy |
+| FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs), [account races and audit](#accounts-and-access--2026-12-23), [simulated escalation](#officer-escalation--2026-12-20) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions, recovery and review policy |
 | FR-17 | [Filtered archive, paging and CSV](../dashboard/checks/database-history.js) and [persisted actions](../backend/checks/operator-access.mjs) | Approved signed-in export roles and field audit review |
 | NFR-01 | [Held-out scoring arithmetic](../edge/ml/test_manifest.py) | Authorized originals, actual accuracy and severe recall |
 | NFR-02 | [Practice CNN size and parity](#offline-practice-inference) and [latency and memory with camera buffers held](#practice-inference-memory-and-latency) | Released model timing, size, peak memory and energy |
@@ -451,7 +471,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-09 | [Body sizes and monthly projections](../docs/chapter-3-comparison.md) | Actual device payloads and total modem traffic |
 | NFR-10 | [Enclosure procedure](../docs/validation-plan.md#non-functional-requirements) specified | Assembly inspection, temperature and ingress evidence |
 | NFR-11 | [Keyboard and phone workflows](../dashboard/checks/fixture-preview.js), contrast samples and [timer rehearsal](../contracts/evaluation/first-use.test.mjs) | First-time participant answers, elapsed times and complete contrast review |
-| NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs) and [Viewer access limits](../backend/checks/escalation.mjs) | Field deployment and account policy review |
+| NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs), [revocation and audit rollback](#accounts-and-access--2026-12-23) and [Viewer access limits](../backend/checks/escalation.mjs) | Field deployment and account policy review |
 | NFR-13 | [Image access, hold and purge](../backend/checks/demo-reads.mjs) | Authorized ROI, private review procedures and production retention |
 | NFR-14 | [Audited settings](../backend/checks/operator-access.mjs) and [local Warning adoption](#usb-journal-and-recovery) | Authenticated field provisioning and physical replacement demonstration |
 | NFR-15 | [Ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) through [monitoring](../dashboard/checks/database-monitoring.js) | **Verified** for simulation. Field scope remains one prototype. |
