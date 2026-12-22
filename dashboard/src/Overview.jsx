@@ -125,11 +125,12 @@ export function Overview({ sites, now, role, counts, alerts = priorities(sites),
         />
       </div>
       <div className="overview-grid">
-        <SiteMap sites={sites} />
         <Tasks alerts={alerts} now={now} role={role} />
+        <SiteMap sites={sites} />
       </div>
       <Panel
         title="Monitored sites"
+        headingId="site-list"
         icon={Layers}
         aside={<span className="meta">{sites.length} simulated sites</span>}
       >
@@ -185,6 +186,17 @@ export function Overview({ sites, now, role, counts, alerts = priorities(sites),
     </>
   );
 }
+function EvidenceLink({ site, now }) {
+  const available = site.evidence && Date.parse(site.evidence.at) <= Date.parse(now);
+  const label = available ? "View evidence" : "View history";
+  return (
+    <a href={"#detail/" + (site.route ?? site.dep) + (available ? "/evidence" : "/events")}
+      aria-label={label + " for " + site.name + " · " + (site.node ?? site.latest.node_id) + " · " + site.dep}>
+      {label}
+    </a>
+  );
+}
+
 export function Maintenance({ sites, now, alerts = priorities(sites), missed = sites.filter(
     (s) => (s.health !== "ONLINE" || s.staleReading) && !s.latest.alert,
   ) }) {
@@ -260,19 +272,7 @@ export function Maintenance({ sites, now, alerts = priorities(sites), missed = s
                     {s.latest ? <Blockage record={s.latest} /> : "Unavailable"}
                   </td>
                   <td data-label="Evidence">
-                    <a
-                      href={
-                        "#detail/" +
-                        (s.route ?? s.dep) +
-                        (s.evidence && Date.parse(s.evidence.at) <= Date.parse(now)
-                          ? "/evidence"
-                          : "/events")
-                      }
-                    >
-                      {s.evidence && Date.parse(s.evidence.at) <= Date.parse(now)
-                        ? "View evidence"
-                        : "View history"}
-                    </a>
+                    <EvidenceLink site={s} now={now} />
                   </td>
                 </tr>
               ))}

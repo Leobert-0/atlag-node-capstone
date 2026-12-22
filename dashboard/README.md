@@ -66,6 +66,17 @@ The browser runs the [compiled firmware rules](../edge/firmware/checks/simulator
 
 In the signed-in Administrator registry, choose **Register a new node** or select an existing node and expand **Relocate this node**. Click or tap a location on the Atlag map. Review the blue pin and the coordinates. You can also type latitude and longitude directly when offline or using a keyboard. Supply the installation identifiers and references, then submit. Relocation closes the prior installation. In the persistent simulation, new and relocated sites automatically start a steady 30 cm trace with a fresh baseline. In the disposable sign-in demo, registration alone produces no readings. The preview role selector cannot save registrations.
 
+## Check keyboard access, zoom and contrast
+
+With Edge and both projects' locked dependencies installed, run from the repository root in PowerShell
+
+```powershell
+$env:ATLAG_BROWSER_CHECK = '1'
+node --test backend/checks/dashboard-accessibility.test.mjs
+```
+
+The [review](../docs/accessibility-review.md) records the synthetic scenarios and measured text pairs. This test builds both dashboard modes locally. Use the [first-use procedure](../contracts/evaluation/README.md#time-the-first-use-task) separately for the timed participant task.
+
 ## Verify the production preview
 
 ```powershell

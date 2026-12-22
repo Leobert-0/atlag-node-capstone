@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from "react";
 import { Overview, Maintenance } from "./Overview";
-import { Detail } from "./Detail";
+import { Detail, focusDetailSection } from "./Detail";
 import { Panel } from "./ui";
 import { useDemoRead, apiBase, signedInMode } from "./useDemoRead";
 
@@ -33,7 +33,7 @@ export function DatabaseOperations({ page, node, dep, anchor, role, back }) {
   useEffect(() => {
     if (!data?.deployment) return;
     document.title = data.deployment.site + " · Drainage Monitor";
-    if (anchor) document.getElementById(anchor)?.scrollIntoView();
+    focusDetailSection(anchor);
   }, [data?.deployment?.site, path, anchor]);
   if (!path || read.missing) return <Panel title="Deployment unavailable">
     <p>No active simulated deployment matches this link.</p><a href={"#" + back}>Back to {back}</a>

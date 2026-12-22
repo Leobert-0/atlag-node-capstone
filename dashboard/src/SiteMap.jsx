@@ -21,7 +21,11 @@ function useAtlagMap(enabled) {
   useEffect(() => {
     if (!enabled) return;
     setMapFailed(false);
+    const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const map = L.map(container.current, {
+      fadeAnimation: animate,
+      zoomAnimation: animate,
+      markerZoomAnimation: animate,
       minZoom: 2,
       maxZoom: 19,
       zoomControl: false,
@@ -151,6 +155,7 @@ export function SiteMap({ sites }) {
         direction: "bottom",
         offset: [0, 14],
         permanent: true,
+        opacity: 1,
         className: "site-label",
       });
       let openSite = () => { location.hash = s.href; };
@@ -185,13 +190,17 @@ export function SiteMap({ sites }) {
       title="Site map"
       icon={MapIcon}
       className="map-panel"
-      aside={<span className="meta">Simulated sites</span>}
+      aside={<a className="map-skip" href="#site-list" onClick={event => {
+        event.preventDefault();
+        document.getElementById("site-list").focus();
+      }}>Skip map to site list</a>}
     >
       {sites.length ? (
         <div className="map-frame">
           <div
             ref={container}
             className="leaflet-map"
+            role="region"
             aria-label="Simulated drainage monitoring sites"
           />
           <div className="map-views">
