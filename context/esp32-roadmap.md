@@ -210,8 +210,10 @@ Build items 06, 14 · NFR-01, NFR-02
 
 Build items 05–07 · FR-03–07, NFR-06
 
+- [x] Combine [practice INT8 outputs and five simulated echoes on the board](progress-tracker.md#offline-practice-fusion). Compare ordered decisions with reference traces. Exercise faults, dark imagery, recovery and accelerated timer wakes without a PC relaying classifications or levels.
+- [x] Compare [recovery after Critical](progress-tracker.md#two-minute-recovery-after-critical) at strict two-minute intervals with a trace containing an extra water reference. Field scheduling remains **Open**.
 - [ ] Feed the classifier and calibrated probe into the offline rules. Compare decisions with reference traces, including two adjacent non-overlapping rise windows.
-- [ ] Exercise missing inputs, escalation, sustained recovery, dark scenes and adaptive wake intervals.
+- [ ] Repeat missing inputs, escalation, sustained recovery, dark scenes and adaptive wake intervals with the installed sensors and released model.
 
 **Verify** all four conditions and Undetermined follow the ordered rules. Record class, input validity, current condition, held alert and next interval separately.
 

@@ -8,11 +8,12 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 Follow the [software roadmap](software-roadmap.md) for the agreed sequence and checklists. Use this section to resume work, and keep dated test results under [Module Status](#module-status). The SW identifiers are independent of the original [build items](build-plan.md).
 
-| Handoff | Current position · 2026-12-20 |
+| Handoff | Current position · 2026-12-23 |
 |---|---|
-| Active · blocked on policy | [SW-05 Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Build items 10, 12, 13 · FR-15/16, NFR-04, NFR-12. Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
-| Next · SW-06 | [Accounts and access](software-roadmap.md#sw-06-accounts-and-access) · Review existing account audit coverage. Test competing account edits, revoked sessions and direct requests with synthetic accounts. Confirm recovery authority and provisioning before enabling recovery. |
-| Last verified software | [SW-05 simulation](#officer-escalation--2026-12-20) · `feature/alert-escalation-workflow` · [role and escalation checks](../backend/checks/escalation.mjs) |
+| Active · SW-06 awaiting policy | [Accounts and access](software-roadmap.md#sw-06-accounts-and-access) · Items 12/13, FR-16, NFR-12/13. Synthetic checks verified. Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
+| Next · SW-07 | [Privacy and retention](software-roadmap.md#sw-07-privacy-and-retention) · Exercise scheduled expiry, deletion outcomes and restore with synthetic evidence. Keep the 30-day period Provisional and confirm incident and backup policies separately. |
+| Last verified software | [SW-06 workstation checks](#accounts-and-access--2026-12-23) · `feature/accounts-and-access` · [account checks](../backend/checks/accounts.mjs) and [migration 012](../backend/migrations/012_account_audit.sql) |
+| Pending policy · SW-05 | [Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
 | Open | [SW-04](software-roadmap.md#sw-04-critical-notifications) needs approved recipients and a channel before integration and an authorized delivery test. Board delivery reports, field power policy, missed-upload limits, LTE timing and availability remain Open. |
 | Parallel work | [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management) can use synthetic inputs while site authorization and collection terms remain Open. |
 
@@ -33,11 +34,17 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 | ESP-14 · Awaiting site authorization | [Physical screen target](#physical-screen-target-alignment) passed on QVGA after [synthetic checks](#synthetic-alignment-and-image-quality) at both resolutions. Next obtain permission, document the fixed camera pose and reference marker, version the site ROI and confirm the opening is assessable without identifying details. |
 | ESP-17 · Practice inference verified | [Offline INT8 practice CNN](#offline-practice-inference) matched all 50 fixed vectors. Resume with authorized ESP-15/16 data and a release candidate. Repeat parity with deployment cropping, real quality decisions and the candidate's operators and quantization. |
 | ESP-18 · Practice profiling verified | [350 measured calls](#practice-inference-memory-and-latency) across two software restarts. Repeat with the release model, approved view and calibrated energy instrumentation. Held-out study evaluation remains Open. |
-| Latest board check | [0.13.0-bench](#practice-inference-memory-and-latency) on COM5, model=patch-v1, probe disabled, network off. Both queues empty, sequence 69, Warning 50% at revision 6. |
+| ESP-19 · Practice fusion verified | [On-board decisions and timer wakes](#offline-practice-fusion) on synthetic inputs. Resume physical fusion after ESP-07–10 calibration and ESP-14–18 release work. ESP-20 needs the modem and power path. The next independent USB checks can exercise simulated power limits and buffering under ESP-12. |
+| ESP-19 · Recovery scheduling Open | [Two-minute sampling alone](#two-minute-recovery-after-critical) can leave Critical held indefinitely after a fall. Evaluate a separately timed reference reading with a calibrated probe and measured power budget. Keep exact matching until the field policy is agreed. |
+| Latest board check | [0.14.0-bench](#two-minute-recovery-after-critical) on COM5, model=patch-v1, probe disabled, network off. Both queues empty, sequence 69, Warning 50% at revision 6. |
 
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-06 · Items 12 and 13 · 2026-12-23** · **Verified** for [synthetic account edits and audit](#accounts-and-access--2026-12-23). Competing edits preserve one change and one audit event. Revoked sessions remain invalid after access is restored. Forgotten-password recovery stays disabled. Field policy remains **Open**.
+
+**ESP-19 · Items 05–07 · 2026-12-21** · **Verified** for [offline practice fusion](#offline-practice-fusion). The board reduced five simulated echoes and applied its own INT8 results to the ordered rules. All five outcomes and six autonomous cycles passed. Physical fusion and field scheduling remain **Open**.
 
 **ESP-18 · Items 06 and 14 · 2026-12-21** · **Verified** for the [practice CNN](#practice-inference-memory-and-latency). After warm-up both heaps returned to baseline on every measured call, including 50 with a camera frame held through inference. Each boot showed a 104-byte decrease in free internal memory at first camera use. Release performance, accuracy and energy remain **Open**.
 
@@ -160,6 +167,27 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Accounts and access · 2026-12-23
+
+**SW-06 · 12 and 13 · FR-16, NFR-12/13 preparation** · Windows, `feature/accounts-and-access` after `30eb5dd`. The [account checks](../backend/checks/accounts.mjs) reproduced a 503 when two administrators demoted one another. [Operator writes](../backend/operator-actions.mjs) now lock accounts in username order before rechecking the session. Invalid version bounds return 400. [Migration 012](../backend/migrations/012_account_audit.sql) restricts account and signed-in password audit fields.
+
+| Procedure | Verified workstation result |
+|---|---|
+| `node --test backend/checks/ingest.test.mjs` with Git OpenSSL and `ATLAG_ZIG` set to Zig 0.14.1 | 30 passed. Two administrators editing one revision received 200 and 409. Simultaneous reciprocal demotions returned 200 and 401. Each race produced one change and one matching audit event. |
+| Direct HTTPS replay in that suite with synthetic accounts and the PHOTO fixture clock | Denied unauthenticated, wrong-role and cross-origin changes, forged actors and attempts to set another account's password. Two Officer sessions lost image access after a role change. Disabling blocked sign-in. Re-enabling allowed a fresh login while all three earlier sessions remained invalid for reads and writes. |
+| Compare database and API events, inject extra password/token fields and temporarily deny audit insertion in the test database | Four account revisions retained actor, time, subject, role and enabled flag. PostgreSQL rejected both invalid payloads. The failed audit write rolled back the edit and preserved the session. |
+| Temporary PostgreSQL 18.7 cluster with migrations 001–011, one account and one password event. Run `migrate(pool)` twice | Twelve migration rows. Both synthetic events remained unchanged. |
+| `npm.cmd --prefix backend test` with Git OpenSSL, Zig 0.14.1, `ATLAG_BROWSER_CHECK=1` and no board port | 50 passed, only the physical USB test skipped. Includes all four roles on desktop and phone, signed-in password changes, access revocation and restart. Node 24.11.1, npm 11.6.2, Edge 159.0.4402.72, Python 3.12.5. |
+| `npm.cmd --prefix contracts test`, `node --test dashboard/checks/simulator.test.js`, `npm.cmd --prefix dashboard run build` | 33 contract checks and four simulator checks passed. Vite 8.4.2 built the dashboard. |
+
+**Audit boundary** · The [signed-in API](../docs/telemetry-contract.md#account-edits-and-audit) audits account creation, access changes and self-service password changes. Setup accounts created by the CLI or launcher have no signed-in actor and no administration event. The dataset workspace uses a separate schema.
+
+**Open** · On 2026-12-23 the user selected synthetic accounts only and kept forgotten-password recovery disabled. Confirm recovery authority, identity verification, provisioning, overlapping grants and session duration before field use. Recovery sign-in and invalidation tests remain pending. No field accounts or real imagery were used.
+
+### Practice fusion controls · 2026-12-21
+
+**ESP-19 · Items 05–07 · FR-03–07, NFR-06** · Windows, bench Python 3.12.5. From the repository root ran `python -m unittest discover -s edge/firmware/checks` (38/38 including [fusion reply controls](../edge/firmware/checks/test_fusion.py)), `python -m unittest discover -s edge/firmware/tools` (14/14), `python edge/firmware/checks/check_rules.py <zig.exe> c++` (14/14, Zig 0.14.1) and `npm.cmd --prefix contracts test` (33/33, Node 24.11.1). The controls reject inconsistent measurements, invented classes, stale camera timestamps, incorrect alert holds and zero-filled missing levels. See [device results](#offline-practice-fusion).
 
 ### Practice profiling controls · 2026-12-21
 
@@ -420,8 +448,8 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-03 | [Manifest checks](../edge/ml/test_manifest.py), [INT8 round trip](../edge/ml/check_training.py) and [offline practice inference](#offline-practice-inference) | Frozen study release, quality gate and offline parity on deployment examples |
 | FR-04 | [1,024 synthetic combinations and probe loss replay](#dual-usb-header-review-and-echo-replay) on the ESP32-S3 | Physical probe, calibration and blind zone |
 | FR-05 | [Exact and provisional ±6 s board replay](../edge/firmware/checks/check_rules.py) with microsecond boundaries, measured wake offsets, ties and missing levels | Trusted time, field matching tolerance, timestamp audit and relocation |
-| FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) on host and board | Confirm sustained-rise observations with physical inputs |
-| FR-07 | [15/5/2-minute bench timing](#device-qa-log), night and power limits on synthetic board traces | Measured night and low-power scheduling, physical battery policy |
+| FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) and [on-board practice fusion](#offline-practice-fusion) | Confirm sustained-rise observations with physical inputs |
+| FR-07 | [15/5/2-minute bench timing](#device-qa-log), [accelerated fusion wakes](#offline-practice-fusion), night and power limits on synthetic board traces | Measured night and low-power scheduling, physical battery policy |
 | FR-08 | [Autonomous journal and USB replay](#usb-journal-and-recovery), [host power gating](../edge/firmware/tools/test_outbox.py) | Field telemetry per cycle, batching and LTE |
 | FR-09 | [Stored OV2640 pattern and overflow](#usb-journal-and-recovery), [host event policy](../edge/firmware/tools/test_outbox.py) | Actual event eligibility, delivery, size and timing |
 | FR-10 | [USB power cut, duplicate Critical receipt and local JPEG recovery](#usb-power-interruption), [database restart after lost reply](../backend/checks/live-workstation.test.mjs) | Field queue and capacity, interruption during a write and chronological LTE replay |
@@ -430,7 +458,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-13 | [Phone and desktop views](../dashboard/checks/database-monitoring.js) with dated evidence | Hardware readings and evidence through to display |
 | FR-14 | [Contact thresholds and backlog recovery](../backend/checks/demo-reads.mjs) and [signed-in scheduler](#device-health-and-connectivity--2026-12-20) | Physical outage, batching, suspension and reconnect |
 | FR-15 | [Ranking and relocation](../backend/checks/demo-reads.mjs), [officer audit](../backend/checks/operator-access.mjs) and [simulated notifications](#critical-notifications--2026-12-20) | Authorized delivery, real alert review and escalation procedure |
-| FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs), [simulated escalation](#officer-escalation--2026-12-20) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions and review policy |
+| FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs), [account races and audit](#accounts-and-access--2026-12-23), [simulated escalation](#officer-escalation--2026-12-20) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions, recovery and review policy |
 | FR-17 | [Filtered archive, paging and CSV](../dashboard/checks/database-history.js) and [persisted actions](../backend/checks/operator-access.mjs) | Approved signed-in export roles and field audit review |
 | NFR-01 | [Held-out scoring arithmetic](../edge/ml/test_manifest.py) | Authorized originals, actual accuracy and severe recall |
 | NFR-02 | [Practice CNN size and parity](#offline-practice-inference) and [latency and memory with camera buffers held](#practice-inference-memory-and-latency) | Released model timing, size, peak memory and energy |
@@ -443,13 +471,43 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-09 | [Body sizes and monthly projections](../docs/chapter-3-comparison.md) | Actual device payloads and total modem traffic |
 | NFR-10 | [Enclosure procedure](../docs/validation-plan.md#non-functional-requirements) specified | Assembly inspection, temperature and ingress evidence |
 | NFR-11 | [Keyboard and phone workflows](../dashboard/checks/fixture-preview.js), contrast samples and [timer rehearsal](../contracts/evaluation/first-use.test.mjs) | First-time participant answers, elapsed times and complete contrast review |
-| NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs) and [Viewer access limits](../backend/checks/escalation.mjs) | Field deployment and account policy review |
+| NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs), [revocation and audit rollback](#accounts-and-access--2026-12-23) and [Viewer access limits](../backend/checks/escalation.mjs) | Field deployment and account policy review |
 | NFR-13 | [Image access, hold and purge](../backend/checks/demo-reads.mjs) | Authorized ROI, private review procedures and production retention |
 | NFR-14 | [Audited settings](../backend/checks/operator-access.mjs) and [local Warning adoption](#usb-journal-and-recovery) | Authenticated field provisioning and physical replacement demonstration |
 | NFR-15 | [Ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) through [monitoring](../dashboard/checks/database-monitoring.js) | **Verified** for simulation. Field scope remains one prototype. |
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log
+
+### Offline practice fusion
+
+**2026-12-21 · Codex · ESP-19 · Items 05–07 · FR-03–07, NFR-06 preparation** · Windows, branch `feature/esp32-s3-offline-fusion`, base `31c39af`. USB-powered ESP32-S3 on COM5 with OV2640, 16 MiB flash and 8 MiB PSRAM. ESP-IDF 5.5.0, esp32-camera 2.1.4, esp-tflite-micro 1.4.4, ESP-NN 1.6.0 and [patch-v1](#offline-practice-inference). No field images, physical probe, battery measurement or network.
+
+**Installation** · Saved 0.13.0-bench outside the repository and verified it against flash. From `edge/firmware` ran the bench Python with `D:\atlag-idf-bench\run_idf.py build`. Flashed and verified only the application at 0x10000 using esptool 4.14.0 at 460800 baud. Firmware 0.14.0-bench, 509,312 bytes, SHA-256 `39240a85c4eda9b1fee007ee1aaf0c7a1db4cd66177f792424cde84947205a94`.
+
+**Procedure** · Ran [check_fusion.py COM5](../edge/firmware/README.md#check-offline-sensor-fusion) from the root with bench Python. The PC supplied fixture names, synthetic seconds and five raw echo slots for interactive traces. The board computed the classifier output, median distance, level, change, condition, held alert and next interval. Compared against workstation vectors, the Python five-echo reference and [expected rules](../docs/validation-plan.md#rule-and-replay-fixtures). Used exact 900 s windows, the synthetic 80/50 cm geometry, 50% Warning, 80% Critical and provisional 0.60 confidence cutoff. Kept voltage unknown.
+
+**Verified on the bench** · The first 62-step run passed. The expanded run passed all 67 steps in 19 traces, including five additional boundary checks. It produced 6 Normal, 4 Maintenance Alert, 30 Warning, 6 Critical and 21 Undetermined results. All 16 invalid requests were rejected. An independent SAMPLE trace retained its original 40 cm baseline and Critical alert across interactive FUSE calls.
+
+- Severe at 25, 27 and 29 cm at 0, 900 and 1800 s first reached Critical at 1800 s. Overlapping +2 cm changes at 1200 and 1500 s remained Warning. A missing level, rejected class or insufficient rise in the required windows prevented that escalation. One window ending at 79.9% remained Warning.
+- Without imagery, a 1 cm rise or 50% water gave Warning and 80% gave Critical. Losing both inputs left the condition Undetermined with Critical held. With Maintenance Alert held, a low score left the interval at five minutes while the rendered dark target allowed 15 minutes. Valid elevated water overrode darkness.
+- After Critical, the first Normal at 900 s began the recovery hold. The dark frame at 1800 s did not establish recovery. Normal at 2699 s retained Critical, then Normal at 2700 s cleared it. Probe loss left level and change unavailable. The first subsequent low reading could not establish Normal.
+
+**Accelerated trial** · Each run issued one `FUSE QUICK` command. The ESP32-S3 restored history on five timer wakes. It reported Undetermined → Normal → Maintenance Alert → Warning → Critical → Undetermined with Critical held. Two OV2640 color-bar frames exercised the camera path. The final synthetic dark frame bypassed inference. One second represented one scheduled minute. For targets 15/15/5/5/2 s, measured USB start gaps were 15.016/15.000/5.016/5.031/2.031 s and 15.000/15.000/5.032/5.031/2.031 s. Minimum reported free stack was 1,292 bytes. Local logs under `D:\atlag-idf-bench` are `v14-fusion.log` and `v14-final.log`. Both queues stayed empty. Journal revision 6, Warning 50% and sequence 69 remained unchanged.
+
+**Regression checks** · Alongside [99 host checks](#practice-fusion-controls--2026-12-21), ran the firmware checkers on COM5. `check_performance.py --rounds 3` passed 21 calls after warm-up. `check_inference.py` passed 25 vectors, five rejections, five patterns and 90 synthetic decisions. `check_vision.py` passed five captures per resolution. `check_alignment.py` passed the synthetic targets and rule replay. `check_board.py` passed 24/24. `check_cadence.py` passed four quick cycles with 8.035/8.021/8.015 s intervals.
+
+**Open** · Repeat with the approved view, real quality decisions, released model and physically calibrated probe. Injected FAULT and rendered DARK cover bench behavior only. The accelerated trial measures scheduling logic separately from clock accuracy, energy, persistent delivery and field availability.
+
+### Two-minute recovery after Critical
+
+**2026-12-21 · ESP-19 follow-up · Items 05–07 · FR-05–07** · Same [0.14.0-bench build, branch, model and setup](#offline-practice-fusion). Ran `python edge/firmware/checks/check_fusion.py COM5` again with two additional [reference traces](../docs/validation-plan.md#rule-and-replay-fixtures). All 117 steps in 21 scenarios, 16 rejected requests and six autonomous cycles passed. Accelerated USB intervals were 15.016/15.016/5.015/5.032/2.046 s. Both queues remained empty and settings and sequence were unchanged. Local log `D:\atlag-idf-bench\v14-grid.log`. Repeated the [host commands](#practice-fusion-controls--2026-12-21) with an additional exact-window test. Firmware checks passed 39/39, tools 14/14, rule tests 14/14 and contracts 33/33.
+
+**Verified scheduling limitation** · At synthetic minute zero, 40 cm of 50 cm established Critical with an injected camera fault. The next 30 samples had valid Clear results and 12 cm water at two-minute intervals. Every change remained unavailable, each current condition was Undetermined and Critical was still held at minute 60. Even a perfect clock cannot provide a 900 s difference using only multiples of 120 s. The closest pairs differ from the target by 60 s. The provisional ±6 s drift allowance cannot address this case.
+
+**Comparison** · Added one simulated water reading at minute 15 with the image unavailable. The change was −28 cm and the current condition remained Undetermined. At minute 30 the 12 cm reading now had an exact baseline and zero change. Normal began the recovery hold. Further Normal readings at minutes 45 and 60 retained then cleared Critical. These two hour-long scenarios used synthetic timestamps over USB, separate from the real timer wakes.
+
+**Provisional resolution** · Test an additional timed water reference during Critical monitoring while preserving the regular two-minute observations, exact 15-minute change and 30-minute hold. Check clock precision, missing references and the additional energy cost before adopting a schedule. Only the test supplied the extra reference. Automatic scheduling and field acceptance remain **Open**.
 
 ### Practice inference memory and latency
 

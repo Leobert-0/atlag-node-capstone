@@ -8,11 +8,39 @@ The [device QA log](../../context/progress-tracker.md#device-qa-log) records the
 
 The [dual-USB header review](../../docs/hardware/bench-pins.md) records the provisional pin budget and outstanding board checks. No external pins are enabled by that plan.
 
+### Check offline sensor fusion
+
+ESP-19 joins the [practice classifier](#check-offline-practice-inference), [five-echo reducer](core/echo.hpp) and [monitor](core/monitor.cpp) on the ESP32-S3. It uses artificial colors, OV2640 color bars and simulated echo distances. These cannot measure drainage conditions. The probe and network stay disabled. Neither operation writes the journal.
+
+Use 0.14.0-bench with the camera attached and both queues empty. From the repository root run the [USB checker](checks/check_fusion.py) with the bench Python. Allow about a minute. It resets volatile replay history and puts the board through five timer sleeps.
+
+```powershell
+D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_fusion.py COM5
+```
+
+For an interactive trace over USB-UART, send one command per line. The following uses the practice model's Severe index and synthetic levels of 25, 27 and 29 cm. Expect Warning twice, then Critical at 1,800 seconds.
+
+```text
+FUSE RESET
+FUSE 0 BLUE 55 54.8 55.2 - 20
+FUSE 900 BLUE 53 52.8 53.2 - 20
+FUSE 1800 BLUE 51 50.8 51.2 - 20
+```
+
+- `FUSE RESET` clears the interactive fusion history independently of SAMPLE. Use increasing synthetic seconds or `-` for uncertain time. A boot clears interactive fusion history.
+- Choose RED, GREEN, BLUE, GRAY, RAMP or BARS. DARK renders the ESP-14 dark fixture and checks its quality. FAULT injects a missing camera. Both bypass inference. No scene input, supplied class or score is accepted.
+- Supply five distances in cm, with `-` for timeout. The [test geometry](fixtures/calibration-demo.json) uses an 80 cm mount, 50 cm reference and at least three echoes within 25–450 cm. The monitor uses exact 900-second comparisons, the default 50% Warning threshold and unknown resting voltage. Journal settings do not apply to this isolated test.
+- Each synthetic reply separates image quality, usable class, score in units of 1/256, echo validity, water level, signed 15-minute change, current condition, held alert and next interval. A dash marks an unavailable value or absent alert. Frame times are boot-relative microseconds, independent of the synthetic clock.
+
+`FUSE QUICK` starts six [autonomous steps](main/fusion.cpp) and resets SAMPLE history. Only the inputs are scripted. The board advances the synthetic clock by the interval it selects and schedules one real second per simulated minute. The checker expects start intervals of 15, 15, 5, 5 and 2 seconds, with a provisional 0.75 s USB timing margin. It checks timer wake and restored history after each sleep. The last dark frame should leave Critical held with an Undetermined current condition. Wait for `FUSION DONE` before sending more commands.
+
+The checker also replays two one-hour scenarios using synthetic timestamps. With only two-minute readings, the exact 900-second baseline is missing even after water falls. The second scenario adds a water-only reference at minute 15 and verifies recovery at minutes 30, 45 and 60. See the [scheduling limitation](../../context/progress-tracker.md#two-minute-recovery-after-critical). The checker supplies that extra sample manually. Firmware scheduling remains unchanged.
+
 ### Check offline practice inference
 
 ESP-17 uses [patch-v1](fixtures/patch-v1.json), a CNN trained on artificial colors. The class names exercise the planned output order. They have no interpretation as waste measurements. Only synthetic inputs and OV2640 color bars are available for inference. No scene capture, network, journal write or model-driven alert is enabled by this command.
 
-From the root run the [workstation reference](../ml/README.md#synthetic-practice-model) in the ML environment and the [USB check](checks/check_inference.py) in the bench environment. Firmware 0.13.0-bench needs the attached camera for BARS. Run outside timing and recovery trials because the USB checker resets volatile SAMPLE history.
+From the root run the [workstation reference](../ml/README.md#synthetic-practice-model) in the ML environment and the [USB check](checks/check_inference.py) in the bench environment. Firmware 0.14.0-bench needs the attached camera for BARS. Run outside timing and recovery trials because the USB checker resets volatile SAMPLE history.
 
 ```powershell
 edge/ml/.venv/Scripts/python.exe edge/ml/practice.py
@@ -27,7 +55,7 @@ Report setup, preparation and invocation separately. Preparation includes genera
 
 ### Profile practice inference
 
-Use the USB-powered 0.13.0-bench board with the OV2640 attached. From the repository root run the [ESP-18 checker](checks/check_performance.py) with the existing bench Python. Allow about a minute per run. The checker uses generated inputs and camera color bars only. It does not reset the board, submit SAMPLE observations, read scenes or write the queues.
+Use the USB-powered 0.14.0-bench board with the OV2640 attached. From the repository root run the [ESP-18 checker](checks/check_performance.py) with the existing bench Python. Allow about a minute per run. The checker uses generated inputs and camera color bars only. It does not reset the board, submit SAMPLE observations, read scenes or write the queues.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_performance.py COM5 --rounds 25
@@ -51,7 +79,7 @@ See the [measured results](../../context/progress-tracker.md#practice-inference-
 
 ### Check camera input preparation
 
-Use 0.13.0-bench with the camera attached. The [checker](checks/check_vision.py) uses the [training environment](../ml/README.md) for the first command and the USB environment with pyserial and Pillow for the second. From the repository root run
+Use 0.14.0-bench with the camera attached. The [checker](checks/check_vision.py) uses the [training environment](../ml/README.md) for the first command and the USB environment with pyserial and Pillow for the second. From the repository root run
 
 ```powershell
 edge/ml/.venv/Scripts/python.exe edge/firmware/checks/check_vision.py --reference
@@ -68,7 +96,7 @@ Each board reply includes two CRC32 values. `pattern` comes from the decoded col
 
 ESP-14 uses a square screen target with a white opening. The [diagnostic](core/bench_alignment.hpp) checks the fixed center crop above. Its **Provisional** settings apply only to this marker and quantizer. It cannot assess a drainage scene or establish camera pose at a site.
 
-Run the [synthetic check](checks/check_alignment.py) from the repository root with 0.13.0-bench and the USB environment. It renders full RGB frames in board RAM without starting the camera. It resets volatile SAMPLE history, relays each result to the board as the unassessable flag alongside a simulated Clear score of 0.91, and checks steady low water, high water and a fall with Critical held. No journal writes or wire fields are involved.
+Run the [synthetic check](checks/check_alignment.py) from the repository root with 0.14.0-bench and the USB environment. It renders full RGB frames in board RAM without starting the camera. It resets volatile SAMPLE history, relays each result to the board as the unassessable flag alongside a simulated Clear score of 0.91, and checks steady low water, high water and a fall with Critical held. No journal writes or wire fields are involved.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_alignment.py COM5
@@ -106,13 +134,13 @@ With the bench firmware installed, close other serial monitors. From the reposit
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_board.py COM5
 ```
 
-Use 0.13.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. A timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Other resets start fresh. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold. A final software restart and nine seconds of UART silence check that an idle board stays responsive.
+Use 0.14.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. A timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Other resets start fresh. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold. A final software restart and nine seconds of UART silence check that an idle board stays responsive.
 
 For ESP-08 preparation the same command compares 1,024 five-slot combinations with the [Python median reference](tools/calibrate.py). Each slot can contain its assigned valid distance, a timeout, 24.99 cm or 450.01 cm. A separate eight-step replay passes the board's `ECHO` output back to `SAMPLE` over USB. It checks a 1 cm rise, Critical, lost echoes, a missing baseline and a 30-minute hold. All distances, times, classes and voltages in these two cases are synthetic. No probe is required.
 
 ### Test settings, camera recovery and the persistent queue
 
-On the USB-powered 0.13.0-bench board with OV2640 attached, run the [journal check](checks/check_journal.py) from the root with pyserial 3.5 and Pillow 12.3.0. Allow about 40 seconds.
+On the USB-powered 0.14.0-bench board with OV2640 attached, run the [journal check](checks/check_journal.py) from the root with pyserial 3.5 and Pillow 12.3.0. Allow about 40 seconds.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_journal.py COM5
@@ -134,7 +162,7 @@ The check stops if another trial has pending parts. It uses only synthetic level
 
 ### Test physical camera recovery
 
-Use the [ESP-04 check](checks/check_camera_recovery.py) with the USB-powered 0.13.0-bench board, removable OV2640, pyserial 3.5 and Pillow. Keep the same PowerShell session, COM port and comparison path for all phases. Start with the camera attached, an empty local journal and a 50% Warning threshold. From the repository root run
+Use the [ESP-04 check](checks/check_camera_recovery.py) with the USB-powered 0.14.0-bench board, removable OV2640, pyserial 3.5 and Pillow. Keep the same PowerShell session, COM port and comparison path for all phases. Start with the camera attached, an empty local journal and a 50% Warning threshold. From the repository root run
 
 ```powershell
 $benchPython = 'D:\atlag-idf-bench\idf-env\Scripts\python.exe'
@@ -164,7 +192,7 @@ Use the [opt-in USB replay test](../../backend/README.md#esp32-s3-usb-replay) to
 
 ### Test USB power interruption
 
-Use 0.13.0-bench on the USB-only ESP32-S3, the [loopback replay prerequisites](../../backend/README.md#esp32-s3-usb-replay) and a free USB-UART port. Start with both queues empty. Run from the root. The optional [photo check](checks/check_power_photo.py) uses the attached OV2640 and Pillow. It stores only synthetic metadata and a digest in a new comparison file. Omit the two photo commands for telemetry alone.
+Use 0.14.0-bench on the USB-only ESP32-S3, the [loopback replay prerequisites](../../backend/README.md#esp32-s3-usb-replay) and a free USB-UART port. Start with both queues empty. Run from the root. The optional [photo check](checks/check_power_photo.py) uses the attached OV2640 and Pillow. It stores only synthetic metadata and a digest in a new comparison file. Omit the two photo commands for telemetry alone.
 
 ```powershell
 $env:PYTHON = 'D:\atlag-idf-bench\idf-env\Scripts\python.exe'
@@ -188,7 +216,7 @@ The relay snapshots 000004–000006 on both sides of the cut, compares the origi
 
 ### Measure start-to-start timing
 
-Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test supports 0.4.0-bench through 0.13.0-bench.
+Keep the PC awake and the board powered throughout. Run the [timing check](checks/check_cadence.py) from the repository root. The three commands take about 25 seconds, 45 minutes and 32 minutes respectively. The adaptive test supports 0.4.0-bench through 0.14.0-bench.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_cadence.py COM5
@@ -208,7 +236,7 @@ Only a timer wake with a valid RTC checksum resumes the run. The board clears th
 
 ### Compare synchronized camera timestamps
 
-Use 0.5.0-bench through 0.13.0-bench and keep the PC awake. From the root run the [USB clock check](checks/check_sync.py) first at eight-second intervals, then at two real 15-minute intervals. The PC sets fixed deadlines for this experiment even if the synthetic condition calls for a shorter interval.
+Use 0.5.0-bench through 0.14.0-bench and keep the PC awake. From the root run the [USB clock check](checks/check_sync.py) first at eight-second intervals, then at two real 15-minute intervals. The PC sets fixed deadlines for this experiment even if the synthetic condition calls for a shorter interval.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe -m unittest discover -s edge/firmware/checks -v
@@ -224,7 +252,7 @@ The script adds both frame radii to the absolute interval error before checking 
 
 ### Measure autonomous camera timing
 
-On 0.6.0-bench through 0.13.0-bench, run the [autonomous check](checks/check_autonomous.py) from the root. Keep the board powered and the PC awake for logging. The two short controls take about 25 seconds each. The full run takes about 31 minutes.
+On 0.6.0-bench through 0.14.0-bench, run the [autonomous check](checks/check_autonomous.py) from the root. Keep the board powered and the PC awake for logging. The two short controls take about 25 seconds each. The full run takes about 31 minutes.
 
 ```powershell
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge/firmware/checks/check_autonomous.py COM5 --passive

@@ -12,6 +12,7 @@ import { provisionAccount, roles } from '../operator-auth.mjs';
 import { createApp } from '../app.mjs';
 import { startHealthScheduler } from '../health-scheduler.mjs';
 import { checkEscalation } from './escalation.mjs';
+import { checkAccounts } from './accounts.mjs';
 import atlag from '../../contracts/fixtures/atlag.json' with { type: 'json' };
 
 async function replaySettings(directory, initial, configured) {
@@ -286,6 +287,8 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
     assert.ok(!JSON.stringify(registry).includes(password) && !JSON.stringify(registry).includes(device_token));
     await assert.rejects(webPool.query('DELETE FROM administration_events'), { code:'42501' });
   });
+  await t.test('SW-06 account access and audit', async session =>
+    checkAccounts(session, { pool, webPool, ingestPool, tls, listen, passwords, imagePath, clock:reads.clock }));
   await t.test('opt-in simulated escalation and Viewer access', async session =>
     checkEscalation(session, { pool, webPool, ingestPool, tls, listen, passwords, addNode, observe, records }));
   if (process.env.ATLAG_BROWSER_CHECK !== '1') return;

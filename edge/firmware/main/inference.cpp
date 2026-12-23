@@ -52,17 +52,24 @@ struct Reading {
     unsigned crc = 0, arena = 0, free_internal = 0, free_external = 0;
     int8_t scores[3]{};
 
-    void report(const char* source) const {
+    PracticePrediction prediction() const {
         const int top = std::max_element(scores, scores + 3) - scores;
+        using atlag::Blockage;
+        constexpr Blockage classes[] = {Blockage::clear, Blockage::partial, Blockage::severe};
         // valid_tensors checks the fixed softmax scale and zero point.
-        const int units = scores[top] + 128;
+        return {classes[top], unsigned(scores[top] + 128), crc, frame, end - before,
+                nullptr, {scores[0], scores[1], scores[2]}};
+    }
+
+    void report(const char* source) const {
+        const auto result = prediction();
+        const int units = result.score256;
         const bool usable = units / 256.0 >= atlag::Settings{50}.confidence_cutoff;
-        constexpr const char* labels[] = {"CLEAR", "PARTIAL", "SEVERE"};
         std::printf("ATLAG PRACTICE source=%s sha=%s bytes=%u input=%08x output=%d,%d,%d "
                     "score256=%d class=%s quality=%s frame_us=%lld setup_us=%lld prepare_us=%lld "
                     "invoke_us=%lld arena=%u stack_free=%u",
                     source, digest, unsigned(sizeof model_bytes), crc,
-                    scores[0], scores[1], scores[2], units, usable ? labels[top] : "-",
+                    scores[0], scores[1], scores[2], units, usable ? practice_label(result.top) : "-",
                     usable ? "OK" : "LOW_CONF", frame, setup, before - ready, end - before,
                     arena, unsigned(uxTaskGetStackHighWaterMark(nullptr)));
     }
@@ -136,7 +143,31 @@ const char* run(const char* source, const Patch* patch, uint8_t* workspace,
     result.arena = interpreter.arena_used_bytes();
     return nullptr;
 }
+
+bool valid_source(const char* source, const Patch*& patch) {
+    for (const auto& p : patches) if (!std::strcmp(source, p.name)) patch = &p;
+    return patch || !std::strcmp(source, "RAMP") || !std::strcmp(source, "BARS");
+}
+
+const char* execute(const char* source, const Patch* patch, Reading& result, bool measure, bool held) {
+    const Crop crop(false);
+    const auto size = arena_bytes + crop.rgb_bytes() + crop.scratch_bytes();
+    auto* workspace = static_cast<uint8_t*>(heap_caps_aligned_alloc(16, size, external));
+    const char* error = workspace ? run(source, patch, workspace, result, measure, held) : "allocation";
+    heap_caps_free(workspace);
+    return error;
+}
 } // namespace
+
+bool practice_predict(const char* source, PracticePrediction& prediction) {
+    const Patch* patch = nullptr;
+    if (!valid_source(source, patch)) return false;
+    Reading result;
+    prediction = {};
+    prediction.error = execute(source, patch, result, false, false);
+    if (!prediction.error) prediction = result.prediction();
+    return true;
+}
 
 bool practice_inference(const char* source, bool measure) {
     if (!measure && !std::strcmp(source, "UNASSESSABLE")) {
@@ -146,10 +177,7 @@ bool practice_inference(const char* source, bool measure) {
     const bool held = measure && !std::strcmp(source, "BARS_HELD");
     if (held) source = "BARS";
     const Patch* patch = nullptr;
-    for (const auto& p : patches) if (!std::strcmp(source, p.name)) patch = &p;
-    if (!patch && std::strcmp(source, "RAMP") && std::strcmp(source, "BARS")) return false;
-    const Crop crop(false);
-    const auto size = arena_bytes + crop.rgb_bytes() + crop.scratch_bytes();
+    if (!valid_source(source, patch)) return false;
     Reading result;
     Heap ram{}, psram{};
     if (measure) {
@@ -161,9 +189,7 @@ bool practice_inference(const char* source, bool measure) {
         }
     }
     const auto start = esp_timer_get_time();
-    auto* workspace = static_cast<uint8_t*>(heap_caps_aligned_alloc(16, size, external));
-    const char* error = workspace ? run(source, patch, workspace, result, measure, held) : "allocation";
-    heap_caps_free(workspace);
+    const char* error = execute(source, patch, result, measure, held);
     const auto end = esp_timer_get_time();
     unsigned low_ram = 0, low_psram = 0;
     Heap after_ram{}, after_psram{};

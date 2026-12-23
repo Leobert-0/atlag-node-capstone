@@ -121,6 +121,8 @@ The brackets denote arguments to replace. Put holds on simulated images before t
 
 For the disposable local demonstration run `npm.cmd --prefix backend run demo:signin`. It starts a loopback server and a temporary PostgreSQL database with simulated records, prompts for the selected account's password and discards the account on normal shutdown. The separate HTTPS service supports the same operator API with a persistent database.
 
+For SW-06, run `npm.cmd --prefix backend run migrate` with the database owner's `DATABASE_URL` for an existing simulation database. [Migration 012](migrations/012_account_audit.sql) checks existing and new account and password audit entries. The workstation launchers apply migrations automatically. The [account exercise](checks/accounts.mjs) runs with `node --test backend/checks/ingest.test.mjs` from the repository root using the [synthetic check prerequisites](#run-the-synthetic-integration-checks). It uses disposable accounts and requires no board. Forgotten-password recovery stays disabled.
+
 1. Apply migrations with the database owner. Use `npm.cmd --prefix backend run provision:operator -- officer Officer` with the provisioning connection in `DATABASE_URL`. The CLI prompts for a password with input hidden. For unattended tests it accepts `ATLAG_NEW_PASSWORD` from the environment. An existing username causes the insert to fail.
 2. For the HTTP service, set `DATABASE_URL` to the device-ingest connection and `OPERATOR_DATABASE_URL` to a separate restricted login for the same database. Omit `DEMO_READ_DATABASE_URL`. Grant the operator login the following privileges, replacing `operator_web` with its database role:
 

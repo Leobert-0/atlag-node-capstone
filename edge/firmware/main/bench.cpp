@@ -21,7 +21,7 @@ bool queue_command(char** fields, size_t count);
 
 namespace {
 using namespace atlag;
-constexpr Geometry fixture{80, 50, 25, 450};
+constexpr auto& fixture = bench_geometry;
 Monitor replay(Settings{fixture.reference_cm});
 
 // Allow time for camera setup and a bounded UART frame transfer on the bench.
@@ -41,7 +41,7 @@ const char* reset_reason() {
 
 // Each sleep arms exactly one timer restore. Never resume on an ordinary reset.
 static_assert(std::is_trivially_copyable_v<Monitor>);
-enum class Mode : uint8_t { quick, full, adaptive, auto_quick, auto_full, journal };
+enum class Mode : uint8_t { quick, full, adaptive, auto_quick, auto_full, journal, fusion };
 struct Snapshot {
     int64_t trial_time_us; // RTC origin for AUTO, next synthetic timestamp for RUN.
     uint8_t monitor[sizeof(Monitor)];
@@ -108,14 +108,15 @@ bool cadence(unsigned cycle, Mode mode) {
     replay = Monitor(Settings{fixture.reference_cm});
 }
 
-bool run_journal(unsigned cycle, int64_t synthetic_us) {
+bool run_trial(Mode mode, unsigned cycle, int64_t synthetic_us) {
     int64_t sleep_us = 0;
-    const bool ok = journal_cycle(replay, cycle, synthetic_us, sleep_us);
+    const bool ok = mode == Mode::fusion ? fusion_cycle(replay, cycle, synthetic_us, sleep_us)
+                                         : journal_cycle(replay, cycle, synthetic_us, sleep_us);
     std::printf("ATLAG STACK free_min_bytes=%u\n", unsigned(uxTaskGetStackHighWaterMark(nullptr)));
-    if (ok && sleep_us > 0) sleep_for(sleep_us, cycle + 1, Mode::journal, synthetic_us);
+    if (ok && sleep_us > 0) sleep_for(sleep_us, cycle + 1, mode, synthetic_us);
     reset_replay();
     if (!ok || sleep_us > 0) return false;
-    std::puts("ATLAG RUN DONE");
+    std::puts(mode == Mode::fusion ? "ATLAG FUSION DONE" : "ATLAG RUN DONE");
     std::fflush(stdout);
     return true;
 }
@@ -123,7 +124,7 @@ bool run_journal(unsigned cycle, int64_t synthetic_us) {
 bool resume_trial() {
     const auto mode = snapshot.mode;
     const auto cycle = snapshot.cycle;
-    if (mode == Mode::journal) return run_journal(cycle, snapshot.trial_time_us);
+    if (mode == Mode::journal || mode == Mode::fusion) return run_trial(mode, cycle, snapshot.trial_time_us);
     if (mode != Mode::auto_quick && mode != Mode::auto_full) {
         return cycle >= 2 && cadence(cycle, mode);
     }
@@ -202,11 +203,11 @@ bool sample(char** fields, size_t count) {
 }
 
 bool dispatch(char* line) {
-    char* fields[7];
+    char* fields[8];
     size_t count = 0;
     char* save = nullptr;
     for (char* word = strtok_r(line, " ", &save); word; word = strtok_r(nullptr, " ", &save)) {
-        if (count == 7) return false;
+        if (count == std::size(fields)) return false;
         fields[count++] = word;
     }
     if (!count) return false;
@@ -273,10 +274,29 @@ bool dispatch(char* line) {
         if (!cfg.valid()) return false;
         replay = Monitor(cfg);
         std::puts("ATLAG SYNTHETIC RESET");
-    } else if (count == 6 && !std::strcmp(cmd, "ECHO")) {
+    } else if (count == 2 && !std::strcmp(cmd, "FUSE")) {
+        if (!std::strcmp(fields[1], "QUICK")) {
+            reset_replay();
+            return run_trial(Mode::fusion, 1, 0);
+        }
+        if (std::strcmp(fields[1], "RESET")) return false;
+        reset_fusion();
+        std::puts("ATLAG FUSION RESET");
+    } else if ((count == 6 && !std::strcmp(cmd, "ECHO")) ||
+               (count == 8 && !std::strcmp(cmd, "FUSE"))) {
         Echoes echoes{};
         for (size_t i = 0; i < echoes.size(); ++i) {
-            if (!numeric(fields[i + 1], echoes[i])) return false;
+            if (!numeric(fields[count - echoes.size() + i], echoes[i])) return false;
+        }
+        if (count == 8) {
+            std::optional<uint64_t> second;
+            if (std::strcmp(fields[1], "-")) {
+                if (std::strspn(fields[1], "0123456789") != std::strlen(fields[1])) return false;
+                errno = 0;
+                second = std::strtoull(fields[1], nullptr, 10);
+                if (errno || *second > UINT64_MAX / 1000000) return false;
+            }
+            return fusion_sample(second, fields[2], echoes);
         }
         const auto level = reduce_echoes(echoes, fixture);
         if (level) std::printf("ATLAG ECHO SYNTHETIC %.9g %.9g %.9g\n",
@@ -286,7 +306,7 @@ bool dispatch(char* line) {
         return sample(fields, count);
     } else if (count == 2 && !std::strcmp(cmd, "RUN") && !std::strcmp(fields[1], "QUICK")) {
         reset_replay();
-        return run_journal(1, 0);
+        return run_trial(Mode::journal, 1, 0);
     } else return journal_command(fields, count) || queue_command(fields, count);
     return true;
 }
