@@ -170,6 +170,16 @@ The [scheduler](../backend/health-scheduler.mjs) checks active simulated deploym
 
 **Provisional dashboard refresh for item 11.** The connected Overview, Maintenance and Node Detail screens request the latest projection 15 seconds after the previous request finishes, with a 10-second timeout. Hidden tabs pause polling and hide previous readings until a successful refresh on return. Reconnection also triggers a read when idle. Failed refreshes hide readings and offer a retry. A dashboard read failure alone establishes no device outage. These browser timings leave part of the [NFR-04](validation-plan.md#non-functional-requirements) budget for delivery and rendering. They do not change the monitoring cadence, contact thresholds or health scheduler.
 
+### History filters and CSV
+
+**SW-08 · Synthetic database** · From and Through are inclusive Philippine calendar dates. The dashboard sends the start of From and the midnight after Through, using UTC+08:00 or equivalent UTC instants. The API compares the original measurement instant with the inclusive lower and exclusive upper bounds. A late reading stays under its original deployment and measurement date. Its receipt time remains separate. An uncertain clock is flagged and cannot contribute an alert transition.
+
+History requires whole-second timestamps with an explicit offset. Reject year zero, leap seconds, offsets of 16 hours or more, malformed cursors and empty or reversed time intervals with 400. A single calendar day spans two distinct midnight boundaries. A deployment filter alone matches that code across simulated nodes. Combine it with the node ID for a single installation.
+
+The dashboard reads 50 rows at a time. Each cursor tracks the last measurement time, node, deployment and record ID. The demo CSV uses the same filters without a cursor or page limit. It reads 250-row chunks in a single repeatable-read transaction. Each dashboard page is a separate read. Repeat the search to include new arrivals when comparing with an export.
+
+`ts` preserves the device offset. `measured_at` and `received_at` give normalized instants. Level uses cm and percent, and `rate_cm15` is the signed change in cm over 15 minutes. A blank numeric cell represents a missing value. Revision zero and a zero change remain numeric. `alert_changed` marks an opening, change or release based on trusted observations across the full deployment, including rows outside the selected range. `prior_alert` is populated only for a transition from an existing alert. Viewer History omits these two fields. Signed-in CSV stays denied pending agreement on roles and fields.
+
 ### Simulated evidence retention
 
 **SW-07 · Provisional** · At capture plus 720 hours, Detail, Overview, History and demo CSV withhold the image reference. An authorized JPEG request returns 404 even if cleanup is delayed or an incident hold is active. The [retention worker](../backend/README.md#exercise-retention-in-a-synthetic-database) checks unheld simulated images at startup and once per minute. Clearing a JPEG and recording the purge commit together. A purged record remains expired even if a replay evaluates it at an earlier time. Its original capture time and receipt remain available.

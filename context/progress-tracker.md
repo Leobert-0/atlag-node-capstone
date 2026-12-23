@@ -10,9 +10,10 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 
 | Handoff | Current position · 2026-12-23 |
 |---|---|
-| Active · SW-07 awaiting policy | [Privacy and retention](software-roadmap.md#sw-07-privacy-and-retention) · Items 06/09/12/13, NFR-12/13. The 30-day monitoring period is Provisional. Agree incident authority, private review, backup expiry and training-copy handling before real data. |
-| Next · SW-08 | [History and CSV](software-roadmap.md#sw-08-history-and-csv) · Compare paged History with large synthetic exports, including time zones, late records, quality fields, alert transitions and relocation. Keep signed-in exports denied pending approval. |
-| Last verified software | [SW-07 workstation checks](#privacy-and-retention--2026-12-23) · `feature/privacy-and-retention` · [restore checks](../backend/checks/retention.test.mjs) and [migration 013](../backend/migrations/013_simulated_retention.sql) |
+| Active · SW-08 awaiting policy | [History and CSV](software-roadmap.md#sw-08-history-and-csv) · Items 04/10/12/13, FR-16/17 and NFR-12. Synthetic comparison verified. Keep signed-in CSV denied until export roles and permitted fields are agreed. Repeat the comparison under the approved access rules. |
+| Next · SW-09 | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Review Figures 2.19–2.23, phone navigation, zoom, keyboard focus, contrast, states and alternatives to charts and maps. Record first-time participant results separately. |
+| Last verified software | [SW-08 workstation checks](#history-and-csv--2026-12-23) · `feature/history-and-csv` · [export comparison](../backend/checks/history-export.mjs) and [browser checks](../dashboard/checks/database-history.js) |
+| Pending policy · SW-07 | [Privacy and retention](#privacy-and-retention--2026-12-23) · The 30-day monitoring period is Provisional. Agree incident authority, private review, backup expiry and training-copy handling before real data. |
 | Pending policy · SW-06 | [Accounts and access](#accounts-and-access--2026-12-23) · Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
 | Pending policy · SW-05 | [Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
 | Open | [SW-04](software-roadmap.md#sw-04-critical-notifications) needs approved recipients and a channel before integration and an authorized delivery test. Board delivery reports, field power policy, missed-upload limits, LTE timing and availability remain Open. |
@@ -42,6 +43,8 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-08 · Items 04, 10, 12 and 13 · 2026-12-23** · **Verified** for [synthetic History and CSV](#history-and-csv--2026-12-23). All 34 fields matched across 1,003 records and a relocation. Signed-in exports remain disabled. Export permissions and field selection are **Open**.
 
 **SW-07 · Items 06, 09, 12 and 13 · 2026-12-23** · **Verified** for [simulated cleanup and restore](#privacy-and-retention--2026-12-23). The capture deadline still controls access during a failed cleanup. Incident holds retain bytes privately. Actual retention periods and disposal of independent copies remain **Open**.
 
@@ -170,6 +173,19 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### History and CSV · 2026-12-23
+
+**SW-08 · 04, 10, 12 and 13 · FR-16/17 and NFR-12** · Windows, `feature/history-and-csv` after `a8403b1`. [History](../backend/read-model.mjs) filters by access and date before paging, then joins alert transitions from the relevant deployment timelines. [Detail in each row](../dashboard/src/History.jsx) includes the record ID, Philippine times to the second, readable quality flags, 15-minute change and permitted alert transitions.
+
+| Procedure | Verified workstation result |
+|---|---|
+| `node --test backend/checks/ingest.test.mjs` using Git OpenSSL and Zig 0.14.1 | 33 passed after fixes. Year zero originally returned 503. [Filter checks](../backend/demo-reads.mjs) return 400 for unsupported dates, offsets and malformed cursors. The 1,003-row comparison took 32.800 s before the query change and 1.441 s after it in separate runs. These times include several requests and CSV parsing. |
+| [Synthetic comparison](../backend/checks/history-export.mjs) with Python CSV parsing on PostgreSQL 18.7 | All 34 columns matched 21 History pages and five CSV chunks. Equivalent UTC and Philippine bounds produced identical exports. The closed deployment contributed 500 rows and the next contributed 503. A backfilled Warning became the predecessor of Critical. Four transitions matched, including release. Checked reused IDs, equal times, clock uncertainty, nulls, negative change, zero revision, quoted multiline text and empty results. |
+| `npm.cmd --prefix backend test` with Git OpenSSL, `ATLAG_ZIG` set to Zig 0.14.1, `ATLAG_BROWSER_CHECK=1` and no board port | 56 passed, only physical USB skipped. [Desktop and phone](../dashboard/checks/database-history.js) checked filters, invalid ranges, page two export scope and retry. [All four signed-in roles](../backend/checks/operator-access.mjs) received 403 for filtered CSV and 404 for the public demo path on that service. Node 24.11.1, npm 11.6.2, Python 3.12.5, Edge 159.0.4402.72. |
+| `npm.cmd --prefix contracts test`, `node --test dashboard/checks/simulator.test.js`, `npm.cmd --prefix dashboard run build` and the [production preview procedure](../dashboard/README.md#verify-the-production-preview) on port 4178 | 33 contract and four simulator checks passed. Vite 8.4.2 built the dashboard. Desktop and phone fixture workflows passed, including the simulated map outage and filtered CSV download. |
+
+**Open** · Confirm signed-in export roles and allowed columns. The comparison used stable synthetic records after backfill. Separate page requests can reflect later arrivals. Each export reads one database snapshot. No field accounts or field records were used.
 
 ### Privacy and retention · 2026-12-23
 
@@ -477,7 +493,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-14 | [Contact thresholds and backlog recovery](../backend/checks/demo-reads.mjs) and [signed-in scheduler](#device-health-and-connectivity--2026-12-20) | Physical outage, batching, suspension and reconnect |
 | FR-15 | [Ranking and relocation](../backend/checks/demo-reads.mjs), [officer audit](../backend/checks/operator-access.mjs) and [simulated notifications](#critical-notifications--2026-12-20) | Authorized delivery, real alert review and escalation procedure |
 | FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs), [account races and audit](#accounts-and-access--2026-12-23), [simulated escalation](#officer-escalation--2026-12-20) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions, recovery and review policy |
-| FR-17 | [Filtered archive, paging and CSV](../dashboard/checks/database-history.js) and [persisted actions](../backend/checks/operator-access.mjs) | Approved signed-in export roles and field audit review |
+| FR-17 | [Filtered archive and large CSV comparison](#history-and-csv--2026-12-23) and [persisted actions](../backend/checks/operator-access.mjs) | Approved signed-in export roles, fields and field audit review |
 | NFR-01 | [Held-out scoring arithmetic](../edge/ml/test_manifest.py) | Authorized originals, actual accuracy and severe recall |
 | NFR-02 | [Practice CNN size and parity](#offline-practice-inference) and [latency and memory with camera buffers held](#practice-inference-memory-and-latency) | Released model timing, size, peak memory and energy |
 | NFR-03 | [MAE, bias, invalid fraction and repeatability](../edge/firmware/tools/test_calibrate.py) | Synchronized reference levels under site conditions |

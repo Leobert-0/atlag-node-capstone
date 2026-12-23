@@ -11,20 +11,27 @@ const identity = /^[A-Za-z0-9_-]{1,8}$/;
 const recordId = /^[A-Za-z0-9_-]{1,12}$/;
 const token = tuple => Buffer.from(JSON.stringify(tuple)).toString('base64url');
 
+// History bounds and cursors must work in both Date and timestamptz.
+// The wire format alone permits year zero, leap seconds and wider offsets.
+function historyTime(value) {
+  return validTimestamp(value) && !value.startsWith('0000-') && Number.isFinite(Date.parse(value)) &&
+    (value.endsWith('Z') || Number(value.slice(-5,-3)) < 16);
+}
+
 function filters(query, csv) {
   const { node, dep, from, until, limit = '250', cursor } = query;
   const allowed = csv ? ['node','dep','from','until'] : ['node','dep','from','until','limit','cursor'];
   const invalid = () => new IngestError(400, 'Invalid history filter, page size or cursor');
   if (Object.keys(query).some(k => !allowed.includes(k) || typeof query[k] !== 'string') ||
       [node,dep].some(v => v !== undefined && !identity.test(v)) ||
-      [from,until].some(v => v !== undefined && !validTimestamp(v)) ||
+      [from,until].some(v => v !== undefined && !historyTime(v)) ||
       (from && until && Date.parse(from) >= Date.parse(until)) ||
       !/^[1-9]\d{0,3}$/.test(limit) || Number(limit) > 1000) throw invalid();
   let tuple = null;
   if (cursor !== undefined) {
     try { tuple = JSON.parse(Buffer.from(cursor, 'base64url').toString()); } catch { throw invalid(); }
     if (!Array.isArray(tuple) || tuple.length !== 4 || !tuple.every(v => typeof v === 'string') ||
-        !validTimestamp(tuple[0]) || !identity.test(tuple[1]) || !identity.test(tuple[2]) ||
+        !historyTime(tuple[0]) || !identity.test(tuple[1]) || !identity.test(tuple[2]) ||
         !recordId.test(tuple[3]) || token(tuple) !== cursor) throw invalid();
   }
   return { node, dep, from, until, limit: Number(limit), cursor: tuple };
