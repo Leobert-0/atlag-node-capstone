@@ -10,9 +10,10 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 
 | Handoff | Current position · 2026-12-23 |
 |---|---|
-| Active · SW-06 awaiting policy | [Accounts and access](software-roadmap.md#sw-06-accounts-and-access) · Items 12/13, FR-16, NFR-12/13. Synthetic checks verified. Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
-| Next · SW-07 | [Privacy and retention](software-roadmap.md#sw-07-privacy-and-retention) · Exercise scheduled expiry, deletion outcomes and restore with synthetic evidence. Keep the 30-day period Provisional and confirm incident and backup policies separately. |
-| Last verified software | [SW-06 workstation checks](#accounts-and-access--2026-12-23) · `feature/accounts-and-access` · [account checks](../backend/checks/accounts.mjs) and [migration 012](../backend/migrations/012_account_audit.sql) |
+| Active · SW-07 awaiting policy | [Privacy and retention](software-roadmap.md#sw-07-privacy-and-retention) · Items 06/09/12/13, NFR-12/13. The 30-day monitoring period is Provisional. Agree incident authority, private review, backup expiry and training-copy handling before real data. |
+| Next · SW-08 | [History and CSV](software-roadmap.md#sw-08-history-and-csv) · Compare paged History with large synthetic exports, including time zones, late records, quality fields, alert transitions and relocation. Keep signed-in exports denied pending approval. |
+| Last verified software | [SW-07 workstation checks](#privacy-and-retention--2026-12-23) · `feature/privacy-and-retention` · [restore checks](../backend/checks/retention.test.mjs) and [migration 013](../backend/migrations/013_simulated_retention.sql) |
+| Pending policy · SW-06 | [Accounts and access](#accounts-and-access--2026-12-23) · Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
 | Pending policy · SW-05 | [Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
 | Open | [SW-04](software-roadmap.md#sw-04-critical-notifications) needs approved recipients and a channel before integration and an authorized delivery test. Board delivery reports, field power policy, missed-upload limits, LTE timing and availability remain Open. |
 | Parallel work | [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management) can use synthetic inputs while site authorization and collection terms remain Open. |
@@ -41,6 +42,8 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-07 · Items 06, 09, 12 and 13 · 2026-12-23** · **Verified** for [simulated cleanup and restore](#privacy-and-retention--2026-12-23). The capture deadline still controls access during a failed cleanup. Incident holds retain bytes privately. Actual retention periods and disposal of independent copies remain **Open**.
 
 **SW-06 · Items 12 and 13 · 2026-12-23** · **Verified** for [synthetic account edits and audit](#accounts-and-access--2026-12-23). Competing edits preserve one change and one audit event. Revoked sessions remain invalid after access is restored. Forgotten-password recovery stays disabled. Field policy remains **Open**.
 
@@ -167,6 +170,21 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Privacy and retention · 2026-12-23
+
+**SW-07 · 06, 09, 12 and 13 · NFR-12/13 preparation** · Windows, `feature/privacy-and-retention` after `fd952c9`. [Migration 013](../backend/migrations/013_simulated_retention.sql) scopes the cleanup view to unheld, unpurged simulations and withholds purged references during earlier replays. The [worker](../backend/demo-retention.mjs) runs at startup and every minute in the live simulation. Standalone scheduling is opt-in with a separate maintenance connection.
+
+| Procedure | Verified workstation result |
+|---|---|
+| `node --test backend/checks/retention.test.mjs` with Git OpenSSL, temporary PostgreSQL 18.7 and four synthetic records | Both checks passed. Copied the stopped database and opened the copy. At capture plus 720 hours, both expired and held images returned 404 after returning 200 one millisecond earlier. History and demo CSV withheld expired references. Signed-in CSV remained denied. |
+| Deny audit insertion, restore grants, replay the JPEG, rewind the evaluation clock, run competing sweeps and release a hold | Audit failure rolled back deletion. Startup cleared the eligible image. Replay and clock rewind could not restore its reference. Concurrent sweeps produced one purge for the next expiry. The final release cleared held bytes. Three purge events recorded their database actors. The excluded synthetic control stayed intact. Overlapping ticks, retry and shutdown passed. |
+| Start `node backend/server.mjs` on loopback with `DEMO_RETENTION_SCHEDULE=1`, a temporary database and [restricted grants](../backend/README.md#exercise-retention-in-a-synthetic-database) | The HTTPS listener responded after startup. The expired synthetic image had null bytes and one purge attributed to the cleanup login. |
+| `npm.cmd --prefix backend test` with Git OpenSSL, Zig 0.14.1, `ATLAG_BROWSER_CHECK=1` and no board port | 53 passed, only the physical USB test skipped. Edge 159.0.4402.72, Node 24.11.1, npm 11.6.2, Python 3.12.5. An earlier direct Node run with the browser flag lacked the npm CLI path for the History check. The npm suite supplied it and passed. |
+| [Maintenance preview](../backend/checks/operator-access.mjs) and [dataset export](../backend/checks/dataset.test.mjs) within the suite | With six seconds of access left, advancing the browser clock by 6,001 ms removed the preview and revoked its blob URL before polling. A deleted training photo returned 404. The stale export request returned 409. The next export had nine originals and omitted the deleted file. The earlier ten-image export retained it. |
+| `npm.cmd --prefix contracts test`, `node --test dashboard/checks/simulator.test.js`, `npm.cmd --prefix dashboard run build` | 33 contract checks and four simulator checks passed. Vite 8.4.2 built the dashboard. |
+
+**Provisional** · 720 hours from monitoring capture. **Open** · Agree incident authority, private review, backup expiry, reconciliation of changes since backup and training-copy disposal. The rehearsal used disposable synthetic images. Clearing database bytes does not erase independent exports, recovery logs or backups. No private review route was enabled.
 
 ### Accounts and access · 2026-12-23
 
@@ -472,7 +490,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-10 | [Enclosure procedure](../docs/validation-plan.md#non-functional-requirements) specified | Assembly inspection, temperature and ingress evidence |
 | NFR-11 | [Keyboard and phone workflows](../dashboard/checks/fixture-preview.js), contrast samples and [timer rehearsal](../contracts/evaluation/first-use.test.mjs) | First-time participant answers, elapsed times and complete contrast review |
 | NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs), [revocation and audit rollback](#accounts-and-access--2026-12-23) and [Viewer access limits](../backend/checks/escalation.mjs) | Field deployment and account policy review |
-| NFR-13 | [Image access, hold and purge](../backend/checks/demo-reads.mjs) | Authorized ROI, private review procedures and production retention |
+| NFR-13 | [Image access, hold and purge](../backend/checks/demo-reads.mjs) and [scheduled cleanup, preview expiry and restore](#privacy-and-retention--2026-12-23) | Authorized ROI, private review, backup and training-copy disposal, production retention |
 | NFR-14 | [Audited settings](../backend/checks/operator-access.mjs) and [local Warning adoption](#usb-journal-and-recovery) | Authenticated field provisioning and physical replacement demonstration |
 | NFR-15 | [Ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) through [monitoring](../dashboard/checks/database-monitoring.js) | **Verified** for simulation. Field scope remains one prototype. |
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |

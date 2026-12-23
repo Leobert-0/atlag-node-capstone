@@ -47,12 +47,13 @@ export function DatabaseOperations({ page, node, dep, anchor, role, back }) {
   return <>
     {notice}
     <div hidden={read.failed || read.paused}>
-      <MonitoringView data={data} page={page} role={role} back={back} />
+      <MonitoringView data={data} page={page} role={role} back={back}
+        requestedAt={read.failed || read.paused ? null : read.requestedAt} />
     </div>
   </>;
 }
 
-function MonitoringView({ data, page, role, back }) {
+function MonitoringView({ data, page, role, back, requestedAt }) {
   const sites = useMemo(() => data.deployments?.map(row => asSite(row, role)) || [], [data, role]);
   if (page === "detail") {
     const site = { ...asSite(data.deployment), records: data.samples, transitions: data.transitions,
@@ -60,6 +61,12 @@ function MonitoringView({ data, page, role, back }) {
       simulateEscalation: data.escalation_simulation, sharedWithViewer: data.shared_with_viewer,
       currentCondition: data.deployment.current_condition,
       actions: data.actions, settings: data.settings, appliedVersion: data.deployment.applied_version };
+    if (site.evidence?.url) {
+      // Use the simulation's remaining lifetime, even on a different browser clock.
+      const remaining = Date.parse(data.deployment.evidence.expires_at) - Date.parse(data.evaluated_at);
+      if (requestedAt == null) site.evidence.url = null;
+      else site.evidence.deadline = requestedAt + remaining;
+    }
     return <Detail site={site} role={role} now={data.evaluated_at} back={back} database />;
   }
   const byKey = new Map(sites.map(s => [s.route, s]));

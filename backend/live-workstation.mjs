@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { Pool } from 'pg';
 import { createApp } from './app.mjs';
-import { purgeExpired } from './demo-retention.mjs';
+import { purgeExpired, startRetentionWorker } from './demo-retention.mjs';
 import { provisionAccount } from './operator-auth.mjs';
 import { readPassword } from './provision-operator.mjs';
 import { deliver, deviceToken, fetchSettings, frame, replayDue } from './simulation-feed.mjs';
@@ -109,10 +109,10 @@ export async function startSimulation(pool, dir, credentials = async () => ({
   const jpeg = await readFile(new URL('../dashboard/public/evidence-demo.jpg', import.meta.url));
   const ingest = new Pool({ ...pool.options, password: pool.options.password, options: '-c role=replay_ingest' });
   const server = createServer(tls, createApp(ingest, { clock }));
-  let timer, running;
+  let timer, running, stopRetention;
   async function stop() {
     clearInterval(timer);
-    await running;
+    await Promise.all([running, stopRetention?.()]);
     if (server.listening) await new Promise(resolve => server.close(resolve));
     await ingest.end();
   }
@@ -121,18 +121,15 @@ export async function startSimulation(pool, dir, credentials = async () => ({
     const connection = { port, ca: tls.cert, jpeg, key: pool.options.password };
     const device = { send: message => deliver(connection, message), settings: site => fetchSettings(connection, site),
       monitors:new Map(), tokenHash: node => sha256(deviceToken(connection.key,node)) };
-    let maintenanceDue = 0;
     async function tick() {
       const results = await replayDue(pool, device, clock());
       for (const { node, error } of results) {
         if (error) console.error(node, 'ingest pending. Will retry.', error.message);
       }
-      if (Date.now() >= maintenanceDue) {
-        await purgeExpired(pool);
-        maintenanceDue = Date.now() + 60_000;
-      }
     }
     await tick();
+    if (automatic) stopRetention = await startRetentionWorker(pool, { clock });
+    else await purgeExpired(pool, clock());
     if (automatic) timer = setInterval(() => {
       if (running) return;
       running = tick().catch(() => console.error('Simulation pass failed. Will retry.'))

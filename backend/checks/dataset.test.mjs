@@ -156,7 +156,7 @@ for i in range(14):
   assert.equal(photos.length, 11);
   assert.ok(photos[1].similar && photos[1].flags.includes('Low contrast'));
   assert.equal((await json(admin.get('practice/photos'))).length, 1);
-  const snapshot = createHash('sha256')
+  const snapshotOf = photos => createHash('sha256')
     .update(
       photos
         .filter((r) => r.final)
@@ -164,6 +164,7 @@ for i in range(14):
         .join(','),
     )
     .digest('hex');
+  const snapshot = snapshotOf(photos);
   assert.equal((await admin.post('export', { data: { confirmed: true, snapshot: 'stale' } })).status(), 409);
   const result = await json(admin.post('export', { data: { confirmed: true, snapshot } }));
   assert.equal(result.count, 10);
@@ -212,6 +213,24 @@ for part in ("train","validation"):
   const restored = await login('administrator');
   assert.equal((await json(restored.get(path))).length, 10);
   if (checkBrowser) await browserTest(service.url, passwords, dir);
+  await t.test('SW-07 deleted training previews and later exports exclude the original, previous copies remain separate', async () => {
+    const id = photos[0].id;
+    const hash = createHash('sha256').update(first).digest('hex');
+    const preview = path + '/' + id;
+    const response = await restored.get(preview);
+    assert.equal(response.status(), 200);
+    assert.equal(response.headers()['cache-control'], 'no-store');
+    await json(restored.delete(preview), 204);
+    assert.equal((await restored.get(preview)).status(), 404);
+    assert.equal((await restored.post('export', { data: { confirmed: true, snapshot } })).status(), 409);
+    const remaining = await json(restored.get(path));
+    const next = await json(restored.post('export', { data: { confirmed: true, snapshot: snapshotOf(remaining) } }));
+    assert.equal(next.count, 9);
+    const updated = join(dir, 'exports', next.name);
+    assert.ok(!(await readFile(join(updated, 'originals.csv'), 'utf8')).includes(id));
+    await assert.rejects(readFile(join(updated, 'images', hash)), { code: 'ENOENT' });
+    assert.ok((await readFile(join(output, 'images', hash))).equals(first));
+  });
 });
 
 async function browserTest(url, passwords, dir) {

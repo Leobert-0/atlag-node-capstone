@@ -16,6 +16,7 @@ export function useDemoRead(path, refreshMs = 0) {
       // Bound both the response and its body so a stalled read cannot stop polling.
       const deadline = refreshMs ? setTimeout(() => controller.abort(), 10_000) : undefined;
       let status;
+      const requestedAt = Date.now();
       try {
         const response = await fetch(path, { signal: controller.signal, cache: "no-store" });
         if (active !== controller) return;
@@ -26,7 +27,7 @@ export function useDemoRead(path, refreshMs = 0) {
         if (!response.ok) throw new Error(String(status));
         const data = await response.json();
         if (data.source !== "SIMULATED") throw new Error("Unexpected data source");
-        if (active === controller) setResult({ path, attempt, data });
+        if (active === controller) setResult({ path, attempt, data, requestedAt });
       } catch (error) {
         if (active !== controller) return;
         // Keep a mounted detail form through temporary failures only. Denied or

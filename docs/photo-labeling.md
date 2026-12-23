@@ -59,6 +59,8 @@ The host stores the database, cluster credentials, TLS material and exports in `
 
 **Delete photo** permanently removes the database entry, preview and associated reviews after confirmation. The tool records the deletion event. Exports, original source files, PostgreSQL recovery data and backups have separate lifecycles. Purge those copies under the approved retention procedure. There is no automated training-image expiry. The monitoring service's retention job does not cover this workspace.
 
+The [synthetic deletion exercise](../backend/checks/dataset.test.mjs) checks the deleted preview, the stale export request and a new export. Earlier exports still contain the original. When reviewing a deletion, identify affected exports by the image ID in each private `originals.csv` and the corresponding hash in `images/`. Include derived training copies and backups in the review. Keep the identifiers and paths private. Training-copy retention and disposal authority remain **Open**.
+
 ## Reproduce the synthetic checks
 
 For the optional training input check, install the [ML requirements](../edge/ml/requirements.txt) in the ML environment and set `$env:ATLAG_CHECK_TRAINING_INPUTS='1'`. This checks that the prepared train and validation crops load as 96 × 96 RGB tensors.

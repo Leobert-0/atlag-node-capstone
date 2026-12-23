@@ -88,6 +88,23 @@ function Trend({ records, settings, appliedVersion }) {
     </>
   );
 }
+function EvidencePreview({ image }) {
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    let timer;
+    function check() {
+      const remaining = image.deadline - Date.now();
+      // The provisional 30 days exceed the browser's maximum timer delay.
+      if (remaining > 0) timer = setTimeout(check, Math.min(remaining, 86_400_000));
+      else setExpired(true);
+    }
+    check();
+    return () => clearTimeout(timer);
+  }, [image.deadline]);
+  if (expired || !(image.deadline > Date.now())) return <span role="status">Evidence expired</span>;
+  return <EvidenceImage url={image.url} />;
+}
+
 // Remount for each evidence reference so a slow previous photo cannot
 // appear under the next record's capture time and classification.
 function EvidenceImage({ url }) {
@@ -327,7 +344,7 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
                 {image && <>
                   <strong>{image.id === r.id ? "Event evidence" : "Earlier evidence"}</strong>
                   {image.url
-                    ? <EvidenceImage key={image.url} url={image.url} />
+                    ? <EvidencePreview key={image.url} image={image} />
                     : <span>{image.status === "EXPIRED" ? "Evidence expired" : "Image reference available · metadata only"}</span>}
                   <Time value={image.at} />
                   <small>Record {image.id} · {image.reason}</small>

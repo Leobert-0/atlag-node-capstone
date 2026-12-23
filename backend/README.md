@@ -105,7 +105,22 @@ For a fresh fixture database, set `DEMO_DEVICE_TOKEN` to a random 32-byte base64
 
 ## Exercise retention in a synthetic database
 
-The integration suite exercises expiry, overlapping incident holds, the last release and replay after purge in a disposable database. For a dedicated simulation database, migration 003 adds a deletion timestamp and private retention audit. The maintenance CLI takes a separately supplied `DEMO_RETENTION_DATABASE_URL`. The demo web reader has no maintenance grants.
+The [SW-07 checks](checks/retention.test.mjs) run with `node --test backend/checks/retention.test.mjs` from the root using the [integration prerequisites](#run-the-synthetic-integration-checks). The test copies a stopped, disposable PostgreSQL cluster with synthetic JPEGs into a second temporary directory. Both directories are removed at teardown.
+
+Apply migrations through [013](migrations/013_simulated_retention.sql) with `npm.cmd --prefix backend run migrate` as the owner of the dedicated simulation database. Existing maintenance accounts need access to the new view for both purge and final release. The live workstation launcher migrates automatically and runs cleanup separately from its telemetry loop.
+
+For the standalone service, grant the following privileges to a separate trusted cleanup login in the same simulation database. Replace `demo_cleanup` with the configured role. Keep these grants separate from the dashboard and device logins.
+
+```sql
+GRANT SELECT(evidence_ref,captured_at), UPDATE(jpeg,removed_at)
+  ON simulated_purge_candidates TO demo_cleanup;
+GRANT INSERT(evidence_ref,action,recorded_at)
+  ON evidence_retention_events TO demo_cleanup;
+```
+
+Supply that connection in `DEMO_RETENTION_DATABASE_URL` and set `DEMO_RETENTION_SCHEDULE=1` to enable the worker with `npm.cmd --prefix backend start`. By default the standalone service leaves it off. A startup sweep must succeed before the listener opens. Later sweeps run every minute, skip overlap and retry on the next tick after a failure. The worker can update unheld simulation rows through the view. The service checks the 720-hour deadline. The restricted login cannot read JPEGs or manage holds.
+
+For one-time operations, the maintenance CLI uses `DEMO_RETENTION_DATABASE_URL` independently of scheduling. Use a separate authorized simulation maintenance connection for holds and releases. The cleanup grants above cover purge only.
 
 ```powershell
 npm.cmd --prefix backend run retention:demo -- hold <evidence-uuid> <opaque-incident-id>
@@ -113,7 +128,9 @@ npm.cmd --prefix backend run retention:demo -- release <evidence-uuid> <opaque-i
 npm.cmd --prefix backend run retention:demo -- purge
 ```
 
-The brackets denote arguments to replace. Put holds on simulated images before their 720-hour capture deadline. Multiple incidents may be open. Purge clears eligible simulated JPEG bytes and records the time and database actor. Releasing the last hold on an expired image clears its bytes in the same transaction. Zero changed rows means no eligible record changed. A hold preserves private bytes for review while normal read references still expire. The maintenance command runs once per invocation. Production scheduling, backup expiry, incident authorization and private review access remain Open.
+The brackets denote arguments to replace. Put holds on simulated images before their **Provisional** 720-hour capture deadline. Multiple incidents may be open. Purge clears eligible simulated JPEG bytes and records the time, evidence reference and database actor atomically. Releasing the last hold on an expired image clears its bytes in the same transaction. Zero changed rows means no eligible record changed. A hold preserves the stored image while normal read references still expire.
+
+For a restore rehearsal, keep the restored simulation isolated, check its clock and compare holds and releases with records made since the backup. Run migrations and cleanup before reopening access. Verify expired references are absent from History and CSV, old image URLs return 404 and held bytes survive only until final release. Database cleanup leaves earlier backups, transaction logs and [training exports](../docs/photo-labeling.md#private-storage-and-retention) under their own retention procedures. Backup expiry, incident authority, private review and production policy remain **Open**.
 
 ## Enable synthetic reads
 
