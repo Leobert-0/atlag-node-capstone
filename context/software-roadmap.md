@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-08 History and CSV checks](progress-tracker.md#history-and-csv--2026-12-23) are verified for synthetic records. Keep signed-in exports denied pending approval. Next independent work is [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. Next independent work is [SW-12 Automated checks and CI](#sw-12-automated-checks-and-ci).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -22,7 +22,7 @@ Unchecked tasks are **planned** unless the handoff marks them **in progress** or
 | [SW-06 Accounts and access](#sw-06-accounts-and-access) | 3 · Administration | Medium | Synthetic account, audit and session checks verified | Field access policy and recovery |
 | [SW-07 Privacy and retention](#sw-07-privacy-and-retention) | 3 | Medium | Synthetic expiry, holds and restore verified | Incident, backup and collection terms |
 | [SW-08 History and CSV](#sw-08-history-and-csv) | 4 · Reporting | Medium | Synthetic History and CSV comparison verified | Signed-in export grants and fields |
-| [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility) | 4 | Medium | Screen, keyboard and contrast review | First-time participants |
+| [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility) | 4 | Medium | Synthetic layout, keyboard and contrast checks verified | First-time participants and original plates |
 | [SW-10 Dataset management](#sw-10-dataset-management) | 5 · AI | Parallel | Synthetic imports, labels and splits | Site permission and approved originals |
 | [SW-11 Model evaluation and release](#sw-11-model-evaluation-and-release) | 5 | Parallel | Candidate comparison and release tooling | Study dataset and board profiling |
 | [SW-12 Automated checks and CI](#sw-12-automated-checks-and-ci) | 6 · Delivery | Medium | Repeatable checks and GitHub Actions | First successful hosted run |
@@ -138,8 +138,9 @@ Build items 04, 10, 12, 13 · FR-16, FR-17, NFR-12
 
 Build items 03, 04, 14 · FR-13–17, NFR-11
 
-- [ ] Review Chapter 2 Figures 2.19–2.23 against the [UI rules](ui-rules.md), [tokens](ui-tokens.md) and [built components](ui-registry.md). Check phone navigation, text zoom, keyboard focus and chart and map alternatives.
-- [ ] Record contrast across actual text and background pairs against 4.5:1. Review loading, empty, error, stale and missing-evidence states.
+- [x] Review the documented requirements for Figures 2.19–2.23 against the [UI rules](ui-rules.md), [tokens](ui-tokens.md) and [built components](ui-registry.md). [Check phone navigation, text zoom, keyboard focus and chart and map alternatives](../backend/checks/dashboard-accessibility.test.mjs).
+- [ ] Compare the [screen review](../docs/accessibility-review.md#screen-review) directly with the original Chapter 2 plates when available.
+- [x] [Record contrast](../docs/accessibility-review.md#computed-text-contrast) across actual text and background pairs against 4.5:1. Review loading, empty, error, stale and missing-evidence states.
 - [ ] Run the [first-use task](../contracts/evaluation/README.md#time-the-first-use-task) with first-time participants. Keep rehearsal results separate.
 
 **Verify** the highest-priority site and condition can be identified within the paper's 30-second target. Retain incorrect, assisted and incomplete attempts in the report.

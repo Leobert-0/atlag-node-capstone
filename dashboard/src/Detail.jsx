@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Activity,
   Camera,
@@ -11,13 +11,33 @@ import { AppliedRevision, Badge, Blockage, flagText, PageTitle, Panel, states, T
 import { time, duration, stamp, levels } from "./data";
 import { OfficerActions } from "./OfficerActions";
 
+export function focusDetailSection(anchor) {
+  if (anchor !== "events" && anchor !== "evidence") return;
+  document.getElementById(anchor + "-title")?.focus({ preventScroll: true });
+  document.getElementById(anchor)?.scrollIntoView();
+}
+
 function Trend({ records, settings, appliedVersion }) {
+  // Match SVG units to CSS pixels so shrinking the plot never shrinks its labels.
+  const plot = useRef(null);
+  const [{ width, height }, setSize] = useState({ width: 560, height: 195 });
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width && height) setSize({ width, height });
+    });
+    observer.observe(plot.current);
+    return () => observer.disconnect();
+  }, []);
+  const em = height / 13;
+  const showNames = width >= 30 * em;
+  const left = 3.6 * em;
+  const right = width - (showNames ? 6 : 1) * em;
   const first = Date.parse(records[0].ts);
   const span = Date.parse(records.at(-1).ts) - first;
-  const x = (r) =>
-    span ? 40 + (425 * (Date.parse(r.ts) - first)) / span : 250;
+  const x = r => left + (right - left) * (span ? (Date.parse(r.ts) - first) / span : 0.5);
   const ceiling = Math.max(100, ...records.map((r) => r.level_pct ?? 0));
-  const y = (v) => 147 - (v / ceiling) * 126;
+  const y = v => (10.5 - (v / ceiling) * 9.5) * em;
   const guides = [0, 30, settings?.warning_pct ?? 50, settings?.critical_pct ?? 80];
   let path = "",
     connected = false;
@@ -32,20 +52,20 @@ function Trend({ records, settings, appliedVersion }) {
   return (
     <>
       <svg
+        ref={plot}
         className="chart"
-        viewBox="0 0 560 182"
         role="img"
         aria-label="Water level as percent of the site reference height. Exact readings follow."
       >
         {guides.map((n, i) => {
-          const nearby = guides.some((other, j) => i !== j && Math.abs(y(other) - y(n)) < 14);
+          const nearby = guides.some((other, j) => i !== j && Math.abs(y(other) - y(n)) < em);
           if (nearby && i === 1) return null;
           return <g key={i} className={"guide guide-" + ["base", "reference", "warning", "critical"][i]}>
-            <line x1="39" x2="468" y1={y(n)} y2={y(n)} />
-            {!nearby && Number.isInteger(n) && <text x="31" y={y(n) + 4} textAnchor="end">
+            <line x1={left} x2={right} y1={y(n)} y2={y(n)} />
+            {!nearby && Number.isInteger(n) && <text x={left - 0.5 * em} y={y(n)} dy="0.35em" textAnchor="end">
               {n}%
             </text>}
-            {!nearby && <text x="475" y={y(n) + 4}>
+            {showNames && !nearby && <text x={right + 0.5 * em} y={y(n)} dy="0.35em">
               {["", "Reference", "Warning", "Critical"][i]}
             </text>}
           </g>;
@@ -62,25 +82,28 @@ function Trend({ records, settings, appliedVersion }) {
               className="plot-point"
             />
           ))}
-        <text x="39" y="174">
-          {time(records[0].ts)} PHT
+        <text x={width < 13 * em ? 0.5 * em : left} y={12.2 * em}>
+          {time(records[0].ts)}{!span || width >= 13 * em ? " PHT" : ""}
         </text>
         {span > 0 && (
-          <text x="468" y="174" textAnchor="end">
+          <text x={right} y={12.2 * em} textAnchor="end">
             {time(records.at(-1).ts)} PHT
           </text>
         )}
       </svg>
-      {settings && <p className="chart-data">
-        Current guides · Warning {settings.warning_pct}% · Critical {settings.critical_pct}%
-        <br />Configured revision {settings.version} effective <Time value={settings.effective_at} />.
-        <br /><AppliedRevision version={settings.version} applied={appliedVersion} />
-      </p>}
+      <p className="chart-data">
+        Current guides · Warning {guides[2]}% · Critical {guides[3]}%
+        <br />{guides[1]}% is a reference only.
+        {settings && <>
+          <br />Configured revision {settings.version} effective <Time value={settings.effective_at} />.
+          <br /><AppliedRevision version={settings.version} applied={appliedVersion} />
+        </>}
+      </p>
       <details className="chart-data">
         <summary>View chart readings</summary>
         {records.map((r) => (
           <p key={r.id}>
-            <Time value={r.ts} /> ·{" "}
+            <Time value={r.ts} seconds /> ·{" "}
             {r.level_pct === null ? "Unavailable" : r.level_pct + "%"}
           </p>
         ))}
@@ -332,7 +355,7 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
           </dl>
         </Panel>
         <div id="evidence">
-          <Panel title="Verification image" icon={Camera}>
+          <Panel title="Verification image" headingId="evidence-title" icon={Camera}>
             {database ? (
               <div className="no-image">
                 {!image?.url && <Camera size={28} />}
@@ -436,7 +459,7 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
         <HealthHistory events={s.healthEvents} />
       </Panel>
       <div id="events">
-        <Panel title="Alert history" icon={ClipboardList}>
+        <Panel title="Alert history" headingId="events-title" icon={ClipboardList}>
           {s.actions && <OfficerActions key={s.route} site={s} />}
           {role === "Officer" && <NotificationHistory notifications={s.notifications} />}
           {database && <small>Up to 50 most recent alert changes.</small>}

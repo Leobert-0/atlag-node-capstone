@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Waves,
@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { roles, sites, snapshots, project } from "./data";
 import { Overview, Maintenance } from "./Overview";
-import { Detail } from "./Detail";
+import { Detail, focusDetailSection } from "./Detail";
 import { History } from "./History";
 import { DatabaseHistory } from "./DatabaseHistory";
 import { DatabaseOperations } from "./DatabaseOperations";
@@ -105,6 +105,7 @@ function App({ operator, logout, signingOut, onPasswordChanged }) {
   );
   const role = operator?.role ?? previewRole;
   const [route, setRoute] = useState(readHash);
+  const previousRoute = useRef(route);
   const [snapshot, setSnapshot] = useState("High water");
   const [acks, setAcks] = useState({});
   const [returnTo, setReturnTo] = useState("");
@@ -148,10 +149,16 @@ function App({ operator, logout, signingOut, onPasswordChanged }) {
           ? "Sign in"
           : visible[0].toUpperCase() + visible.slice(1)) +
       " · Drainage Monitor";
-    if (anchor && visible === "detail")
-      document.getElementById(anchor)?.scrollIntoView();
-    else window.scrollTo(0, 0);
-  }, [visible, dep, anchor, site?.name]);
+    if (anchor && visible === "detail") {
+      // DatabaseOperations focuses the section once the requested data arrives.
+      if (!database) focusDetailSection(anchor);
+    } else {
+      if (previousRoute.current !== route)
+        document.getElementById("main-content")?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+    previousRoute.current = route;
+  }, [visible, route, database, anchor, site?.name]);
   function enter(r) {
     sessionStorage.setItem("preview-role", r);
     setRole(r);

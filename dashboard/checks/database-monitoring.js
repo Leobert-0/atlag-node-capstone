@@ -45,6 +45,7 @@ async page => {
     const warning = ranked.findIndex(s => s.includes("LOAD-2 · DEMO-A"));
     check(earlyCritical >= 0 && laterCritical > earlyCritical && warning > laterCritical, "Incorrect severity or time-open order");
     await row("PHOTO").getByRole("link", { name: "View evidence" }).click();
+    await page.locator("#evidence-title:focus").waitFor();
     await page.getByText("Earlier evidence", { exact: true }).waitFor();
     check(await page.locator("#evidence time").getAttribute("datetime") === "2026-11-03T02:14:58.000Z", "Wrong image capture time");
     check(await page.locator("#evidence img").count() === 0, "Fixture image substituted for database reference");
@@ -52,7 +53,7 @@ async page => {
     await page.locator(".state-strip").getByText("Critical", { exact: true }).waitFor();
     await fits();
     await page.getByRole("link", { name: "Back to maintenance" }).click();
-    await row("LOAD-3").getByRole("link", { name: /Synthetic site/ }).click();
+    await row("LOAD-3").getByRole("link", { name: "Synthetic site LOAD-3 · DEMO-A", exact: true }).click();
     await page.getByText("40 cm · 80%", { exact: true }).waitFor();
     check(page.url().endsWith("#detail/LOAD-3/DEMO-A"), "Wrong node with shared deployment ID");
   }

@@ -78,11 +78,11 @@ export function PageTitle({ title, children, subtitle }) {
     </div>
   );
 }
-export function Panel({ title, icon: Icon, aside, children, className = "" }) {
+export function Panel({ title, headingId, icon: Icon, aside, children, className = "" }) {
   return (
     <section className={"panel " + className}>
       <div className="panel-heading">
-        <h2>
+        <h2 id={headingId} tabIndex={headingId ? -1 : undefined}>
           {Icon && <Icon size={20} aria-hidden="true" />}
           {title}
         </h2>

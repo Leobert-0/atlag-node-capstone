@@ -10,9 +10,10 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 
 | Handoff | Current position · 2026-12-23 |
 |---|---|
-| Active · SW-08 awaiting policy | [History and CSV](software-roadmap.md#sw-08-history-and-csv) · Items 04/10/12/13, FR-16/17 and NFR-12. Synthetic comparison verified. Keep signed-in CSV denied until export roles and permitted fields are agreed. Repeat the comparison under the approved access rules. |
-| Next · SW-09 | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Review Figures 2.19–2.23, phone navigation, zoom, keyboard focus, contrast, states and alternatives to charts and maps. Record first-time participant results separately. |
-| Last verified software | [SW-08 workstation checks](#history-and-csv--2026-12-23) · `feature/history-and-csv` · [export comparison](../backend/checks/history-export.mjs) and [browser checks](../dashboard/checks/database-history.js) |
+| Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. Compare with the original plates when available. Run the timed phone and desktop task with first-time participants. |
+| Next · SW-12 | [Automated checks and CI](software-roadmap.md#sw-12-automated-checks-and-ci) · Provide a single software verification command and GitHub Actions. Keep hardware checks separately selectable. |
+| Last verified software | [SW-09 workstation checks](#usability-and-accessibility--2026-12-23) · `feature/usability-and-accessibility` · [browser test](../backend/checks/dashboard-accessibility.test.mjs) and [contrast record](../docs/accessibility-review.md#computed-text-contrast) |
+| Pending policy · SW-08 | [History and CSV](#history-and-csv--2026-12-23) · Synthetic comparison verified on `feature/history-and-csv` at `12dbd06`. Keep signed-in CSV denied until export roles and permitted fields are agreed. Repeat the comparison under the approved access rules. |
 | Pending policy · SW-07 | [Privacy and retention](#privacy-and-retention--2026-12-23) · The 30-day monitoring period is Provisional. Agree incident authority, private review, backup expiry and training-copy handling before real data. |
 | Pending policy · SW-06 | [Accounts and access](#accounts-and-access--2026-12-23) · Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
 | Pending policy · SW-05 | [Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
@@ -43,6 +44,8 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-09 · Items 03, 04 and 14 · 2026-12-23** · **Verified** for [synthetic dashboard checks](#usability-and-accessibility--2026-12-23). The 24 sampled text pairs met 4.5:1. Comparison with the original plates and first-time participant results remain **Open**.
 
 **SW-08 · Items 04, 10, 12 and 13 · 2026-12-23** · **Verified** for [synthetic History and CSV](#history-and-csv--2026-12-23). All 34 fields matched across 1,003 records and a relocation. Signed-in exports remain disabled. Export permissions and field selection are **Open**.
 
@@ -134,7 +137,7 @@ Update this handoff and the matching checklist together. Include the next action
 
 **Phase** · Item 15 in progress on 2026-12-12. The ten-node simulation and Chapter 3 calculations have workstation evidence.  
 **Latest verified work** · The [continuous workstation simulation](../README.md#run-the-persistent-simulation) keeps ten synthetic streams, accounts, History and actions in a reusable PostgreSQL cluster. Signed-in password changes revoke earlier sessions. The [comparison](../docs/chapter-3-comparison.md) and [first-use timer](../contracts/evaluation/README.md#time-the-first-use-task) remain available.  
-**Next without hardware** · Run the NFR-11 task with first-time operators, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.  
+**Next without hardware** · Start [SW-12 Automated checks and CI](software-roadmap.md#sw-12-automated-checks-and-ci). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
 **Evidence boundary** · Workstation runs and USB bench results are recorded separately. Physical calibration, signed-off ROI, full-cycle measurements, a classifier trained on authorized local images and field trials remain Open.
 
 ## Hardware-free priorities
@@ -173,6 +176,19 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Usability and accessibility · 2026-12-23
+
+**SW-09 · 03, 04 and 14 · FR-13–17 and NFR-11** · Windows, `feature/usability-and-accessibility` after `12dbd06`. Reviewed the [screen requirements and measured text pairs](../docs/accessibility-review.md) using synthetic records. Updated focus on drill-down, the map bypass, chart units and text readings, control wrapping, disabled colors and labeled phone rows.
+
+| Procedure | Verified workstation result |
+|---|---|
+| `ATLAG_BROWSER_CHECK=1` and `node --test backend/checks/dashboard-accessibility.test.mjs` · Edge 159.0.4402.72, Playwright Core 1.65.2 | Passed at 1440, 390 and 320 × 900 CSS px. At twice the root text size the 390 px preview originally needed 622 px. After reflow all sampled views fit. Checked focus, chart times and invalid samples, tile failure, stale readings, missing images, loading, empty, failed reads and sign-in feedback. The pending button initially measured 1.16:1 under hover during the edit. The final minimum was 5.13:1 across 24 pairs. |
+| `npm.cmd --prefix dashboard run build` and [fixture workflow](../dashboard/checks/fixture-preview.js) on loopback with stubbed tiles | Vite 8.4.2 built the preview. Desktop and phone workflows passed, including four role previews, marker keyboard activation, map retry, evidence and demo CSV. Visually checked the enlarged chart at 320 px after separating the endpoint labels. |
+| `npm.cmd --prefix contracts test` and `node --test dashboard/checks/simulator.test.js` | 33 contract and four simulator checks passed, including timing boundaries and retention of incomplete, incorrect and assisted attempts in the scorer. |
+| `npm.cmd --prefix backend test` with Git OpenSSL, `ATLAG_ZIG` set to Zig 0.14.1, `ATLAG_BROWSER_CHECK=1` and no board port | 57 passed, only physical USB skipped. The initial [database workflow](../dashboard/checks/database-monitoring.js) matched two links after adding site names. The rerun checked the exact site and deployment, evidence focus and desktop and phone refresh. |
+
+**Open** · The checkout contained the written criteria for Figures 2.19–2.23. Compare the implementation with the original plates when available. Run the [first-use task](../contracts/evaluation/README.md#time-the-first-use-task) separately on phone and desktop with different first-time participants. Record all attempts. No participant, field readability or hardware evidence was collected.
 
 ### History and CSV · 2026-12-23
 
@@ -504,7 +520,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-08 | [Energy comparison](../docs/chapter-3-comparison.md) prepared | Three-day trial without solar, measured Wh/day and separate charging trials |
 | NFR-09 | [Body sizes and monthly projections](../docs/chapter-3-comparison.md) | Actual device payloads and total modem traffic |
 | NFR-10 | [Enclosure procedure](../docs/validation-plan.md#non-functional-requirements) specified | Assembly inspection, temperature and ingress evidence |
-| NFR-11 | [Keyboard and phone workflows](../dashboard/checks/fixture-preview.js), contrast samples and [timer rehearsal](../contracts/evaluation/first-use.test.mjs) | First-time participant answers, elapsed times and complete contrast review |
+| NFR-11 | [Keyboard and reflow checks](../backend/checks/dashboard-accessibility.test.mjs), [24 rendered text pairs](../docs/accessibility-review.md#computed-text-contrast) and [timer rehearsal](../contracts/evaluation/first-use.test.mjs) | First-time participant answers, assistance and times, original plates and remaining device and state coverage |
 | NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs), [revocation and audit rollback](#accounts-and-access--2026-12-23) and [Viewer access limits](../backend/checks/escalation.mjs) | Field deployment and account policy review |
 | NFR-13 | [Image access, hold and purge](../backend/checks/demo-reads.mjs) and [scheduled cleanup, preview expiry and restore](#privacy-and-retention--2026-12-23) | Authorized ROI, private review, backup and training-copy disposal, production retention |
 | NFR-14 | [Audited settings](../backend/checks/operator-access.mjs) and [local Warning adoption](#usb-journal-and-recovery) | Authenticated field provisioning and physical replacement demonstration |

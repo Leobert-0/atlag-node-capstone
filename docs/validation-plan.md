@@ -133,6 +133,8 @@ Before field testing, resolve time-window tolerance, image-quality gates, thresh
 
 For FR-13/15 and NFR-11, check the [Atlag map](../dashboard/README.md#atlag-street-map) at 1440 and 390 pixels. Verify the attribution is readable, **All sites** brings off-screen sites into view, **Atlag** restores the starting area and Enter opens a marker or a list of co-located sites. Compare sample coordinates to the simulated registry. Stub tile success and failure in automated checks. On failure, retry, then check access from the table during a second outage. Keep field geometry and actual network availability Open until measured.
 
+Repeat the [dashboard accessibility check](accessibility-review.md#reproduce-the-workstation-check) after changing layouts, tokens or controls. Review the reported text pairs against 4.5:1, inspect keyboard focus through drill-down and check the chart readings and site list with doubled text. Record participant outcomes separately.
+
 ## Chapter 3 comparison
 
 Reproduce the [planning baseline](chapter-3-comparison.md) using `node contracts/evaluation/compare.mjs`. The contract suite checks the three main totals and all ten sensitivity rows against Tables 3.16 and 3.22. It also checks ties, changed minima and byte deficits. Table 3.8 uses decimal MB and a 30-day month. Compare the current serializer and actual modem counters separately.
