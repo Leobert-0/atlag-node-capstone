@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. [SW-13](progress-tracker.md#performance-and-reliability--2026-12-25) has workstation results. [SW-10](progress-tracker.md#dataset-reports-and-releases--2026-12-25) has synthetic results. [SW-11](progress-tracker.md#model-comparison-and-release--2026-12-25) tools have synthetic results. Next independent work is the preparation in [SW-14](#sw-14-production-deployment-preparation).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. [SW-13](progress-tracker.md#performance-and-reliability--2026-12-25) has workstation results. [SW-10](progress-tracker.md#dataset-reports-and-releases--2026-12-25) has synthetic results. [SW-11](progress-tracker.md#model-comparison-and-release--2026-12-25) tools have synthetic results. [SW-14](progress-tracker.md#deployment-rehearsal--2026-12-25) has a synthetic staging rehearsal. Next independent work is the documentation in [SW-15](#sw-15-validation-and-documentation).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -194,9 +194,9 @@ Build items 08–11, 15 · NFR-04, NFR-05, NFR-07, NFR-15
 
 Build items 09–13, 15 · FR-12, FR-16, NFR-12, NFR-13, NFR-16
 
-- [ ] Confirm hosting, domain, map provider, storage and recurring costs. Document environment configuration and secret handling.
-- [ ] Prepare isolated staging with HTTPS, PostgreSQL, private evidence storage, migrations, backups, monitoring and logs. Separate simulation and authorized field data at the service and database boundaries.
-- [ ] Rehearse installation, upgrade, restore and rollback. Apply the access and retention decisions from SW-06 through SW-08 before real-data operation.
+- [ ] Confirm hosting, domain, map provider, storage and recurring costs. Document environment configuration and secret handling. The [configuration and secrets guide](../docs/deployment.md#configuration-and-secrets) is ready. The [team choices](../docs/deployment.md#choices-the-team-still-needs-to-make) remain Open.
+- [ ] Prepare isolated staging with HTTPS, PostgreSQL, private evidence storage, migrations, backups, monitoring and logs. Separate simulation and authorized field data at the service and database boundaries. The [workstation rehearsal](../docs/deployment.md#rehearse) covers these parts without a hosted server.
+- [ ] Rehearse installation, upgrade, restore and rollback. [Rehearsed with synthetic data](progress-tracker.md#deployment-rehearsal--2026-12-25). Apply the access and retention decisions from SW-06 through SW-08 before real-data operation.
 
 **Verify** a fresh deployment and rollback using synthetic inputs. Demonstrate that simulation credentials cannot access field records and that logs contain no private imagery or credentials.
 

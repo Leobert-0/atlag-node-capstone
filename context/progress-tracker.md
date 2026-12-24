@@ -11,7 +11,8 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Handoff | Current position · 2026-12-25 |
 |---|---|
 | Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. Compare with the original plates when available. Run the timed phone and desktop task with first-time participants. |
-| Next · SW-14 | [Production deployment preparation](software-roadmap.md#sw-14-production-deployment-preparation) · Prepare configuration, staging, upgrade, restore and rollback with synthetic data. Hosting, domain and budget need team decisions. |
+| Next · SW-15 | [Validation and documentation](software-roadmap.md#sw-15-validation-and-documentation) · Reconcile the coverage matrix and write the testing report, manuals and demonstration sequence from current evidence. |
+| Rehearsed · SW-14 | [Deployment rehearsal](#deployment-rehearsal--2026-12-25) · `feature/deployment-rehearsal`. Choose hosting, domain, map provider, budget and acceptable data loss, then repeat it on the selected server. |
 | Tools verified · SW-11 | [Model comparison and release](#model-comparison-and-release--2026-12-25) · `feature/model-comparison-and-release`. Selecting and evaluating a study model waits for authorized originals. |
 | Verified · SW-10 | [Dataset reports and releases](#dataset-reports-and-releases--2026-12-25) · `feature/dataset-reports-and-releases`. Synthetic originals only. Study collection still needs site authorization. |
 | Verified · SW-13 | [Performance and reliability](#performance-and-reliability--2026-12-25) · `feature/performance-and-reliability`. Synthetic load, database restart and restore. Continuous backup belongs to SW-14. |
@@ -48,6 +49,8 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-14 · Items 09–13 and 15 · 2026-12-25** · **Verified** for [a synthetic install, upgrade, restore and rollback on the workstation](#deployment-rehearsal--2026-12-25). No server is hosted. Hosting, domain, budget and field approval remain **Open**.
 
 **SW-11 · Items 06/07 · 2026-12-25** · **Verified** for [comparison and packaging tools on artificial images](#model-comparison-and-release--2026-12-25). There is no study model. NFR-01 and NFR-02 remain **Open**.
 
@@ -149,7 +152,7 @@ Update this handoff and the matching checklist together. Include the next action
 
 **Phase** · Item 15 in progress on 2026-12-12. The ten-node simulation and Chapter 3 calculations have workstation evidence.  
 **Latest verified work** · The [continuous workstation simulation](../README.md#run-the-persistent-simulation) keeps ten synthetic streams, accounts, History and actions in a reusable PostgreSQL cluster. Signed-in password changes revoke earlier sessions. The [comparison](../docs/chapter-3-comparison.md) and [first-use timer](../contracts/evaluation/README.md#time-the-first-use-task) remain available.  
-**Next without hardware** · Start the independent part of [SW-14 Production deployment preparation](software-roadmap.md#sw-14-production-deployment-preparation). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
+**Next without hardware** · Start the documents in [SW-15 Validation and documentation](software-roadmap.md#sw-15-validation-and-documentation). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
 **Evidence boundary** · Workstation runs and USB bench results are recorded separately. Physical calibration, signed-off ROI, full-cycle measurements, a classifier trained on authorized local images and field trials remain Open.
 
 ## Hardware-free priorities
@@ -188,6 +191,24 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Deployment rehearsal · 2026-12-25
+
+**SW-14 · 09–13 and 15 · FR-12, FR-16, NFR-12 and NFR-13 preparation** · Windows, PostgreSQL 18.7, `feature/deployment-rehearsal` after `19077dd`. The [guide](../docs/deployment.md) covers settings, secrets, installation, monitoring, backup and rollback. The [rehearsal](../backend/checks/deployment.mjs) uses temporary folders and synthetic nodes.
+
+| Procedure | Verified workstation result |
+|---|---|
+| Install schema 12, send 24 readings, upgrade to 13 | The installer and preflight ran as documented commands. All readings stayed. The upgrade took 0.17 s with this small database. |
+| Preflight refusals | Refused the old schema, an administrator login, one login used twice and a certificate for another host. |
+| Stop PostgreSQL abruptly and restore | The base backup was taken while the service ran. All 36 readings in the archive came back. The four acknowledged after the last archived segment were lost. The service reconnected 4.14 s after the failure and the signed-in session continued. |
+| Roll back to the point before the upgrade | Schema 12 and exactly the 24 earlier readings returned. The same data could be upgraded again. |
+| Separate simulation and field databases | All six cross-database logins were refused. The simulation service refused the field node's token. Operator views in the field database showed no field record. |
+| Search service and database logs after provoked errors | No password, device token, session or image bytes appeared. |
+| `node scripts/verify.mjs --strict --browser --training` | All 15 checks passed. The backend parts ran 63 tests, 62 passed and only physical USB was skipped. |
+
+**Changed** · `GET /v1/health` reports whether storage answers. Archiving limits loss after a server failure to the last unarchived segment, up to about 60 seconds of readings in normal operation.
+
+**Open** · Choose hosting, domain, map provider, recurring budget, backup location and expiry. Repeat on that server with its real certificate. Starting an older program copy during rollback was not rehearsed. A field dashboard needs the SW-05 to SW-08 decisions.
 
 ### Model comparison and release · 2026-12-25
 

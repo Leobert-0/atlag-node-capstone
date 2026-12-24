@@ -89,6 +89,8 @@ The [API exercise](checks/escalation.mjs) runs with `node --test backend/checks/
 
 ## Run the local ingest service
 
+For staging, follow the [deployment guide](../docs/deployment.md). Its installer applies the migrations and all grants listed in this file.
+
 Supply `DATABASE_URL` for a dedicated PostgreSQL database, plus `TLS_CERT_FILE` and `TLS_KEY_FILE` for a certificate and its private key. Run `npm.cmd --prefix backend run migrate` with a database role able to install `btree_gist`. Use a separate role for the listener. The [integration test](checks/ingest.test.mjs) contains the exercised grants, including a column-level update grant for the deployment row lock and metadata-only reads on the evidence table. Keep the database, SSL key and plaintext credentials private.
 
 For SW-01, run `npm.cmd --prefix backend ci` to refresh the locally packaged contract, apply [migration 007](migrations/007_evidence_reports.sql) and grant `SELECT, INSERT ON evidence_reports` to the device-ingest role. Apply [migration 008](migrations/008_applied_settings.sql) and grant the ingest role `SELECT ON simulation_revisions` for SW-02. The simulation launchers apply migrations automatically. The existing read views continue to restrict access to simulated deployments.
@@ -206,7 +208,7 @@ The [exercise](checks/reliability.mjs) starts the real [service](server.mjs) in 
 
 The JSON report separates connected delivery, backlog recovery, operator reads and database statement times. Add `--output <file>` to save it to a new file. Use `--nodes`, `--seconds` and `--interval` to change the load. Close other heavy programs before recording timings. The backend suite includes a 25-second version.
 
-**A backup alone can lose acknowledged readings.** A node deletes a reading once the server acknowledges it. Restoring an older copy therefore loses everything acknowledged after that copy. The report counts these readings. Continuous archiving is needed before field data and belongs to [SW-14](../context/software-roadmap.md#sw-14-production-deployment-preparation).
+**A backup alone can lose acknowledged readings.** A node deletes a reading once the server acknowledges it. Restoring an older copy therefore loses everything acknowledged after that copy. The report counts these readings. [Continuous archiving](../docs/deployment.md#back-up-and-restore) shortens this gap and is needed before field data.
 
 ## Measure alert display time
 
