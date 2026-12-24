@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { globSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { skippedTests, steps, summarize, verify } from './verify.mjs';
+import { failureText, skippedTests, steps, summarize, verify } from './verify.mjs';
 
 const step = (name, extra = {}) => ({ name, run: { command: name, args: [] }, ...extra });
 const runner = codes => async ({ command }) => ({ code: codes[command] ?? 0, output: '' });
@@ -21,6 +21,13 @@ test('a missing tool is reported and fails only a strict run', async () => {
   assert.equal(open.ok, true);
   assert.match(summarize(open), /SKIPPED rules · Zig 0\.14\.1 not found/);
   assert.equal((await verify(list, { strict: true, execute: runner({}) })).ok, false);
+});
+
+test('a failure excerpt starts at the failing test and stays short', () => {
+  const node = '✔ fine\n' + 'x\n'.repeat(5000) + '✖ failing tests:\n\nAssertionError: 1 !== 2\n';
+  assert.equal(failureText(node), '✖ failing tests:\n\nAssertionError: 1 !== 2\n');
+  assert.match(failureText('ok\nERROR: test_a\nboom'), /^ERROR: test_a\nboom$/);
+  assert.equal(failureText('y'.repeat(9000)).length, 3000);
 });
 
 test('a run with no completed check cannot pass', async () => {

@@ -82,6 +82,13 @@ export function skippedTests(output) {
   return { count, reasons };
 }
 
+// The part of a log that explains a failure, short enough for one annotation.
+export function failureText(output, limit = 3000) {
+  const text = output.replace(/\x1b\[[0-9;]*m/g, '');
+  const starts = [/^\s*✖ failing tests:/m, /^(?:FAIL|ERROR): /m, /^Traceback /m].map(p => text.search(p)).filter(i => i >= 0);
+  return starts.length ? text.slice(Math.min(...starts)).slice(0, limit) : text.slice(-limit);
+}
+
 function execute({ command, args, shell = false }, env) {
   return new Promise(resolve => {
     const child = spawn(command, args, { cwd: root, env, shell, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -122,6 +129,11 @@ export async function verify(list, { only = [], training = false, browser = fals
     const seconds = (performance.now() - start) / 1000;
     // Commands overlap, so print each log whole when its command finishes.
     console.log('\n=== ' + step.name + ' ===\n' + output);
+    // Annotations stay readable without signing in to GitHub.
+    if (code !== 0 && env.GITHUB_ACTIONS) {
+      const message = failureText(output).replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A');
+      console.log('::error title=' + step.name + ' failed::' + message);
+    }
     return { name: step.name, status: code === 0 ? 'passed' : 'failed', seconds,
       note: code === 0 ? '' : 'exit ' + code, skipped: skippedTests(output) };
   };
