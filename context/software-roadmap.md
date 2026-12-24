@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. [SW-13](progress-tracker.md#performance-and-reliability--2026-12-25) has workstation results. [SW-10](progress-tracker.md#dataset-reports-and-releases--2026-12-25) has synthetic results. Next independent work is [SW-11 Model evaluation and release](#sw-11-model-evaluation-and-release).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. [SW-13](progress-tracker.md#performance-and-reliability--2026-12-25) has workstation results. [SW-10](progress-tracker.md#dataset-reports-and-releases--2026-12-25) has synthetic results. [SW-11](progress-tracker.md#model-comparison-and-release--2026-12-25) tools have synthetic results. Next independent work is the preparation in [SW-14](#sw-14-production-deployment-preparation).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -162,8 +162,8 @@ Build item 06 · FR-03, NFR-01, NFR-13
 Build items 06, 07 · FR-03, NFR-01, NFR-02, NFR-13 · Depends on the SW-10 split for study evaluation.
 
 - [x] Run [training and INT8 export](../edge/ml/README.md#train-and-export) on synthetic patches for CNN, MobileNetV1 and MobileNetV2.
-- [ ] Automate candidate comparison on validation data. Compare float and INT8 accuracy, confusion matrices, per-class support, macro-F1, severe recall and rejected inputs.
-- [ ] Freeze the selected model, preprocessing and quality gate. Package hashes, class order, tensor details, environment and parity vectors for firmware.
+- [x] Automate [candidate comparison on validation data](../edge/ml/README.md#compare-candidates). Compare float and INT8 accuracy, confusion matrices, per-class support, macro-F1, severe recall and rejected inputs.
+- [ ] Freeze the selected model, preprocessing and quality gate. Package hashes, class order, tensor details, environment and parity vectors for firmware. The [packaging tool](../edge/ml/README.md#package-a-release) has [synthetic results](progress-tracker.md#model-comparison-and-release--2026-12-25). The study model and quality gate remain Open.
 - [ ] Evaluate the frozen release once on authorized held-out data. Record board parity, memory and latency separately.
 
 **Verify** release reproducibility and denominators, including rejected severe images. Compare study results with the [AI specification](../docs/edge-ai-spec.md#evaluation-and-release-decision) and validation targets of 85% accuracy and 90% severe recall.

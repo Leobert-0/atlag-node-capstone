@@ -70,4 +70,4 @@ jobs:
           cache: pip
           cache-dependency-path: edge/ml/requirements.txt
       - run: python -m pip install --disable-pip-version-check -r edge/ml/requirements.txt
-      - run: node scripts/verify.mjs --strict --training --only ml,training,practice
+      - run: node scripts/verify.mjs --strict --training --only ml,training,practice,release

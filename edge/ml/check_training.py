@@ -39,7 +39,7 @@ def smoke(folder, model, imagenet):
     output = folder / "synthetic-only"
     report = train(argparse.Namespace(split=split, images=folder, rois=rois, output=output, model=model,
                                      size=96, imagenet=imagenet, epochs=1, fine_tune_epochs=1,
-                                     batch=8, seed=1, cutoff=.60, patience=1))
+                                     batch=8, seed=1, cutoff=.60, patience=1, gate=None))
     assert report["input"]["shape"] == [1, 96, 96, 3] and report["output"]["shape"] == [1, 3]
     assert len((output / "ramp.int8").read_bytes()) == 96 * 96 * 3
     assert hashlib.sha256((output / "candidate.tflite").read_bytes()).hexdigest() == report["model_sha256"]

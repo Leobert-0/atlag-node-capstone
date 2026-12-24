@@ -55,7 +55,7 @@ The separate [ESP-17 practice model](../edge/ml/README.md#synthetic-practice-mod
 
 ## Evaluation and Release Decision
 
-The [workstation tools](../edge/ml/README.md#train-and-export) check labels, group original frames, train candidates and compare float and integer validation decisions. The synthetic checks exercise export and interpreter inference on artificial patches. Candidate preprocessing uses EXIF-upright RGB, a versioned pixel crop, bilinear resize and normalization by x/127.5 − 1. The private report pairs a synthetic parity vector with INT8 outputs. Authorized training, held-out accuracy, a quality gate, board parity and profiling remain Open.
+The [workstation tools](../edge/ml/README.md#train-and-export) check labels, group original frames, train candidates and compare float and integer validation decisions. The synthetic checks exercise export and interpreter inference on artificial patches. Candidate preprocessing uses EXIF-upright RGB, a versioned pixel crop, bilinear resize and normalization by x/127.5 − 1. The private report pairs a synthetic parity vector with INT8 outputs. Candidates are [compared on validation data](../edge/ml/README.md#compare-candidates), [packaged with hashes and parity vectors](../edge/ml/README.md#package-a-release) and [scored once on held-out data](../edge/ml/README.md#score-held-out-data-once). Authorized training, held-out accuracy, a quality gate, board parity and profiling remain Open.
 
 | Evidence | Planned gate or report |
 |---|---|

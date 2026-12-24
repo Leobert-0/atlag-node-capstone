@@ -67,6 +67,8 @@ export function steps(tools) {
       run: { command: tools.training, args: ['edge/ml/check_training.py'] } },
     { name: 'practice', stage: 3, optional: 'Pass --training.', needs: ['training'],
       run: { command: tools.training, args: ['edge/ml/practice.py'] } },
+    { name: 'release', stage: 3, optional: 'Pass --training.', needs: ['training'],
+      run: { command: tools.training, args: ['edge/ml/check_release.py'] } },
   ];
 }
 

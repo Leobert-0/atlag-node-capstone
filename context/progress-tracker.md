@@ -11,7 +11,8 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Handoff | Current position · 2026-12-25 |
 |---|---|
 | Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. Compare with the original plates when available. Run the timed phone and desktop task with first-time participants. |
-| Next · SW-11 | [Model evaluation and release](software-roadmap.md#sw-11-model-evaluation-and-release) · Compare synthetic candidates on validation data and package a release for firmware. |
+| Next · SW-14 | [Production deployment preparation](software-roadmap.md#sw-14-production-deployment-preparation) · Prepare configuration, staging, upgrade, restore and rollback with synthetic data. Hosting, domain and budget need team decisions. |
+| Tools verified · SW-11 | [Model comparison and release](#model-comparison-and-release--2026-12-25) · `feature/model-comparison-and-release`. Selecting and evaluating a study model waits for authorized originals. |
 | Verified · SW-10 | [Dataset reports and releases](#dataset-reports-and-releases--2026-12-25) · `feature/dataset-reports-and-releases`. Synthetic originals only. Study collection still needs site authorization. |
 | Verified · SW-13 | [Performance and reliability](#performance-and-reliability--2026-12-25) · `feature/performance-and-reliability`. Synthetic load, database restart and restore. Continuous backup belongs to SW-14. |
 | Verified · SW-12 | [Automated checks and CI](#automated-checks-and-ci--2026-12-25) · `feature/automated-checks-and-ci` at `a078a2a`. Run `node scripts/verify.mjs --browser` before saving a milestone. The optional hosted training job has not been run. |
@@ -21,7 +22,7 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Pending policy · SW-06 | [Accounts and access](#accounts-and-access--2026-12-23) · Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
 | Pending policy · SW-05 | [Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
 | Open | [SW-04](software-roadmap.md#sw-04-critical-notifications) needs approved recipients and a channel before integration and an authorized delivery test. Board delivery reports, field power policy, missed-upload limits, LTE timing and availability remain Open. |
-| Parallel work | [SW-11 Model evaluation and release](software-roadmap.md#sw-11-model-evaluation-and-release) can use synthetic inputs while site authorization and collection terms remain Open. |
+| Parallel work | [Photo collection](../docs/collection/README.md) needs site authorization and handling terms. SW-10 and SW-11 tools are ready for approved originals. |
 
 At the end of a software session, update the date, active milestone and status, next action, last verified branch and commit or artifact, and unresolved dependencies. Keep prior evidence in the dated log. Record plan changes in the [roadmap history](software-roadmap.md#plan-history).
 
@@ -47,6 +48,8 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-11 · Items 06/07 · 2026-12-25** · **Verified** for [comparison and packaging tools on artificial images](#model-comparison-and-release--2026-12-25). There is no study model. NFR-01 and NFR-02 remain **Open**.
 
 **SW-10 · Item 06 · 2026-12-25** · **Verified** for [synthetic dataset reports and versioned releases](#dataset-reports-and-releases--2026-12-25). No Atlag photo has been collected or used.
 
@@ -146,7 +149,7 @@ Update this handoff and the matching checklist together. Include the next action
 
 **Phase** · Item 15 in progress on 2026-12-12. The ten-node simulation and Chapter 3 calculations have workstation evidence.  
 **Latest verified work** · The [continuous workstation simulation](../README.md#run-the-persistent-simulation) keeps ten synthetic streams, accounts, History and actions in a reusable PostgreSQL cluster. Signed-in password changes revoke earlier sessions. The [comparison](../docs/chapter-3-comparison.md) and [first-use timer](../contracts/evaluation/README.md#time-the-first-use-task) remain available.  
-**Next without hardware** · Start [SW-11 Model evaluation and release](software-roadmap.md#sw-11-model-evaluation-and-release). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
+**Next without hardware** · Start the independent part of [SW-14 Production deployment preparation](software-roadmap.md#sw-14-production-deployment-preparation). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
 **Evidence boundary** · Workstation runs and USB bench results are recorded separately. Physical calibration, signed-off ROI, full-cycle measurements, a classifier trained on authorized local images and field trials remain Open.
 
 ## Hardware-free priorities
@@ -185,6 +188,24 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Model comparison and release · 2026-12-25
+
+**SW-11 · 06/07 · FR-03, NFR-01, NFR-02 and NFR-13** · Windows, Python 3.12, TensorFlow 2.20.0, `feature/model-comparison-and-release` after `7616fb9`. All images were artificial color patches, so the scores say nothing about drainage photos.
+
+| Procedure | Verified result |
+|---|---|
+| `python -m unittest discover -s edge/ml` | Two rejected severe cases out of ten gave 80% severe recall. Runs with another split, crop, cutoff or gate, or a changed model, were refused. |
+| `edge/ml/check_release.py`, two CNN candidates | The comparison listed the better candidate first and required a reason to package the other. Training and packaging finished while the held-out images were absent. |
+| Package the same candidate twice | All four content files were identical. Packaging reproduced the INT8 validation report exactly. |
+| Change one model byte, then score held-out data twice | Verification refused the changed package. The first held-out score was saved and the second was refused. |
+| `node scripts/verify.mjs --strict --browser --training` | All 15 checks passed. Only physical USB was skipped. |
+| `edge/ml/practice.py` | The checked-in firmware fixture still matched after moving the parity code to a shared module. |
+| `edge/ml/check_training.py` for CNN, MobileNetV1 and MobileNetV2 | All three trained, exported and ran as INT8 without pretrained weights. |
+
+**Fixed** · Epochs with equal macro-F1 previously kept the earliest and least confident weights. In the check, every photo was then rejected as low confidence. Validation cross-entropy now breaks ties.
+
+**Open** · The quality gate, confidence cutoff, study model and held-out result need authorized originals. The one-time rule is a record in the private folder and depends on the team keeping it. Board parity, memory and latency need ESP32-S3 tests.
 
 ### Dataset reports and releases · 2026-12-25
 
