@@ -50,6 +50,7 @@ export function steps(tools) {
   const py = (...args) => ({ command: tools.python, args });
   return [
     { name: 'verify', run: { command: process.execPath, args: ['--test', 'scripts/verify.test.mjs'] } },
+    { name: 'docs', run: { command: process.execPath, args: ['--test', 'scripts/docs.test.mjs'] } },
     { name: 'contracts', needs: ['contracts'], run: npm('contracts', 'test') },
     { name: 'simulator', run: { command: process.execPath, args: ['--test', 'dashboard/checks/simulator.test.js'] } },
     { name: 'dashboard', needs: ['dashboard'], run: npm('dashboard', 'run', 'build') },

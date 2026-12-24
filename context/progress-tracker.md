@@ -11,7 +11,8 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Handoff | Current position · 2026-12-25 |
 |---|---|
 | Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. Compare with the original plates when available. Run the timed phone and desktop task with first-time participants. |
-| Next · SW-15 | [Validation and documentation](software-roadmap.md#sw-15-validation-and-documentation) · Reconcile the coverage matrix and write the testing report, manuals and demonstration sequence from current evidence. |
+| Next · Team decisions | The [testing report](../docs/testing-report.md#what-is-needed-to-finish) lists each approval, trial and decision still needed and how to accept it. Update the report with every new result. |
+| Documents ready · SW-15 | [Validation and documentation](#validation-and-documentation--2026-12-25) · `feature/validation-and-manuals`. Review the manuals with an Officer, a Maintenance user and an administrator. |
 | Rehearsed · SW-14 | [Deployment rehearsal](#deployment-rehearsal--2026-12-25) · `feature/deployment-rehearsal`. Choose hosting, domain, map provider, budget and acceptable data loss, then repeat it on the selected server. |
 | Tools verified · SW-11 | [Model comparison and release](#model-comparison-and-release--2026-12-25) · `feature/model-comparison-and-release`. Selecting and evaluating a study model waits for authorized originals. |
 | Verified · SW-10 | [Dataset reports and releases](#dataset-reports-and-releases--2026-12-25) · `feature/dataset-reports-and-releases`. Synthetic originals only. Study collection still needs site authorization. |
@@ -49,6 +50,8 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-15 · Items 14 and 15 · 2026-12-25** · The [testing report](../docs/testing-report.md), manuals and [demonstration](../docs/demonstration.md) are written. NFR-15 is **Verified** for simulation. The other 32 requirements remain **Open** with their missing evidence listed.
 
 **SW-14 · Items 09–13 and 15 · 2026-12-25** · **Verified** for [a synthetic install, upgrade, restore and rollback on the workstation](#deployment-rehearsal--2026-12-25). No server is hosted. Hosting, domain, budget and field approval remain **Open**.
 
@@ -152,7 +155,7 @@ Update this handoff and the matching checklist together. Include the next action
 
 **Phase** · Item 15 in progress on 2026-12-12. The ten-node simulation and Chapter 3 calculations have workstation evidence.  
 **Latest verified work** · The [continuous workstation simulation](../README.md#run-the-persistent-simulation) keeps ten synthetic streams, accounts, History and actions in a reusable PostgreSQL cluster. Signed-in password changes revoke earlier sessions. The [comparison](../docs/chapter-3-comparison.md) and [first-use timer](../contracts/evaluation/README.md#time-the-first-use-task) remain available.  
-**Next without hardware** · Start the documents in [SW-15 Validation and documentation](software-roadmap.md#sw-15-validation-and-documentation). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
+**Next without hardware** · The software roadmap has no further independent work. Use the list in the [testing report](../docs/testing-report.md#what-is-needed-to-finish). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
 **Evidence boundary** · Workstation runs and USB bench results are recorded separately. Physical calibration, signed-off ROI, full-cycle measurements, a classifier trained on authorized local images and field trials remain Open.
 
 ## Hardware-free priorities
@@ -191,6 +194,23 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Validation and documentation · 2026-12-25
+
+**SW-15 · 14 and 15 · All requirements** · Windows, `feature/validation-and-manuals` after `5ba19cc`. Added the [testing report](../docs/testing-report.md), [user manual](../docs/user-manual.md), [administrator manual](../docs/administrator-manual.md) and [demonstration](../docs/demonstration.md).
+
+| Procedure | Workstation result |
+|---|---|
+| Compare the [coverage matrix](#requirement-coverage) with SW-10 to SW-14 | Updated FR-03, FR-10, FR-12, NFR-01, NFR-05 and NFR-12. The report separates workstation, bench, participant and field evidence for all 33 requirements. |
+| `node --test scripts/docs.test.mjs` | All links and headings in the repository's Markdown files resolve. The matrix and the report each have one linked row per requirement. This now runs as `docs` in the verification command. |
+| Follow the browser steps of the demonstration in Edge with temporary accounts | Passed at desktop and phone width. The officer note survived a reload and appeared in History. The Viewer saw the alert only after it was shared. The second demo started while the first was running and both closed cleanly. |
+| `node scripts/verify.mjs --strict --browser --training` | All 16 checks passed. The backend parts ran 63 tests, 62 passed and only physical USB was skipped. The backend services part passed again after the browser test fix below. |
+
+**Fixed · browser test.** Hosted [run 51665772881](https://github.com/Leobert-0/atlag-node-capstone/actions/runs/51665772881) at `19077dd` failed because the [monitoring workflow](../dashboard/checks/database-monitoring.js) looked for “Offline” while the overview, with 21 such labels, was still on screen. It now waits for the site page. Branches before SW-15 keep the old test and can fail the same way on a slow runner. Run the job again if that happens.
+
+**Found** · The fixture message is 314 bytes against the 215 bytes assumed in Table 3.8. The [Chapter 3 estimates](../docs/testing-report.md#chapter-3-estimates-and-current-measurements) stay unchanged until a device is measured.
+
+**Open** · The 15-minute timing was not rehearsed with a speaker. No Officer, Maintenance user or administrator has reviewed the manuals. `demo:live` was not started because it uses the saved simulation on this computer.
 
 ### Deployment rehearsal · 2026-12-25
 
@@ -594,39 +614,39 @@ The production-preview browser check also exercised the exact 37.5-minute stale 
 
 ## Requirement coverage
 
-This accounts for the 17 functional and 16 non-functional requirements against the [acceptance procedures](../docs/validation-plan.md). The module entries above identify the commands and fixtures. A workbench or field target stays Open until the corresponding measurement exists.
+This accounts for the 17 functional and 16 non-functional requirements against the [acceptance procedures](../docs/validation-plan.md). The [testing report](../docs/testing-report.md) separates workstation, bench, participant and field results. No participant or field result exists yet. The module entries above identify the commands and fixtures. A workbench or field target stays Open until the corresponding measurement exists.
 
 | ID | Workstation or bench evidence | Open check unless marked Verified |
 |---|---|---|
 | FR-01 | [Autonomous power-on trials](#power-on-clock-comparison) and [PC-assisted frame timing](#device-qa-log) on USB | Repeated accuracy under field power, field inputs and operation across unplanned resets |
 | FR-02 | [OV2640 color bars](#camera-input-preparation), [synthetic shifts](#synthetic-alignment-and-image-quality) and [physical shift and restoration](#physical-screen-target-alignment) | Authorized camera pose, reference marker, versioned site crop and installation check |
-| FR-03 | [Manifest checks](../edge/ml/test_manifest.py), [INT8 round trip](../edge/ml/check_training.py) and [offline practice inference](#offline-practice-inference) | Frozen study release, quality gate and offline parity on deployment examples |
+| FR-03 | [Manifest checks](../edge/ml/test_manifest.py), [INT8 round trip](../edge/ml/check_training.py), [candidate comparison and release package](#model-comparison-and-release--2026-12-25) and [offline practice inference](#offline-practice-inference) | Frozen study release, quality gate and offline parity on deployment examples |
 | FR-04 | [1,024 synthetic combinations and probe loss replay](#dual-usb-header-review-and-echo-replay) on the ESP32-S3 | Physical probe, calibration and blind zone |
 | FR-05 | [Exact and provisional ±6 s board replay](../edge/firmware/checks/check_rules.py) with microsecond boundaries, measured wake offsets, ties and missing levels | Trusted time, field matching tolerance, timestamp audit and relocation |
 | FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) and [on-board practice fusion](#offline-practice-fusion) | Confirm sustained-rise observations with physical inputs |
 | FR-07 | [15/5/2-minute bench timing](#device-qa-log), [accelerated fusion wakes](#offline-practice-fusion), night and power limits on synthetic board traces | Measured night and low-power scheduling, physical battery policy |
 | FR-08 | [Autonomous journal and USB replay](#usb-journal-and-recovery), [host power gating](../edge/firmware/tools/test_outbox.py) | Field telemetry per cycle, batching and LTE |
 | FR-09 | [Stored OV2640 pattern and overflow](#usb-journal-and-recovery), [host event policy](../edge/firmware/tools/test_outbox.py) | Actual event eligibility, delivery, size and timing |
-| FR-10 | [USB power cut, duplicate Critical receipt and local JPEG recovery](#usb-power-interruption), [database restart after lost reply](../backend/checks/live-workstation.test.mjs) | Field queue and capacity, interruption during a write and chronological LTE replay |
+| FR-10 | [USB power cut, duplicate Critical receipt and local JPEG recovery](#usb-power-interruption), [database restart after lost reply](../backend/checks/live-workstation.test.mjs) and [three outages under load](#performance-and-reliability--2026-12-25) | Field queue and capacity, interruption during a write and chronological LTE replay |
 | FR-11 | [Synthetic phase integration](../edge/firmware/tools/test_calibrate.py) | Calibrated load and independent charging measurements |
-| FR-12 | [HTTPS ingest and storage rollback](../backend/checks/ingest.test.mjs) | Bench deployment and field credential provisioning |
+| FR-12 | [HTTPS ingest and storage rollback](../backend/checks/ingest.test.mjs), [restricted logins, restore and rollback](#deployment-rehearsal--2026-12-25) | Hosted server, bench deployment and field credential provisioning |
 | FR-13 | [Phone and desktop views](../dashboard/checks/database-monitoring.js) with dated evidence | Hardware readings and evidence through to display |
 | FR-14 | [Contact thresholds and backlog recovery](../backend/checks/demo-reads.mjs) and [signed-in scheduler](#device-health-and-connectivity--2026-12-20) | Physical outage, batching, suspension and reconnect |
 | FR-15 | [Ranking and relocation](../backend/checks/demo-reads.mjs), [officer audit](../backend/checks/operator-access.mjs) and [simulated notifications](#critical-notifications--2026-12-20) | Authorized delivery, real alert review and escalation procedure |
 | FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs), [account races and audit](#accounts-and-access--2026-12-23), [simulated escalation](#officer-escalation--2026-12-20) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions, recovery and review policy |
 | FR-17 | [Filtered archive and large CSV comparison](#history-and-csv--2026-12-23) and [persisted actions](../backend/checks/operator-access.mjs) | Approved signed-in export roles, fields and field audit review |
-| NFR-01 | [Held-out scoring arithmetic](../edge/ml/test_manifest.py) | Authorized originals, actual accuracy and severe recall |
+| NFR-01 | [Held-out scoring arithmetic](../edge/ml/test_manifest.py), [dataset releases](#dataset-reports-and-releases--2026-12-25) and [one-time held-out scoring](#model-comparison-and-release--2026-12-25) | Authorized originals, actual accuracy and severe recall |
 | NFR-02 | [Practice CNN size and parity](#offline-practice-inference) and [latency and memory with camera buffers held](#practice-inference-memory-and-latency) | Released model timing, size, peak memory and energy |
 | NFR-03 | [MAE, bias, invalid fraction and repeatability](../edge/firmware/tools/test_calibrate.py) | Synchronized reference levels under site conditions |
 | NFR-04 | [Browser refresh after recovery](../backend/checks/dashboard-browser.mjs) and [separate dashboard and delivery timings](#critical-notifications--2026-12-20) | Synchronized calculation-to-display latency over LTE |
-| NFR-05 | [Cadence traces](../edge/firmware/checks/check_rules.py) | Agreed evaluation period, scheduled denominator and availability |
+| NFR-05 | [Cadence traces](../edge/firmware/checks/check_rules.py) and [60 s of synthetic load](#performance-and-reliability--2026-12-25) | Agreed evaluation period, scheduled denominator and availability |
 | NFR-06 | [Power loss and fresh history](#usb-power-interruption), [watchdog recovery](#device-qa-log) and [repeated injected camera failures](#camera-recovery-with-injected-failures) | Physical camera and probe disconnections and field fault reporting |
 | NFR-07 | [Retry and replay](../backend/checks/ingest.test.mjs), [backlogs across a database restart](#performance-and-reliability--2026-12-25) | First-attempt LTE rate and recovery within measured capacity |
 | NFR-08 | [Energy comparison](../docs/chapter-3-comparison.md) prepared | Three-day trial without solar, measured Wh/day and separate charging trials |
 | NFR-09 | [Body sizes and monthly projections](../docs/chapter-3-comparison.md) | Actual device payloads and total modem traffic |
 | NFR-10 | [Enclosure procedure](../docs/validation-plan.md#non-functional-requirements) specified | Assembly inspection, temperature and ingress evidence |
 | NFR-11 | [Keyboard and reflow checks](../backend/checks/dashboard-accessibility.test.mjs), [24 rendered text pairs](../docs/accessibility-review.md#computed-text-contrast) and [timer rehearsal](../contracts/evaluation/first-use.test.mjs) | First-time participant answers, assistance and times, original plates and remaining device and state coverage |
-| NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs), [revocation and audit rollback](#accounts-and-access--2026-12-23) and [Viewer access limits](../backend/checks/escalation.mjs) | Field deployment and account policy review |
+| NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs), [revocation and audit rollback](#accounts-and-access--2026-12-23), [Viewer access limits](../backend/checks/escalation.mjs) and [separate database logins and log search](#deployment-rehearsal--2026-12-25) | Hosted server, field deployment and account policy review |
 | NFR-13 | [Image access, hold and purge](../backend/checks/demo-reads.mjs) and [scheduled cleanup, preview expiry and restore](#privacy-and-retention--2026-12-23) | Authorized ROI, private review, backup and training-copy disposal, production retention |
 | NFR-14 | [Audited settings](../backend/checks/operator-access.mjs) and [local Warning adoption](#usb-journal-and-recovery) | Authenticated field provisioning and physical replacement demonstration |
 | NFR-15 | [Ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) through [monitoring](../dashboard/checks/database-monitoring.js) and [12 nodes under sustained load](#performance-and-reliability--2026-12-25) | **Verified** for simulation. Field scope remains one prototype. |

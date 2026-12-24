@@ -4,6 +4,8 @@ One relocatable ESP32-S3 prototype is planned to report visible blockage and wat
 
 Use the [software roadmap](context/software-roadmap.md) for the 15 planned milestones and the [software handoff](context/progress-tracker.md#software-handoff) for the next task, latest verified change and open decisions.
 
+The [testing report](docs/testing-report.md) shows what is verified and what is still open. The [user manual](docs/user-manual.md), [administrator manual](docs/administrator-manual.md), [deployment guide](docs/deployment.md) and [demonstration sequence](docs/demonstration.md) use synthetic data.
+
 For board work, follow the [ESP32 roadmap](context/esp32-roadmap.md) from bench checks through field evaluation. The [ESP32 handoff](context/progress-tracker.md#esp32-handoff) identifies the next objective and latest device evidence.
 
 ## Try the physical ESP32-S3
@@ -109,7 +111,7 @@ $env:ATLAG_ZIG = 'C:/path/to/zig.exe'
 node scripts/verify.mjs --browser
 ```
 
-The [verification command](scripts/verify.mjs) runs the contract, simulator, dashboard build, edge host, firmware rule, ML metadata and backend checks. Independent checks run together. Each log prints when its check finishes, followed by a summary. A failed check gives a nonzero exit code. Allow about two minutes with `--browser`.
+The [verification command](scripts/verify.mjs) runs the documentation, contract, simulator, dashboard build, edge host, firmware rule, ML metadata and backend checks. Independent checks run together. Each log prints when its check finishes, followed by a summary. A failed check gives a nonzero exit code. Allow about two minutes with `--browser`.
 
 | Option | Effect |
 |---|---|
