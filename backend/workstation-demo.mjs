@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import express from 'express';
-import { Pool } from 'pg';
+import { openPool } from './database.mjs';
 import { encodeObservation, encodeEvidenceStatus } from 'atlag-telemetry-contract';
 import reports from '../contracts/fixtures/evidence-status.json' with { type: 'json' };
 import samples from '../contracts/fixtures/observations.json' with { type: 'json' };
@@ -120,7 +120,7 @@ try {
     await processNotifications(database.pool, new Date(criticalTime), 'UNAVAILABLE');
     await processNotifications(database.pool, new Date(criticalTime + 5000));
   }
-  reader = new Pool({ ...database.pool.options, password: database.pool.options.password, options: '-c role=demo_reader' });
+  reader = openPool({ ...database.pool.options, password: database.pool.options.password, options: '-c role=demo_reader' });
   const started = Date.now();
   const timeOrigin = Date.parse(board ? samples.at(-1).ts : at('10:25'));
   const clock = live ? () => new Date() : () => new Date(timeOrigin + Date.now() - started);

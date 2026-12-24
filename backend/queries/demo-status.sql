@@ -4,7 +4,7 @@ SELECT d.node_id, d.dep, d.site, d.lat, d.lon, d.config_revision,
        END AS last_contact_at,
        latest.payload AS latest, latest.measured_at, latest.received_at, latest.applied_version,
        latest.upload_plan, latest.queued_readings,
-       latest.pending_at, latest.failed_at, latest.no_photo_at,
+       reports.pending_at, reports.failed_at, reports.no_photo_at,
        recent.payload->'q' AS last_received_flags, recent.received_at AS last_observation_received_at,
        coalesce(latest.payload->'next_min', recent.payload->'next_min') AS expected_interval_min,
        valid.payload->>'state' AS last_valid_state, valid.measured_at AS last_valid_at,
@@ -13,10 +13,17 @@ SELECT d.node_id, d.dep, d.site, d.lat, d.lon, d.config_revision,
        ev.blockage AS evidence_blockage, ev.conf AS evidence_conf
 FROM demo_deployments d
 LEFT JOIN LATERAL (
-    SELECT o.* FROM demo_observations o WHERE (o.node_id,o.dep)=(d.node_id,d.dep)
+    SELECT o.id,o.payload,o.measured_at,o.received_at,o.applied_version,o.upload_plan,o.queued_readings
+    FROM demo_observations o WHERE (o.node_id,o.dep)=(d.node_id,d.dep)
       AND o.clock_trusted AND o.measured_at <= $1 AND o.received_at <= $1
     ORDER BY o.measured_at DESC,o.id DESC LIMIT 1
 ) latest ON true
+-- Look up report times for the chosen reading only. LIMIT keeps this a lookup
+-- by key. Without it the planner joins the whole view.
+LEFT JOIN LATERAL (
+    SELECT o.pending_at,o.failed_at,o.no_photo_at FROM demo_observations o
+    WHERE (o.node_id,o.dep,o.id)=(d.node_id,d.dep,latest.id) LIMIT 1
+) reports ON true
 LEFT JOIN LATERAL (
     SELECT o.payload,o.received_at FROM demo_observations o WHERE (o.node_id,o.dep)=(d.node_id,d.dep)
       AND o.received_at <= $1 ORDER BY o.received_at DESC,o.id DESC LIMIT 1
@@ -35,7 +42,10 @@ LEFT JOIN LATERAL (
 ) opening ON latest.payload->>'alert' IS NOT NULL
 LEFT JOIN LATERAL (
     SELECT e.*, o.payload->>'blockage' AS blockage, o.payload->'conf' AS conf
-    FROM demo_evidence e JOIN demo_observations o USING (node_id,dep,id)
+    FROM demo_evidence e CROSS JOIN LATERAL (
+        SELECT r.payload,r.clock_trusted,r.measured_at,r.received_at FROM demo_observations r
+        WHERE (r.node_id,r.dep,r.id)=(d.node_id,d.dep,e.id) LIMIT 1
+    ) o
     WHERE (e.node_id,e.dep)=(d.node_id,d.dep) AND o.clock_trusted
       AND o.measured_at <= $1 AND o.received_at <= $1 AND e.received_at <= $1 AND e.captured_at <= $1
     ORDER BY (e.id=latest.id) DESC,e.captured_at DESC,e.id DESC LIMIT 1

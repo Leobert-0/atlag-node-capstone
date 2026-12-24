@@ -189,6 +189,25 @@ npm.cmd --prefix backend test
 
 For the optional configuration replay, also set `$env:ATLAG_ZIG` to the full path of Zig 0.14.1's executable before running the tests. The [operator checks](checks/operator-access.mjs) compile the host C++ adapter once and run the same 60% trace with two versions fetched over the device API. An omitted variable skips this C++ comparison. All device and account credentials belong to the temporary test database.
 
+## Exercise sustained load and recovery
+
+For SW-13, run the following from the repository root with the [integration prerequisites](#run-the-synthetic-integration-checks). It takes about a minute and needs no board or browser.
+
+```powershell
+npm.cmd --prefix backend run reliability -- --seconds 60 --interval 125
+```
+
+The [exercise](checks/reliability.mjs) starts the real [service](server.mjs) in its own process with a temporary PostgreSQL cluster. Twelve simulated nodes each send a reading every 125 ms, with images for eligible events. Officer, Maintenance and Viewer sessions read at the same time.
+
+1. Every tenth reading loses its reply after the server commits it. The node sends it again.
+2. Three nodes lose contact for half the run and then send their backlog in order. One of them moves to a new installation while offline.
+3. PostgreSQL stops while the backlog is draining. The stopped cluster is copied as a backup, then restarted on the same port. The service process stays up and returns 503 until the database answers.
+4. The stored readings, receipt order, alert transitions, image bytes and live counts are compared with the input trace. The backup is then opened and checked.
+
+The JSON report separates connected delivery, backlog recovery, operator reads and database statement times. Add `--output <file>` to save it to a new file. Use `--nodes`, `--seconds` and `--interval` to change the load. Close other heavy programs before recording timings. The backend suite includes a 25-second version.
+
+**A backup alone can lose acknowledged readings.** A node deletes a reading once the server acknowledges it. Restoring an older copy therefore loses everything acknowledged after that copy. The report counts these readings. Continuous archiving is needed before field data and belongs to [SW-14](../context/software-roadmap.md#sw-14-production-deployment-preparation).
+
 ## Measure alert display time
 
 With the same dependencies, OpenSSL and Edge installed, run the [item 11 check](checks/alert-display.test.mjs) from the repository root. The browser-enabled backend suite also includes this test.

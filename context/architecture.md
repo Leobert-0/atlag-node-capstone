@@ -51,7 +51,7 @@ The training workflow releases a flatbuffer and manifest to firmware. Firmware a
 | Alert and device-health events | Persist observed transitions, open time, severity, acknowledgement and resolution. Distinguish observation time, time personnel could see it, and loss of contact. |
 | Users, roles and audit | Link acknowledgements, notes and [simulated escalations](../docs/telemetry-contract.md#simulated-officer-escalation) to actor, deployment, transition and reviewed observation. Keep configuration change history and effective deployment version. |
 
-Write a new observation and its alert-side effects idempotently. A replayed observation may fill history but cannot replace a newer latest observation. Only a newly applicable transition may change the active alert. Keep current reads and historical ordering scoped by deployment. Upload/storage failure must leave the node able to retry missing parts.
+Write a new observation and its alert-side effects idempotently. A replayed observation may fill history but cannot replace a newer latest observation. Only a newly applicable transition may change the active alert. Keep current reads and historical ordering scoped by deployment. Upload/storage failure must leave the node able to retry missing parts. Open service connections through the [shared pool](../backend/database.mjs) so that a database restart returns 503 and leaves the process running.
 
 ## Backend and Dashboard Interfaces
 

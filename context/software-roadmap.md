@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. Next independent work is [SW-13 Performance and reliability](#sw-13-performance-and-reliability).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. [SW-13](progress-tracker.md#performance-and-reliability--2026-12-25) has workstation results. Next independent work is [SW-10 Dataset management](#sw-10-dataset-management).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -26,7 +26,7 @@ Unchecked tasks are **planned** unless the handoff marks them **in progress** or
 | [SW-10 Dataset management](#sw-10-dataset-management) | 5 · AI | Parallel | Synthetic imports, labels and splits | Site permission and approved originals |
 | [SW-11 Model evaluation and release](#sw-11-model-evaluation-and-release) | 5 | Parallel | Candidate comparison and release tooling | Study dataset and board profiling |
 | [SW-12 Automated checks and CI](#sw-12-automated-checks-and-ci) | 6 · Delivery | Medium | One command and first hosted run verified | Hosted training run |
-| [SW-13 Performance and reliability](#sw-13-performance-and-reliability) | 6 | Medium | Sustained load, outages and restore | Physical LTE and availability evidence |
+| [SW-13 Performance and reliability](#sw-13-performance-and-reliability) | 6 | Medium | Synthetic load, outages and restore verified | Physical LTE and availability evidence |
 | [SW-14 Production deployment preparation](#sw-14-production-deployment-preparation) | 6 | Finalization | Isolated staging and rollback rehearsal | Hosting, budget and field approval |
 | [SW-15 Validation and documentation](#sw-15-validation-and-documentation) | 6 | Finalization | Traceability, manuals and demonstration | Outstanding acceptance evidence |
 
@@ -185,8 +185,8 @@ Build items 01, 02, 11, 15 · Engineering support for the [validation suite](../
 Build items 08–11, 15 · NFR-04, NFR-05, NFR-07, NFR-15
 
 - [x] Verify [ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) and [three concurrent role sessions with delayed delivery](../backend/checks/alert-display.test.mjs).
-- [ ] Run sustained multi-node traffic with concurrent sessions, long outages, large backlogs and a relocation. Record test duration, workload and API and database timings.
-- [ ] Exercise database restart and backup restoration. Check chronological recovery, durable acknowledgements, image retention, duplicate effects and live counts.
+- [x] Run [sustained multi-node traffic](../backend/README.md#exercise-sustained-load-and-recovery) with concurrent sessions, long outages, large backlogs and a relocation. Record test duration, workload and API and database timings.
+- [x] Exercise database restart and backup restoration. Check chronological recovery, durable acknowledgements, image retention, duplicate effects and live counts. See the [workstation results and limits](progress-tracker.md#performance-and-reliability--2026-12-25).
 
 **Verify** every expected identity and transition against the input trace. Separate connected timing from outage recovery. Keep physical LTE reliability and operational availability Open until measured.
 

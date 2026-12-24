@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
-import { Pool } from 'pg';
+import { openPool } from '../database.mjs';
 import { readPassword } from '../provision-operator.mjs';
 import { provisionAccount } from '../operator-auth.mjs';
 import { startPostgres } from '../workstation-postgres.mjs';
@@ -43,7 +43,7 @@ export async function startDataset(dir, web, args = []) {
       const password = await readPassword('Dataset administrator', 'ATLAG_DATASET_PASSWORD');
       await provisionAccount(db.pool, 'administrator', 'Administrator', password);
     }
-    pool = new Pool({
+    pool = openPool({
       ...db.pool.options,
       password: db.pool.options.password,
       options: '-c role=dataset_web',

@@ -11,7 +11,8 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Handoff | Current position · 2026-12-25 |
 |---|---|
 | Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. Compare with the original plates when available. Run the timed phone and desktop task with first-time participants. |
-| Next · SW-13 | [Performance and reliability](software-roadmap.md#sw-13-performance-and-reliability) · Run sustained synthetic traffic, outages, a database restart and a restore. |
+| Next · SW-10 | [Dataset management](software-roadmap.md#sw-10-dataset-management) · Improve the review reports and version the synthetic dataset. Then compare candidates under SW-11. |
+| Verified · SW-13 | [Performance and reliability](#performance-and-reliability--2026-12-25) · `feature/performance-and-reliability`. Synthetic load, database restart and restore. Continuous backup belongs to SW-14. |
 | Verified · SW-12 | [Automated checks and CI](#automated-checks-and-ci--2026-12-25) · `feature/automated-checks-and-ci` at `a078a2a`. Run `node scripts/verify.mjs --browser` before saving a milestone. The optional hosted training job has not been run. |
 | Last verified software | [SW-09 workstation checks](#usability-and-accessibility--2026-12-23) · `feature/usability-and-accessibility` · [browser test](../backend/checks/dashboard-accessibility.test.mjs) and [contrast record](../docs/accessibility-review.md#computed-text-contrast) |
 | Pending policy · SW-08 | [History and CSV](#history-and-csv--2026-12-23) · Synthetic comparison verified on `feature/history-and-csv` at `12dbd06`. Keep signed-in CSV denied until export roles and permitted fields are agreed. Repeat the comparison under the approved access rules. |
@@ -45,6 +46,8 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-13 · Items 08–11 and 15 · 2026-12-25** · **Verified** for [synthetic load and recovery](#performance-and-reliability--2026-12-25). The exercise found and fixed a service crash on database restart and a slow overview query. LTE reliability and operational availability remain **Open**.
 
 **SW-12 · Items 01, 02, 11 and 15 · 2026-12-25** · **Verified** for [one software command and the first hosted run](#automated-checks-and-ci--2026-12-25). Board and field checks are listed as skipped and need their own procedures.
 
@@ -140,7 +143,7 @@ Update this handoff and the matching checklist together. Include the next action
 
 **Phase** · Item 15 in progress on 2026-12-12. The ten-node simulation and Chapter 3 calculations have workstation evidence.  
 **Latest verified work** · The [continuous workstation simulation](../README.md#run-the-persistent-simulation) keeps ten synthetic streams, accounts, History and actions in a reusable PostgreSQL cluster. Signed-in password changes revoke earlier sessions. The [comparison](../docs/chapter-3-comparison.md) and [first-use timer](../contracts/evaluation/README.md#time-the-first-use-task) remain available.  
-**Next without hardware** · Start [SW-13 Performance and reliability](software-roadmap.md#sw-13-performance-and-reliability). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
+**Next without hardware** · Start [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
 **Evidence boundary** · Workstation runs and USB bench results are recorded separately. Physical calibration, signed-off ROI, full-cycle measurements, a classifier trained on authorized local images and field trials remain Open.
 
 ## Hardware-free priorities
@@ -179,6 +182,26 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Performance and reliability · 2026-12-25
+
+**SW-13 · 08–11 and 15 · NFR-04, NFR-05, NFR-07 and NFR-15** · Windows, 6 logical cores, PostgreSQL 18.7, `feature/performance-and-reliability` after `36ff5dc`. The [exercise](../backend/checks/reliability.mjs) ran 12 simulated nodes for 60 s against the service in its own process.
+
+| Procedure | Verified workstation result |
+|---|---|
+| `npm.cmd --prefix backend run reliability -- --seconds 60 --interval 125` | 5,760 readings, 176 images and 1,030 alert transitions matched the input trace after 576 lost replies. Receipts stayed in measurement order for each installation. Live counts showed 12 nodes and excluded the closed installation. Its history stayed readable. |
+| Connected delivery, 4,712 readings | One reading with its reports and any image took 52.5 ms at the median, 73.4 ms at the 95th percentile and 345.1 ms at most. Loopback HTTPS only. |
+| Backlog recovery, three nodes offline for 30 s | Each queued 241 readings and drained them in 13.5 to 13.9 s, including the database restart. |
+| Database restart during recovery | PostgreSQL was unavailable for 2.03 s while a cold backup was copied. The service process stayed up and refused 12 reads with 503. The first reading was accepted 0.01 s after the database was ready. Signed-in sessions continued. |
+| Operator reads, three sessions | Overview took 56.2 ms at the median and 124.1 ms at the 95th percentile. Node Detail took 33.0 and 64.0 ms. History took 35.5 and 56.0 ms. |
+| `node scripts/verify.mjs --strict --browser` | All 12 checks passed. The backend parts ran 60 tests, of which 59 passed and only physical USB was skipped. They include a [25-second exercise](../backend/checks/reliability.test.mjs). |
+| Open the backup | All readings acknowledged before the copy were present, with 92 intact images. It lacked 2,819 readings acknowledged afterwards. Sending the whole trace again restored the exact history without duplicate effects. |
+
+**Fixed · database restart.** Stopping PostgreSQL ended the previous service with exit code 1 because lost connections were unhandled. A [shared pool](../backend/database.mjs) now handles them.
+
+**Fixed · overview query.** Before PostgreSQL collects table statistics, the [status query](../backend/queries/demo-status.sql) compared every reading with every evidence report. This can follow a fresh start, a restore or a large backlog. With 1,500 readings at each of ten sites it took 14.0 s, beyond the dashboard's 10 s limit. Looking up reports only for the displayed readings takes 0.38 s. With statistics, one site with 35,000 readings (about a year at 15 minutes) takes 0.15 s for Overview and 0.27 s for Node Detail. The old and new queries returned identical results at 25 past evaluation times, including uncertain clocks and equal timestamps.
+
+**Open** · These times use one workstation and accelerated measurement timestamps. Record LTE first-attempt delivery, energy-limited batching, physical outages and operational availability separately. A node deletes acknowledged readings, so an older backup loses them. Choose continuous archiving and an acceptable recovery gap under SW-14.
 
 ### Automated checks and CI · 2026-12-25
 
@@ -533,7 +556,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-04 | [Browser refresh after recovery](../backend/checks/dashboard-browser.mjs) and [separate dashboard and delivery timings](#critical-notifications--2026-12-20) | Synchronized calculation-to-display latency over LTE |
 | NFR-05 | [Cadence traces](../edge/firmware/checks/check_rules.py) | Agreed evaluation period, scheduled denominator and availability |
 | NFR-06 | [Power loss and fresh history](#usb-power-interruption), [watchdog recovery](#device-qa-log) and [repeated injected camera failures](#camera-recovery-with-injected-failures) | Physical camera and probe disconnections and field fault reporting |
-| NFR-07 | [Retry and replay](../backend/checks/ingest.test.mjs) | First-attempt LTE rate and recovery within measured capacity |
+| NFR-07 | [Retry and replay](../backend/checks/ingest.test.mjs), [backlogs across a database restart](#performance-and-reliability--2026-12-25) | First-attempt LTE rate and recovery within measured capacity |
 | NFR-08 | [Energy comparison](../docs/chapter-3-comparison.md) prepared | Three-day trial without solar, measured Wh/day and separate charging trials |
 | NFR-09 | [Body sizes and monthly projections](../docs/chapter-3-comparison.md) | Actual device payloads and total modem traffic |
 | NFR-10 | [Enclosure procedure](../docs/validation-plan.md#non-functional-requirements) specified | Assembly inspection, temperature and ingress evidence |
@@ -541,7 +564,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs), [revocation and audit rollback](#accounts-and-access--2026-12-23) and [Viewer access limits](../backend/checks/escalation.mjs) | Field deployment and account policy review |
 | NFR-13 | [Image access, hold and purge](../backend/checks/demo-reads.mjs) and [scheduled cleanup, preview expiry and restore](#privacy-and-retention--2026-12-23) | Authorized ROI, private review, backup and training-copy disposal, production retention |
 | NFR-14 | [Audited settings](../backend/checks/operator-access.mjs) and [local Warning adoption](#usb-journal-and-recovery) | Authenticated field provisioning and physical replacement demonstration |
-| NFR-15 | [Ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) through [monitoring](../dashboard/checks/database-monitoring.js) | **Verified** for simulation. Field scope remains one prototype. |
+| NFR-15 | [Ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) through [monitoring](../dashboard/checks/database-monitoring.js) and [12 nodes under sustained load](#performance-and-reliability--2026-12-25) | **Verified** for simulation. Field scope remains one prototype. |
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log

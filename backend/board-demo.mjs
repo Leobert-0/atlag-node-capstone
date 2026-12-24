@@ -5,7 +5,7 @@ import { createServer } from 'node:https';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { Pool } from 'pg';
+import { openPool } from './database.mjs';
 import samples from '../contracts/fixtures/observations.json' with { type: 'json' };
 import { createApp } from './app.mjs';
 import { registerDemo } from './demo-registry.mjs';
@@ -23,7 +23,7 @@ export async function loadBoardTrace(pool, directory, serialPort, { recovery = f
     GRANT SELECT, INSERT, UPDATE(ended_at) ON critical_notifications TO bench_ingest;
     GRANT SELECT, INSERT ON observations TO bench_ingest`);
   const tls = await loopbackCertificate(directory);
-  const ingest = new Pool({ ...pool.options, password: pool.options.password, options: '-c role=bench_ingest' });
+  const ingest = openPool({ ...pool.options, password: pool.options.password, options: '-c role=bench_ingest' });
   const server = createServer(tls, createApp(ingest));
   try {
     const port = await listenLoopback(server);

@@ -116,7 +116,8 @@ export async function deploymentDetail(db, node, dep, now) {
 // each relevant deployment's full timeline, including events before the page.
 const historySql = scope => `
   WITH page AS MATERIALIZED (
-    SELECT o.*, d.site, d.end_at
+    SELECT o.node_id, o.dep, o.id, o.payload, o.measured_at, o.received_at, o.clock_trusted, o.applied_version,
+      d.site, d.end_at
     FROM demo_observations o JOIN demo_deployments d USING (node_id,dep)
     ${escalationJoin(scope)}
     WHERE ($1::text IS NULL OR o.node_id=$1) AND ($2::text IS NULL OR o.dep=$2)
@@ -131,11 +132,15 @@ const historySql = scope => `
     WHERE NOT $11::boolean AND (node_id,dep) IN (SELECT node_id,dep FROM page)
   )
   SELECT o.payload, o.measured_at, o.received_at, o.clock_trusted, o.site, o.end_at,
-         o.pending_at, o.failed_at, o.no_photo_at, o.applied_version,
+         r.pending_at, r.failed_at, r.no_photo_at, o.applied_version,
          t.id IS NOT NULL AS alert_changed, t.prior_alert,
          e.captured_at, e.reason AS evidence_reason, e.expires_at,
          CASE WHEN e.expires_at > $5 THEN e.evidence_ref END AS evidence_ref
-  FROM page o LEFT JOIN transitions t USING (node_id,dep,id)
+  FROM page o CROSS JOIN LATERAL (
+    SELECT s.pending_at,s.failed_at,s.no_photo_at FROM demo_observations s
+    WHERE (s.node_id,s.dep,s.id)=(o.node_id,o.dep,o.id) LIMIT 1
+  ) r
+  LEFT JOIN transitions t USING (node_id,dep,id)
   LEFT JOIN demo_evidence e ON (e.node_id,e.dep,e.id)=(o.node_id,o.dep,o.id) AND NOT $11::boolean
     AND e.received_at <= $5 AND e.captured_at <= $5
   ORDER BY o.measured_at DESC,o.node_id DESC,o.dep DESC,o.id DESC`;

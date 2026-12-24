@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:https';
-import { Pool } from 'pg';
+import { openPool } from './database.mjs';
 import express from 'express';
 import { createApp } from './app.mjs';
 import { startHealthScheduler } from './health-scheduler.mjs';
@@ -11,15 +11,15 @@ const { DATABASE_URL, TLS_KEY_FILE, TLS_CERT_FILE, PORT = 8443 } = process.env;
 if (!DATABASE_URL || !TLS_KEY_FILE || !TLS_CERT_FILE) {
   throw new Error('Set DATABASE_URL, TLS_KEY_FILE and TLS_CERT_FILE before starting ingest');
 }
-const pool = new Pool({ connectionString: DATABASE_URL });
+const pool = openPool({ connectionString: DATABASE_URL });
 const demoPool = process.env.DEMO_READ_DATABASE_URL
-  ? new Pool({ connectionString: process.env.DEMO_READ_DATABASE_URL }) : undefined;
-const operatorPool = process.env.OPERATOR_DATABASE_URL ? new Pool({ connectionString: process.env.OPERATOR_DATABASE_URL }) : undefined;
+  ? openPool({ connectionString: process.env.DEMO_READ_DATABASE_URL }) : undefined;
+const operatorPool = process.env.OPERATOR_DATABASE_URL ? openPool({ connectionString: process.env.OPERATOR_DATABASE_URL }) : undefined;
 const scheduleRetention = process.env.DEMO_RETENTION_SCHEDULE === '1';
 if (scheduleRetention && !process.env.DEMO_RETENTION_DATABASE_URL) {
   throw new Error('Scheduled simulation cleanup requires DEMO_RETENTION_DATABASE_URL');
 }
-const retentionPool = scheduleRetention ? new Pool({ connectionString: process.env.DEMO_RETENTION_DATABASE_URL }) : undefined;
+const retentionPool = scheduleRetention ? openPool({ connectionString: process.env.DEMO_RETENTION_DATABASE_URL }) : undefined;
 const reads = { demoPool, operatorPool };
 const app = createApp(pool, reads);
 const stopRetention = retentionPool && await startRetentionWorker(retentionPool);
