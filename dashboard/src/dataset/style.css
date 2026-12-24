@@ -336,3 +336,25 @@ body {
     display: none;
   }
 }
+.dataset .scroll {
+  overflow-x: auto;
+}
+.dataset .scroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.dataset .scroll caption {
+  text-align: left;
+  color: var(--muted);
+  padding-bottom: 8px;
+}
+.dataset .scroll th,
+.dataset .scroll td {
+  text-align: right;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--soft);
+  overflow-wrap: normal;
+}
+.dataset .scroll th:first-child {
+  text-align: left;
+}

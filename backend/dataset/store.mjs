@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { IngestError, sha256 } from '../store.mjs';
+import { labels, summarize } from './summary.mjs';
 
 const localPython = fileURLToPath(
   new URL(
@@ -37,7 +38,6 @@ const fields = [
   'adjudicator',
   'final_label',
 ];
-export const labels = ['CLEAR', 'PARTIAL', 'SEVERE', 'UNASSESSABLE'];
 export const fail = (status, message) => {
   throw new IngestError(status, message);
 };
@@ -61,9 +61,11 @@ export async function initialize(pool) {
   await transaction(pool, async (db) => {
     await db.query('SELECT pg_advisory_xact_lock(617108)');
     await db.query('CREATE TABLE IF NOT EXISTS dataset_versions(version int PRIMARY KEY)');
-    if (!(await db.query('SELECT 1 FROM dataset_versions WHERE version=1')).rowCount) {
-      await db.query(await readFile(new URL('./001_workspace.sql', import.meta.url), 'utf8'));
-      await db.query('INSERT INTO dataset_versions VALUES (1)');
+    for (const [index, file] of ['001_workspace.sql', '002_release_review.sql'].entries()) {
+      const version = index + 1;
+      if ((await db.query('SELECT 1 FROM dataset_versions WHERE version=$1', [version])).rowCount) continue;
+      await db.query(await readFile(new URL('./' + file, import.meta.url), 'utf8'));
+      await db.query('INSERT INTO dataset_versions VALUES ($1)', [version]);
     }
   });
 }
@@ -172,17 +174,20 @@ export async function addPhoto(pool, collection, actor, data, bytes) {
 
 export async function listPhotos(db, collection, { username, role }) {
   const manager = role === 'Administrator';
+  // Suggest the closest earlier photo within four bits. The administrator decides.
   const { rows } = await db.query(
-    'SELECT p.id,p.metadata,p.flags,c.box,c.dimensions, ' +
-      (manager
-        ? '(SELECT other.id FROM photos other WHERE other.collection=p.collection AND (other.created_at,other.id)<(p.created_at,p.id) AND bit_count(other.signature # p.signature)<=4 ORDER BY bit_count(other.signature # p.signature) LIMIT 1)'
-        : 'NULL') +
-      ' AS similar, v.actors,v.choices FROM photos p JOIN crops c USING(collection,roi_version) ' +
+    'SELECT p.id,p.metadata,p.flags,c.box,c.dimensions,s.similar,s.distance,d.decision AS comparison,' +
+      'v.actors,v.choices FROM photos p JOIN crops c USING(collection,roi_version) ' +
+      'LEFT JOIN LATERAL (SELECT other.id AS similar,bit_count(other.signature # p.signature)::int AS distance ' +
+      'FROM photos other WHERE $2 AND other.collection=p.collection AND (other.created_at,other.id)<(p.created_at,p.id) ' +
+      'AND bit_count(other.signature # p.signature)<=4 ' +
+      'ORDER BY bit_count(other.signature # p.signature),other.created_at,other.id LIMIT 1) s ON true ' +
+      'LEFT JOIN comparisons d ON (d.photo,d.other)=(p.id,s.similar) ' +
       'CROSS JOIN LATERAL (SELECT array_agg(actor ORDER BY position) actors,array_agg(label::text ORDER BY position) choices FROM reviews WHERE photo=p.id) v ' +
       'WHERE p.collection=$1 ORDER BY p.created_at,p.id',
-    [collection],
+    [collection, manager],
   );
-  return rows.map(({ id, metadata, flags, box, dimensions, similar, actors = [], choices = [] }) => {
+  return rows.map(({ id, metadata, flags, box, dimensions, similar, distance, comparison, actors, choices }) => {
     const [a, b, c] = choices ?? [];
     const final = c || (a && a === b ? a : null);
     const mine = actors?.includes(username);
@@ -208,6 +213,8 @@ export async function listPhotos(db, collection, { username, role }) {
       ...common,
       ...metadata,
       similar,
+      distance,
+      comparison,
       flags,
       choices: choices ?? [],
       actors: actors ?? [],
@@ -242,12 +249,24 @@ export async function review(pool, collection, id, actor, { task, label }) {
   });
 }
 
+export async function compare(pool, collection, id, actor, { other, decision }) {
+  if (!['RELATED', 'DISTINCT'].includes(decision)) fail(400, 'Choose whether the photos are related.');
+  if (typeof other !== 'string') fail(400, 'Choose the compared photo.');
+  const result = await pool.query(
+    'INSERT INTO comparisons(photo,other,decision,actor) SELECT p.id,o.id,$4,$5 FROM photos p JOIN photos o USING(collection) ' +
+      'WHERE p.collection=$1 AND p.id=$2 AND o.id::text=$3 AND (o.created_at,o.id)<(p.created_at,p.id) ' +
+      'ON CONFLICT (photo,other) DO UPDATE SET decision=excluded.decision,actor=excluded.actor,recorded_at=clock_timestamp()',
+    [collection, id, other, decision, actor],
+  );
+  if (!result.rowCount) fail(409, 'The suggested pair changed. Refresh the library.');
+}
+
 export async function exportStudy(pool, root, actor, expected) {
   const name = 'study-' + randomUUID();
   const stage = join(root, '.' + name);
   await mkdir(join(stage, 'images'), { recursive: true, mode: 0o700 });
   try {
-    const count = await transaction(
+    const saved = await transaction(
       pool,
       async (db) => {
         const rows = await listPhotos(db, 'study', { role: 'Administrator' });
@@ -258,6 +277,7 @@ export async function exportStudy(pool, root, actor, expected) {
           fail(409, 'Completed photos changed. Refresh and confirm the release again.');
         const lines = [fields.join(',')];
         const rois = Object.create(null);
+        const crops = Object.create(null);
         for (const row of ready) {
           const {
             rows: [{ sha256: hash, original }],
@@ -269,19 +289,62 @@ export async function exportStudy(pool, root, actor, expected) {
           // All user fields are restricted to simple, non-formula characters on input.
           lines.push([row.id, hash, ...keys.map((k) => row[k]), a, x, b, y, c, z].join(','));
           rois[row.roi_version] = row.box;
+          crops[row.roi_version] = {
+            site: row.site,
+            deployment: row.deployment,
+            dimensions: row.dimensions,
+            box: row.box,
+          };
         }
-        await writeFile(join(stage, 'originals.csv'), lines.join('\n') + '\n', { mode: 0o600 });
-        await writeFile(join(stage, 'rois.json'), JSON.stringify(rois, null, 2), { mode: 0o600 });
-        await db.query(
-          "INSERT INTO administration_events(actor,operation,subject,version,changes) VALUES($1,'export',$2,1,$3)",
-          [actor, name, { count: ready.length }],
+        const files = {
+          'originals.csv': lines.join('\n') + '\n',
+          'rois.json': JSON.stringify(rois, null, 2),
+        };
+        const digests = Object.fromEntries(
+          Object.entries(files).map(([file, text]) => [file, sha256(text).toString('hex')]),
         );
-        return ready.length;
+        const {
+          rows: [release],
+        } = await db.query(
+          'INSERT INTO releases(name,originals,originals_sha256,rois_sha256,actor) VALUES($1,$2,$3,$4,$5) RETURNING version,created_at',
+          [name, ready.length, digests['originals.csv'], digests['rois.json'], actor],
+        );
+        const exported = new Set(ready.map((row) => row.id));
+        files['release.json'] = JSON.stringify(
+          {
+            release_format: 1,
+            dataset_version: release.version,
+            name,
+            created_at: release.created_at.toISOString(),
+            files: digests,
+            crops,
+            // Closest earlier suggestion for each photo. Pairs with an excluded photo are omitted.
+            similar_pairs: ready
+              .filter((row) => exported.has(row.similar))
+              .map((row) => ({
+                image_id: row.id,
+                similar_to: row.similar,
+                hash_distance: row.distance,
+                decision: row.comparison ?? 'UNREVIEWED',
+              })),
+            quality_flags: Object.fromEntries(ready.filter((r) => r.flags.length).map((r) => [r.id, r.flags])),
+            library_report: summarize(rows, 'study'),
+          },
+          null,
+          2,
+        );
+        for (const [file, text] of Object.entries(files))
+          await writeFile(join(stage, file), text, { mode: 0o600 });
+        await db.query(
+          "INSERT INTO administration_events(actor,operation,subject,version,changes) VALUES($1,'export',$2,$3,$4)",
+          [actor, name, release.version, { count: ready.length }],
+        );
+        return { version: release.version, count: ready.length };
       },
       'ISOLATION LEVEL REPEATABLE READ',
     );
     await rename(stage, join(root, name));
-    return { name, count };
+    return { name, ...saved };
   } catch (error) {
     await rm(stage, { recursive: true, force: true });
     throw error;

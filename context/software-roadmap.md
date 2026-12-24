@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. [SW-13](progress-tracker.md#performance-and-reliability--2026-12-25) has workstation results. Next independent work is [SW-10 Dataset management](#sw-10-dataset-management).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. [SW-13](progress-tracker.md#performance-and-reliability--2026-12-25) has workstation results. [SW-10](progress-tracker.md#dataset-reports-and-releases--2026-12-25) has synthetic results. Next independent work is [SW-11 Model evaluation and release](#sw-11-model-evaluation-and-release).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -152,8 +152,8 @@ Build items 03, 04, 14 · FR-13–17, NFR-11
 Build item 06 · FR-03, NFR-01, NFR-13
 
 - [x] Exercise [independent review, adjudication and export](../backend/checks/dataset.test.mjs) with synthetic originals.
-- [ ] Improve completeness, class distribution, reviewer agreement and duplicate reports. Review near-duplicates and document borderline examples and image-quality rejection.
-- [ ] Version the dataset, crop definitions and split manifest. Keep related originals and derived images together. Verify that practice photos stay outside study exports.
+- [x] Improve [completeness, class distribution, reviewer agreement and duplicate reports](../docs/photo-labeling.md#read-the-dataset-report). Review near-duplicates and document [borderline examples and image-quality rejection](../docs/collection/README.md#calibrate-the-reviewers).
+- [x] Version the dataset, crop definitions and split manifest. Keep related originals and derived images together. Verify that practice photos stay outside study exports. See the [synthetic results](progress-tracker.md#dataset-reports-and-releases--2026-12-25).
 
 **Verify** reproducible splits and no session or site leakage under the selected grouping. Use [authorized Atlag originals](../docs/collection/README.md) for study results only after collection and retention terms are settled.
 

@@ -18,6 +18,8 @@ Use opaque IDs for sites, permissions, annotators and frames. Record the SHA-256
 python edge/ml/prepare_manifest.py private/originals.csv private/split-v1.json --group-by session --seed 1
 ```
 
+For an export from the labeling workspace, add `--dataset private/release.json` with the CSV and ROI file in the same folder. The manifest then records the dataset version and crop digest. It keeps sessions or sites with **Keep together** pairs in one split and counts undecided pairs that cross splits. A separate check rejects a session, site or related pair found in two splits. The trainer repeats these checks and refuses a different ROI file. Splits prepared before manifest version 2 must be prepared again.
+
 Each site/deployment/session stays together. Choose `--group-by site` for a whole-site holdout. Use distinct session IDs for separate capture runs. The tool targets 70/15/15 by class, requires three independent assessable groups, and reports actual counts, missing classes, reviewer agreement and a digest of the canonical original rows. It creates a new release file. Review gaps before selecting a model. Assign derived crops and augmentations using their original's split. Use assessable training originals for the three-class head and representative INT8 calibration. Reserve unassessable frames for evaluating rejection.
 
 ## Train and export

@@ -11,7 +11,7 @@ import PIL
 import tensorflow as tf
 
 from evaluate_predictions import evaluate
-from frames import augment, inputs, normalized, split_manifest
+from frames import augment, inputs, normalized, read_rois, split_manifest
 from prepare_manifest import CLASSES
 from quantize import convert, infer
 
@@ -45,7 +45,7 @@ def score(manifest, rows, scores, cutoff):
 
 def train(args):
     manifest = split_manifest(args.split)
-    rois = json.loads(args.rois.read_bytes())
+    rois = read_rois(args.rois, manifest)
     rows, rgb = inputs(manifest, args.images, rois, args.size, "train")
     validation, val_rgb = inputs(manifest, args.images, rois, args.size, "validation")
     labels = np.array([CLASSES.index(r["final_label"]) for r in rows])
@@ -103,6 +103,7 @@ def train(args):
         "preprocess": "EXIF upright, RGB, pixel ROI [left,top,right,bottom), bilinear, x/127.5-1",
         "roi_by_version": rois, "confidence_cutoff": args.cutoff, "quality_gate": "Open",
         "manifest_sha256": hashlib.sha256(args.split.read_bytes()).hexdigest(),
+        "dataset_version": manifest["dataset"]["version"] if manifest["dataset"] else None,
         "calibration": {"split": "train", "assessable_originals": len(rgb)},
         "options": {k: v for k, v in vars(args).items() if not isinstance(v, Path)},
         "optimizer": "Adam", "class_weights": weights.tolist(), "initial_weights_sha256": initial_weights.hexdigest(),

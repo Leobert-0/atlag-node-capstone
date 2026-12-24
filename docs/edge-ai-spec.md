@@ -27,7 +27,7 @@ Two annotators label independently. A third adjudicates disagreements. Preserve 
 | Severely Blocked | Above approximately 50%, or opening effectively obscured by waste | `SEVERE` |
 | Unassessable image | Opening cannot be judged because of darkness, blur, occlusion or missing frame | Null class and explicit quality flag |
 
-The last row is a quality outcome outside the three-class training head. Document borderline 10%/50% examples and partial-screen exceptions. **Open:** how to anchor “visible opening” at authorized open-channel sites, cutoff examples, agreement target and low-light quality gates. Report quality exclusions separately from classification errors.
+The last row is a quality outcome outside the three-class training head. Use the [borderline examples](collection/README.md#calibrate-the-reviewers) and [image-quality rejection guide](collection/README.md#reject-an-image-for-quality) for 10%/50% cases, partial screens and unassessable frames. **Open:** how to anchor “visible opening” at authorized open-channel sites, cutoff examples, agreement target and low-light quality gates. Report quality exclusions separately from classification errors.
 
 ## Split, Preprocess and Train
 

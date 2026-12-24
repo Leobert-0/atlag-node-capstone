@@ -11,7 +11,8 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Handoff | Current position · 2026-12-25 |
 |---|---|
 | Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. Compare with the original plates when available. Run the timed phone and desktop task with first-time participants. |
-| Next · SW-10 | [Dataset management](software-roadmap.md#sw-10-dataset-management) · Improve the review reports and version the synthetic dataset. Then compare candidates under SW-11. |
+| Next · SW-11 | [Model evaluation and release](software-roadmap.md#sw-11-model-evaluation-and-release) · Compare synthetic candidates on validation data and package a release for firmware. |
+| Verified · SW-10 | [Dataset reports and releases](#dataset-reports-and-releases--2026-12-25) · `feature/dataset-reports-and-releases`. Synthetic originals only. Study collection still needs site authorization. |
 | Verified · SW-13 | [Performance and reliability](#performance-and-reliability--2026-12-25) · `feature/performance-and-reliability`. Synthetic load, database restart and restore. Continuous backup belongs to SW-14. |
 | Verified · SW-12 | [Automated checks and CI](#automated-checks-and-ci--2026-12-25) · `feature/automated-checks-and-ci` at `a078a2a`. Run `node scripts/verify.mjs --browser` before saving a milestone. The optional hosted training job has not been run. |
 | Last verified software | [SW-09 workstation checks](#usability-and-accessibility--2026-12-23) · `feature/usability-and-accessibility` · [browser test](../backend/checks/dashboard-accessibility.test.mjs) and [contrast record](../docs/accessibility-review.md#computed-text-contrast) |
@@ -20,7 +21,7 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Pending policy · SW-06 | [Accounts and access](#accounts-and-access--2026-12-23) · Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
 | Pending policy · SW-05 | [Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
 | Open | [SW-04](software-roadmap.md#sw-04-critical-notifications) needs approved recipients and a channel before integration and an authorized delivery test. Board delivery reports, field power policy, missed-upload limits, LTE timing and availability remain Open. |
-| Parallel work | [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management) can use synthetic inputs while site authorization and collection terms remain Open. |
+| Parallel work | [SW-11 Model evaluation and release](software-roadmap.md#sw-11-model-evaluation-and-release) can use synthetic inputs while site authorization and collection terms remain Open. |
 
 At the end of a software session, update the date, active milestone and status, next action, last verified branch and commit or artifact, and unresolved dependencies. Keep prior evidence in the dated log. Record plan changes in the [roadmap history](software-roadmap.md#plan-history).
 
@@ -46,6 +47,8 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-10 · Item 06 · 2026-12-25** · **Verified** for [synthetic dataset reports and versioned releases](#dataset-reports-and-releases--2026-12-25). No Atlag photo has been collected or used.
 
 **SW-13 · Items 08–11 and 15 · 2026-12-25** · **Verified** for [synthetic load and recovery](#performance-and-reliability--2026-12-25). The exercise found and fixed a service crash on database restart and a slow overview query. LTE reliability and operational availability remain **Open**.
 
@@ -143,7 +146,7 @@ Update this handoff and the matching checklist together. Include the next action
 
 **Phase** · Item 15 in progress on 2026-12-12. The ten-node simulation and Chapter 3 calculations have workstation evidence.  
 **Latest verified work** · The [continuous workstation simulation](../README.md#run-the-persistent-simulation) keeps ten synthetic streams, accounts, History and actions in a reusable PostgreSQL cluster. Signed-in password changes revoke earlier sessions. The [comparison](../docs/chapter-3-comparison.md) and [first-use timer](../contracts/evaluation/README.md#time-the-first-use-task) remain available.  
-**Next without hardware** · Start [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
+**Next without hardware** · Start [SW-11 Model evaluation and release](software-roadmap.md#sw-11-model-evaluation-and-release). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
 **Evidence boundary** · Workstation runs and USB bench results are recorded separately. Physical calibration, signed-off ROI, full-cycle measurements, a classifier trained on authorized local images and field trials remain Open.
 
 ## Hardware-free priorities
@@ -182,6 +185,25 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Dataset reports and releases · 2026-12-25
+
+**SW-10 · 06 · FR-03, NFR-01 and NFR-13** · Windows, `feature/dataset-reports-and-releases` after `a551832`. Inputs were 14 generated color squares and written fixtures.
+
+| Procedure | Verified result |
+|---|---|
+| [Report fixture](../backend/checks/dataset.test.mjs) | Class totals, sessions, gaps, initial agreement and compared duplicates matched hand counts. Two matches in four pairs gave kappa 0.20. The result does not depend on which reviewer went first. |
+| Pair decisions through the API and Edge | Only an administrator can decide. A pair that is not a later and an earlier photo is refused. The decision survived a reload and appeared in the report. |
+| Versioned export and split | Two exports received increasing versions. Preparing the second one twice gave identical bytes. The practice photo was absent from its images and CSV. |
+| Related originals | A pair across sessions S1 and S2 joined both sessions, leaving two independent groups, and the split was refused. With site and session grouping, the [split checks](../edge/ml/test_manifest.py) kept related pairs together and rejected a moved frame. |
+| Changed release files | A changed ROI file and a crop from another site were refused. |
+| `node scripts/verify.mjs --strict --browser --training` | All 14 checks passed, including the CNN round trip with TensorFlow. The backend parts ran 62 tests, 61 passed and only physical USB was skipped. |
+| Upgrade of an earlier workspace | Comparisons and releases were added and the saved review stayed. |
+| Edge at 1440 and 390 pixels | The report, comparison and export completed without page overflow. |
+
+**Changed** · Split manifests now use version 2. Prepare earlier splits again before training.
+
+**Open** · The hash suggests only the closest earlier photo within four bits, so people must still check bursts and repeated views. The agreement level, approved borderline references and treatment of plants need team decisions. Study results need authorized originals.
 
 ### Performance and reliability · 2026-12-25
 

@@ -2,14 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request, chromium } from 'playwright-core';
 import { randomBytes, createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { address } from '../dataset/network.mjs';
-import { python } from '../dataset/store.mjs';
+import { summarize } from '../dataset/summary.mjs';
+import { initialize, python } from '../dataset/store.mjs';
+import { startPostgres } from '../workstation-postgres.mjs';
 import { startDataset, buildDataset } from '../dataset/launch.mjs';
 
 const exec = promisify(execFile);
@@ -44,6 +46,64 @@ test('shared workspace requires a specific active private interface', () => {
   assert.equal(address(['--lan'], interfaces), '192.168.1.11');
   assert.throws(() => address(['--lan', '0.0.0.0'], interfaces));
   assert.throws(() => address(['--lan', '123.1.1.1'], interfaces));
+});
+
+test('SW-10 report counts coverage, order-independent agreement and compared duplicates', () => {
+  const row = (session, choices, final, extra = {}) => ({
+    site: 'AT01', deployment: 'P1', session, camera: 'handheld', lighting: 'Morning', weather: 'Dry',
+    water_context: 'Low', choices, final, flags: [], ...extra,
+  });
+  const report = summarize([
+    row('S1', ['CLEAR', 'CLEAR'], 'CLEAR'),
+    row('S1', ['PARTIAL', 'CLEAR', 'PARTIAL'], 'PARTIAL', { flags: ['Dark'], similar: 'x', comparison: 'RELATED' }),
+    row('S2', ['CLEAR', 'PARTIAL', 'PARTIAL'], 'PARTIAL', { similar: 'y' }),
+    row('S2', ['SEVERE', 'SEVERE'], 'SEVERE', { lighting: 'Night' }),
+    row('S3', ['SEVERE'], null),
+    row('S3', [], null),
+  ], 'study');
+  assert.deepEqual(report.pending, { unreviewed: 1, one_review: 1, disagreement: 0 });
+  assert.deepEqual(report.classes, { CLEAR: 1, PARTIAL: 2, SEVERE: 1, UNASSESSABLE: 0 });
+  assert.deepEqual(report.remaining_to_target, { CLEAR: 599, PARTIAL: 598, SEVERE: 599 });
+  assert.equal(report.sessions_per_class.PARTIAL, 2);
+  assert.deepEqual(report.by_context.lighting[1], { value: 'Night', CLEAR: 0, PARTIAL: 0, SEVERE: 1, UNASSESSABLE: 0 });
+  assert.equal(report.agreement.fraction, 0.5);
+  assert.equal(report.agreement.votes.CLEAR.PARTIAL, 2);
+  // Pooled shares are 4/8, 2/8 and 2/8, so chance agreement is 0.375.
+  assert.ok(Math.abs(report.agreement.kappa - 0.2) < 1e-12);
+  assert.deepEqual(report.duplicates, { suggested: 2, related: 1, distinct: 0, unreviewed: 1 });
+  assert.deepEqual(report.quality, { flagged: 1, flagged_with_class: 1, unassessable: 0 });
+  const empty = summarize([], 'practice');
+  assert.equal(empty.agreement.fraction, null);
+  assert.equal(empty.agreement.kappa, null);
+  assert.equal(empty.remaining_to_target, null);
+});
+
+test('SW-10 an existing workspace gains comparisons and releases without losing reviews', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'atlag-upgrade-test-'));
+  let db;
+  t.after(async () => {
+    await db?.pool.end();
+    await db?.stop();
+    await rm(dir, { recursive: true, force: true, maxRetries: 10 });
+  });
+  db = await startPostgres(dir, { persistent: true });
+  await db.pool.query('CREATE TABLE dataset_versions(version int PRIMARY KEY)');
+  await db.pool.query(await readFile(new URL('../dataset/001_workspace.sql', import.meta.url), 'utf8'));
+  await db.pool.query(`INSERT INTO dataset_versions VALUES (1);
+    INSERT INTO operator_accounts(username,role,salt,scrypt_v1) VALUES
+      ('a','Reviewer',decode(repeat('00',16),'hex'),decode(repeat('00',64),'hex'));
+    INSERT INTO crops VALUES ('practice','V1','AT01','P1','{0,0,8,8}','{8,8}');
+    INSERT INTO photos(collection,roi_version,metadata,sha256,signature,flags,original,preview,added_by)
+      VALUES ('practice','V1','{}',repeat('a',64),B'0'::bit(64),'{}','x','x','a');
+    INSERT INTO reviews SELECT id,1,'a','CLEAR' FROM photos`);
+  await initialize(db.pool);
+  await initialize(db.pool);
+  assert.deepEqual(
+    (await db.pool.query('SELECT version FROM dataset_versions ORDER BY version')).rows.map((r) => r.version),
+    [1, 2],
+  );
+  assert.equal((await db.pool.query('SELECT label FROM reviews')).rows[0].label, 'CLEAR');
+  assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM comparisons')).rows[0].n, 0);
 });
 
 test('private dataset, independent reviews, concurrency, training handoff and restart', async (t) => {
@@ -156,6 +216,26 @@ for i in range(14):
   assert.equal(photos.length, 11);
   assert.ok(photos[1].similar && photos[1].flags.includes('Low contrast'));
   assert.equal((await json(admin.get('practice/photos'))).length, 1);
+  const pair = path + '/' + photos[1].id + '/comparison';
+  assert.equal((await a.post(pair, { data: { other: photos[0].id, decision: 'RELATED' } })).status(), 403);
+  assert.equal((await a.get('study/report')).status(), 403);
+  assert.equal((await admin.post(pair, { data: { other: photos[0].id, decision: 'SAME' } })).status(), 400);
+  assert.equal((await admin.post(pair, { data: { other: photos[2].id, decision: 'RELATED' } })).status(), 409);
+  await json(admin.post(pair, { data: { other: photos[0].id, decision: 'DISTINCT' } }), 204);
+  // Photo 4 is the first of session S2. Its closest earlier photo belongs to S1.
+  const linked = photos[3];
+  assert.equal(linked.session, 'S2');
+  assert.equal(photos.find((p) => p.id === linked.similar).session, 'S1');
+  await json(
+    admin.post(path + '/' + linked.id + '/comparison', { data: { other: linked.similar, decision: 'RELATED' } }),
+    204,
+  );
+  const library = await json(admin.get('study/report'));
+  assert.equal(library.originals, 11);
+  assert.equal(library.complete, 10);
+  assert.equal(library.duplicates.related, 1);
+  assert.equal(library.duplicates.distinct, 1);
+  assert.equal((await json(admin.get('practice/report'))).originals, 1);
   const snapshotOf = photos => createHash('sha256')
     .update(
       photos
@@ -168,11 +248,36 @@ for i in range(14):
   assert.equal((await admin.post('export', { data: { confirmed: true, snapshot: 'stale' } })).status(), 409);
   const result = await json(admin.post('export', { data: { confirmed: true, snapshot } }));
   assert.equal(result.count, 10);
-  const output = join(dir, 'exports', result.name);
-  await exec(python, [join(root, 'edge/ml/prepare_manifest.py'), 'originals.csv', 'split.json'], {
-    cwd: output,
-  });
+  let output = join(dir, 'exports', result.name);
+  const release = JSON.parse(await readFile(join(output, 'release.json')));
+  assert.equal(release.dataset_version, result.version);
+  assert.deepEqual(release.crops.V1, { site: 'AT01', deployment: 'P1', dimensions: [32, 32], box: details.box });
+  assert.equal(release.library_report.complete, 10);
+  const practiceHash = createHash('sha256').update(await readFile(join(dir, '10'))).digest('hex');
+  assert.equal((await readdir(join(output, 'images'))).length, 10);
+  await assert.rejects(readFile(join(output, 'images', practiceHash)), { code: 'ENOENT' });
+  assert.ok(!(await readFile(join(output, 'originals.csv'), 'utf8')).includes(practiceHash));
+  const prepare = (name) =>
+    exec(
+      python,
+      [join(root, 'edge/ml/prepare_manifest.py'), 'originals.csv', name, '--dataset', 'release.json'],
+      { cwd: output },
+    );
+  // The related pair joins sessions S1 and S2, leaving too few independent groups.
+  await assert.rejects(prepare('split.json'), /three independent groups/);
+  await json(
+    admin.post(path + '/' + linked.id + '/comparison', { data: { other: linked.similar, decision: 'DISTINCT' } }),
+    204,
+  );
+  const second = await json(admin.post('export', { data: { confirmed: true, snapshot } }));
+  assert.ok(second.version > result.version);
+  output = join(dir, 'exports', second.name);
+  await prepare('split.json');
+  await prepare('again.json');
+  assert.ok((await readFile(join(output, 'split.json'))).equals(await readFile(join(output, 'again.json'))));
   const report = JSON.parse(await readFile(join(output, 'split.json')));
+  assert.equal(report.dataset.version, second.version);
+  assert.equal(report.near_duplicates.distinct, 2);
   assert.equal(report.agreement.matching, 9);
   assert.equal(report.frames.find((f) => f.adjudicator).adjudicator, 'c');
   assert.equal(report.frames.filter((f) => f.final_label === 'UNASSESSABLE').length, 1);
@@ -270,10 +375,24 @@ async function browserTest(url, passwords, dir) {
     await page.getByLabel('Collection').selectOption('study');
     await page.getByText('10 photos · 10 complete').waitFor();
     await inspect('library');
+    await button('Report').click();
+    await page.getByRole('heading', { name: 'Reviewer agreement' }).waitFor();
+    await page.getByText('9 of 10 first pairs match').waitFor();
+    await inspect('report');
+    await page.setViewportSize({ width: 390, height: 840 });
+    await inspect('report-phone');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await button('Library').click();
+    await page.getByLabel('Review status').selectOption('Check quality');
+    await page.locator('.library button', { hasText: 'Possible duplicate' }).first().click();
+    await button('Compare possible duplicate').click();
+    await button('Keep together').click();
+    await page.getByText('Comparison saved.').waitFor();
+    await inspect('comparison');
     await button('Export').click();
     await page.getByRole('checkbox').check();
     await button('Create private export').click();
-    await page.getByText('10 originals saved').waitFor();
+    await page.getByText(/10 originals saved · Dataset version \d+/).waitFor();
     await button('Reviewers').click();
     await page.getByLabel('Reviewer ID').fill('reviewer-01');
     await page.getByLabel('Temporary password').fill(secret());
