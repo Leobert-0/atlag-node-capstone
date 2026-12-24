@@ -66,10 +66,11 @@ Keep related contract, consumer and test changes together. Review the diff befor
 | `backend/` | Node.js, Express, PostgreSQL access and evidence storage |
 | `edge/ml/` | Workstation dataset, training, evaluation and INT8 export workflow |
 | `edge/firmware/` | ESP-IDF firmware, sensor calibration, inference, fusion, queue and power policy |
+| `scripts/` | Repository-wide [software verification](README.md#verify-the-software), also run by GitHub Actions |
 
 ## Commands and Environment Notes
 
-Run the shared synthetic contract checks using the root README. Discover other commands from the relevant project's manifests or ESP-IDF configuration when that part is scaffolded. Record working commands and tested versions in the tracker. Keep workstation training, firmware compilation, SQL migrations and frontend builds independently runnable.
+Run all software checks with `node scripts/verify.mjs --browser`. See the [root README](README.md#verify-the-software) for prerequisites and options. Discover other commands from the relevant project's manifests or ESP-IDF configuration when that part is scaffolded. Record working commands and tested versions in the tracker. Keep workstation training, firmware compilation, SQL migrations and frontend builds independently runnable.
 
 ## When Unsure
 

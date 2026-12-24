@@ -14,7 +14,7 @@ npm.cmd --prefix backend ci
 npm.cmd --prefix backend test
 ```
 
-The suite creates a temporary PostgreSQL cluster and loopback TLS server on available ports, registers simulated devices, generates one-day test credentials and removes its temporary files on exit. It uses the shared six observations and the dashboard's generated JPEG. It exercises real commits, rollback, competing retries, relocation and cross-process queue recovery. Set `PYTHON` to select a different Python executable if needed.
+The suite creates a temporary PostgreSQL cluster and loopback TLS server on available ports, registers simulated devices, generates one-day test credentials and removes its temporary files on exit. It uses the shared six observations and the dashboard's generated JPEG. It exercises real commits, rollback, competing retries, relocation and cross-process queue recovery. The [root verification command](../README.md#verify-the-software) runs the same files as three parallel parts, `test:services`, `test:display` and `test:delayed`. Set `PYTHON` to select a different Python executable if needed.
 
 ### Compare History and CSV
 

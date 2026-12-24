@@ -1,0 +1,73 @@
+# SW-12. Synthetic software checks only. No secrets, board or field data.
+name: Software checks
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      training:
+        description: Also run the TensorFlow training and INT8 checks
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: software-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  software:
+    name: Contracts, dashboard, backend, rules and ML tools
+    # Windows matches the tested workstation and includes Edge and Git OpenSSL.
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.11.1
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: 3.12.5
+      - name: Install locked packages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($project in 'contracts', 'dashboard', 'backend') {
+            npm --prefix $project ci --no-audit --no-fund
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          python -m pip install --disable-pip-version-check pillow==12.3.0 ziglang==0.14.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $zig = python -c "import pathlib, ziglang; print(pathlib.Path(ziglang.__file__).with_name('zig.exe'))"
+          "ATLAG_ZIG=$zig" >> $env:GITHUB_ENV
+      - name: Run the software checks
+        run: node scripts/verify.mjs --strict --browser
+
+  training:
+    name: Synthetic training and INT8 export
+    if: github.event_name == 'workflow_dispatch' && inputs.training
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.11.1
+      - uses: actions/setup-python@v7
+        with:
+          python-version: 3.12.5
+          cache: pip
+          cache-dependency-path: edge/ml/requirements.txt
+      - run: python -m pip install --disable-pip-version-check -r edge/ml/requirements.txt
+      - run: node scripts/verify.mjs --strict --training --only ml,training,practice
