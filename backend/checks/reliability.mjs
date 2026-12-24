@@ -6,7 +6,6 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:https';
-import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -18,7 +17,7 @@ import { migrate } from '../migrate.mjs';
 import { provisionAccount } from '../operator-auth.mjs';
 import { deliver, deviceToken, frame } from '../simulation-feed.mjs';
 import { commitPart, sha256 } from '../store.mjs';
-import { listenLoopback, startPostgres } from '../workstation-postgres.mjs';
+import { reservePort, startPostgres } from '../workstation-postgres.mjs';
 import records from '../../contracts/fixtures/observations.json' with { type: 'json' };
 
 const backend = fileURLToPath(new URL('../', import.meta.url));
@@ -131,9 +130,7 @@ export async function exercise({ seconds = 40, nodes = 12, interval = 250 } = {}
 
     // Run the documented entry point in its own process.
     const tls = await loopbackCertificate(dir);
-    const reservation = net.createServer();
-    const port = await listenLoopback(reservation);
-    await new Promise(resolve => reservation.close(resolve));
+    const port = await reservePort();
     const url = role => `postgres://postgres:${password}@127.0.0.1:${dbPort}/postgres?options=${encodeURIComponent('-c role=' + role)}`;
     const env = { ...process.env, PORT: String(port), DATABASE_URL: url('replay_ingest'), OPERATOR_DATABASE_URL: url('demo_reader'),
       TLS_KEY_FILE: join(dir, 'key.pem'), TLS_CERT_FILE: join(dir, 'cert.pem') };
@@ -190,7 +187,7 @@ export async function exercise({ seconds = 40, nodes = 12, interval = 250 } = {}
     const metrics = { connected: [], backlog: [], reads: { overview: [], detail: [], history: [], viewer: [] },
       lostReplies: 0, retries: 0, unavailableReads: 0, backlogs: {} };
     const acknowledged = new Map();
-    const database = { down: false };
+    const database = { down: false, recovered: null };
 
     async function sendTrace(node) {
       const trace = traces.get(node);
@@ -235,10 +232,11 @@ export async function exercise({ seconds = 40, nodes = 12, interval = 250 } = {}
         : [['overview', '/overview'], ['detail', '/deployments/LOAD-00/DEMO-A'], ['history', '/history?limit=50']];
       for (let i = 0; sending; i++) {
         const [kind, path] = paths[i % paths.length];
-        const wasDown = database.down;
+        const began = elapsed();
         const reply = await api(path, { cookie }).catch(error => ({ status: 0, error }));
         if (reply.status === 200) metrics.reads[kind].push(reply.ms);
-        else if (wasDown || database.down) metrics.unavailableReads++;
+        // A refused read counts as downtime only if it overlapped the restart.
+        else if (window.stopped !== null && (database.down || began < database.recovered)) metrics.unavailableReads++;
         else failures.push(role + ' ' + path + ' returned ' + (reply.status || reply.error.message));
         await delay(400);
       }
@@ -258,6 +256,7 @@ export async function exercise({ seconds = 40, nodes = 12, interval = 250 } = {}
       db = await startPostgres(source, { persistent: true, port: dbPort, settings });
       window.ready = elapsed();
       await delay(1000);
+      database.recovered = elapsed();
       database.down = false;
     }
 

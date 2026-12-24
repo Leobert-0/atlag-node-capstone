@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile, mkdir, writeFile, stat } from 'node:fs/promises';
 import net from 'node:net';
@@ -13,6 +13,20 @@ const exec = promisify(execFile);
 export async function listenLoopback(server) {
   await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
   return server.address().port;
+}
+
+// Servers that stop and start again need a port that no other program receives
+// meanwhile. Windows and Linux assign automatic ports from 32768 upwards.
+export async function reservePort() {
+  for (let i = 0; i < 50; i++) {
+    const port = randomInt(20000, 32000);
+    const probe = net.createServer();
+    const free = await new Promise(resolve => probe.once('error', () => resolve(false)).listen(port, '127.0.0.1', () => resolve(true)));
+    if (!free) continue;
+    await new Promise(resolve => probe.close(resolve));
+    return port;
+  }
+  throw Error('No free loopback port found');
 }
 
 // Only the opt-in workstation simulation reopens a cluster. Never initialize
@@ -40,11 +54,7 @@ export async function startPostgres(directory, { persistent = false, port, setti
     }
   }
   // A restart rehearsal reuses the port so that a running service can reconnect.
-  if (!port) {
-    const reservation = net.createServer();
-    port = await listenLoopback(reservation);
-    await new Promise(resolve => reservation.close(resolve));
-  }
+  port ??= await reservePort();
   const flags = settings.flatMap(setting => ['-c', setting]);
   const db = new EmbeddedPostgres({ databaseDir, port, password, authMethod: 'scram-sha-256',
     initdbFlags: ['--encoding=UTF8'], postgresFlags: ['-h', '127.0.0.1', ...flags], onLog() {} });
@@ -58,7 +68,7 @@ export async function startPostgres(directory, { persistent = false, port, setti
       '-o', [`-h 127.0.0.1 -p ${port}`, ...flags].join(' '), 'start'], { stdio: 'ignore', windowsHide: true });
     const [code] = await once(launcher, 'exit');
     if (code !== 0) throw new Error('Workstation PostgreSQL failed to start');
-    stop = () => exec(pg_ctl, [...cluster, '-m', 'fast', 'stop']);
+    stop = (mode = 'fast') => exec(pg_ctl, [...cluster, '-m', mode, 'stop']);
   } else {
     await db.start();
     stop = () => db.stop();
