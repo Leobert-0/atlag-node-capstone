@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. Next independent work is [SW-12 Automated checks and CI](#sw-12-automated-checks-and-ci).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. Next independent work is [SW-13 Performance and reliability](#sw-13-performance-and-reliability).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -25,7 +25,7 @@ Unchecked tasks are **planned** unless the handoff marks them **in progress** or
 | [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility) | 4 | Medium | Synthetic layout, keyboard and contrast checks verified | First-time participants and original plates |
 | [SW-10 Dataset management](#sw-10-dataset-management) | 5 · AI | Parallel | Synthetic imports, labels and splits | Site permission and approved originals |
 | [SW-11 Model evaluation and release](#sw-11-model-evaluation-and-release) | 5 | Parallel | Candidate comparison and release tooling | Study dataset and board profiling |
-| [SW-12 Automated checks and CI](#sw-12-automated-checks-and-ci) | 6 · Delivery | Medium | Repeatable checks and GitHub Actions | First successful hosted run |
+| [SW-12 Automated checks and CI](#sw-12-automated-checks-and-ci) | 6 · Delivery | Medium | One command and first hosted run verified | Hosted training run |
 | [SW-13 Performance and reliability](#sw-13-performance-and-reliability) | 6 | Medium | Sustained load, outages and restore | Physical LTE and availability evidence |
 | [SW-14 Production deployment preparation](#sw-14-production-deployment-preparation) | 6 | Finalization | Isolated staging and rollback rehearsal | Hosting, budget and field approval |
 | [SW-15 Validation and documentation](#sw-15-validation-and-documentation) | 6 | Finalization | Traceability, manuals and demonstration | Outstanding acceptance evidence |
@@ -174,9 +174,9 @@ Build items 06, 07 · FR-03, NFR-01, NFR-02, NFR-13 · Depends on the SW-10 spli
 
 Build items 01, 02, 11, 15 · Engineering support for the [validation suite](../docs/validation-plan.md#test-setup-and-evidence).
 
-- [ ] Provide one documented software verification command while keeping each project's commands independently runnable.
-- [ ] Configure GitHub Actions for contract checks, frontend builds, backend and database integration, simulator tests and ML utilities. Document runtime versions, browser dependencies and optional training checks.
-- [ ] Keep board and field checks separately selectable. Report skipped checks explicitly and exclude credentials and private data.
+- [x] Provide [one documented software verification command](../README.md#verify-the-software) while keeping each project's commands independently runnable.
+- [x] Configure [GitHub Actions](../.github/workflows/software-checks.yml) for contract checks, frontend builds, backend and database integration, simulator tests and ML utilities. Document runtime versions, browser dependencies and optional training checks. See the [local and hosted results](progress-tracker.md#automated-checks-and-ci--2026-12-25).
+- [x] Keep board and field checks separately selectable. Report skipped checks explicitly and exclude credentials and private data.
 
 **Verify** a clean checkout runs the software suite and a failing check produces a visible failure. Record local and hosted runs separately.
 
