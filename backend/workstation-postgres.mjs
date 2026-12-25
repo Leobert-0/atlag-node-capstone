@@ -1,12 +1,12 @@
 import { execFile, spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile, mkdir, writeFile, stat } from 'node:fs/promises';
 import net from 'node:net';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import EmbeddedPostgres from 'embedded-postgres';
-import { Pool } from 'pg';
+import { openPool } from './database.mjs';
 
 const exec = promisify(execFile);
 
@@ -15,9 +15,23 @@ export async function listenLoopback(server) {
   return server.address().port;
 }
 
+// Servers that stop and start again need a port that no other program receives
+// meanwhile. Windows and Linux assign automatic ports from 32768 upwards.
+export async function reservePort() {
+  for (let i = 0; i < 50; i++) {
+    const port = randomInt(20000, 32000);
+    const probe = net.createServer();
+    const free = await new Promise(resolve => probe.once('error', () => resolve(false)).listen(port, '127.0.0.1', () => resolve(true)));
+    if (!free) continue;
+    await new Promise(resolve => probe.close(resolve));
+    return port;
+  }
+  throw Error('No free loopback port found');
+}
+
 // Only the opt-in workstation simulation reopens a cluster. Never initialize
 // over an unknown data directory or replace a missing cluster credential.
-export async function startPostgres(directory, { persistent = false } = {}) {
+export async function startPostgres(directory, { persistent = false, port, settings = [] } = {}) {
   const databaseDir = join(directory, 'pg');
   let password = randomBytes(32).toString('hex');
   let initialize = true;
@@ -39,11 +53,11 @@ export async function startPostgres(directory, { persistent = false } = {}) {
       await writeFile(secret, password, { flag: 'wx', mode: 0o600 });
     }
   }
-  const reservation = net.createServer();
-  const port = await listenLoopback(reservation);
-  await new Promise(resolve => reservation.close(resolve));
+  // A restart rehearsal reuses the port so that a running service can reconnect.
+  port ??= await reservePort();
+  const flags = settings.flatMap(setting => ['-c', setting]);
   const db = new EmbeddedPostgres({ databaseDir, port, password, authMethod: 'scram-sha-256',
-    initdbFlags: ['--encoding=UTF8'], postgresFlags: ['-h', '127.0.0.1'], onLog() {} });
+    initdbFlags: ['--encoding=UTF8'], postgresFlags: ['-h', '127.0.0.1', ...flags], onLog() {} });
   if (initialize) await db.initialise();
   let stop;
   if (process.platform === 'win32') {
@@ -51,14 +65,14 @@ export async function startPostgres(directory, { persistent = false } = {}) {
     const { pg_ctl } = await import('@embedded-postgres/windows-x64');
     const cluster = ['-D', databaseDir, '-w'];
     const launcher = spawn(pg_ctl, [...cluster, '-l', join(directory, 'postgres.log'),
-      '-o', `-h 127.0.0.1 -p ${port}`, 'start'], { stdio: 'ignore', windowsHide: true });
+      '-o', [`-h 127.0.0.1 -p ${port}`, ...flags].join(' '), 'start'], { stdio: 'ignore', windowsHide: true });
     const [code] = await once(launcher, 'exit');
     if (code !== 0) throw new Error('Workstation PostgreSQL failed to start');
-    stop = () => exec(pg_ctl, [...cluster, '-m', 'fast', 'stop']);
+    stop = (mode = 'fast') => exec(pg_ctl, [...cluster, '-m', mode, 'stop']);
   } else {
     await db.start();
     stop = () => db.stop();
   }
-  const pool = new Pool({ host: '127.0.0.1', port, database: 'postgres', user: 'postgres', password });
+  const pool = openPool({ host: '127.0.0.1', port, database: 'postgres', user: 'postgres', password });
   return { pool, stop };
 }

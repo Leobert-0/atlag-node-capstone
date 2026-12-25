@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Images, Users, FolderOutput, LogOut, ScanLine } from "lucide-react";
+import { Images, Users, FolderOutput, ChartColumn, LogOut, ScanLine } from "lucide-react";
 import { OperatorSession, PasswordChange } from "../OperatorSession";
 import { client } from "./api";
 import { Library } from "./Library";
 import { Import } from "./Import";
 import { Reviewers, Release } from "./Management";
+import { DatasetReport } from "./Report";
 import "../style.css";
 import "./style.css";
 
@@ -38,6 +39,7 @@ function Workspace({ user, logout, ending, changed }) {
   const tabs = admin
     ? [
         ["Library", Images],
+        ["Report", ChartColumn],
         ["Reviewers", Users],
         ["Export", FolderOutput],
       ]
@@ -47,7 +49,7 @@ function Workspace({ user, logout, ending, changed }) {
     if (source !== collection) {
       setRows(null);
       setCollection(source);
-    } else if (destination === "Export" || page === "Reviewers") refresh();
+    } else if (["Export", "Report"].includes(destination) || page === "Reviewers") refresh();
     setPage(destination);
   }
   const actions = { api, notify, busy, setBusy };
@@ -94,7 +96,7 @@ function Workspace({ user, logout, ending, changed }) {
               aria-label="Collection"
               disabled={busy || page === "Import" || page === "Export"}
               value={collection}
-              onChange={(e) => navigate("Library", e.target.value)}
+              onChange={(e) => navigate(page, e.target.value)}
             >
               <option value="practice">Practice</option>
               <option value="study">Atlag study</option>
@@ -128,6 +130,8 @@ function Workspace({ user, logout, ending, changed }) {
           !notice && <p role="status">Loading library…</p>
         ) : page === "Export" ? (
           <Release {...actions} rows={rows} />
+        ) : page === "Report" ? (
+          <DatasetReport key={collection} {...{ api, collection, rows, notify }} />
         ) : (
           <Library key={collection} {...actions} {...{ rows, collection, refresh, admin, setPage }} />
         )}

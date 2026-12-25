@@ -11,7 +11,7 @@ const descriptions = [
 const imageUrl = (collection, id) => "/v1/operator/" + collection + "/photos/" + id;
 const idText = (r) => r.id.slice(0, 8);
 
-function Frame({ collection, row, admin, close, submit, remove, next, previous, busy }) {
+function Frame({ collection, row, admin, close, submit, decide, remove, next, previous, busy }) {
   const [choice, setChoice] = useState("");
   const [loaded, setLoaded] = useState("loading");
   const [compare, setCompare] = useState(false);
@@ -95,6 +95,32 @@ function Frame({ collection, row, admin, close, submit, remove, next, previous, 
                     {compare ? "Hide comparison" : "Compare possible duplicate"}
                   </button>
                 )}
+                {row.comparison && (
+                  <p>
+                    {row.comparison === "RELATED"
+                      ? "Kept together with the earlier photo in every split."
+                      : "Marked as a different scene."}
+                  </p>
+                )}
+                {compare && (
+                  <div className="row">
+                    <button
+                      disabled={busy}
+                      aria-pressed={row.comparison === "RELATED"}
+                      onClick={() => decide("RELATED")}
+                    >
+                      Keep together
+                    </button>
+                    <button
+                      disabled={busy}
+                      aria-pressed={row.comparison === "DISTINCT"}
+                      onClick={() => decide("DISTINCT")}
+                    >
+                      Different scenes
+                    </button>
+                    <small>For an unwanted copy, delete the photo below.</small>
+                  </div>
+                )}
                 {!!row.flags.length && <p>Provisional quality flags · {row.flags.join(", ")}</p>}
                 <small>
                   {row.deployment} · {row.lighting} · {row.weather} · {row.water_context}
@@ -176,7 +202,7 @@ export function Library({ admin, collection, rows, api, refresh, setPage, busy, 
       (filter === "All" ||
         filter === r.status ||
         (filter === "My tasks" && r.task) ||
-        (filter === "Check quality" && (r.flags?.length || r.similar))) &&
+        (filter === "Check quality" && (r.flags?.length || (r.similar && !r.comparison)))) &&
       [r.site, r.session, r.id, r.roi_version].some((s) =>
         s.toLowerCase().includes(query.trim().toLowerCase()),
       ),
@@ -215,12 +241,25 @@ export function Library({ admin, collection, rows, api, refresh, setPage, busy, 
       setBusy(false);
     }
   }
+  async function decide(decision) {
+    setBusy(true);
+    try {
+      await api(collection + "/photos/" + id + "/comparison", "POST", { other: row.similar, decision });
+      if (await refresh()) notify("Comparison saved.");
+    } catch (e) {
+      await refresh();
+      notify(e.message, true);
+    } finally {
+      setBusy(false);
+    }
+  }
   if (row)
     return (
       <Frame
         key={id}
         {...{ admin, collection, row, busy }}
         submit={perform}
+        decide={decide}
         close={() => open(null)}
         previous={index > 0 ? () => open(matches[index - 1].id) : null}
         next={matches[index + 1] ? () => open(matches[index + 1].id) : null}
@@ -339,9 +378,16 @@ export function Library({ admin, collection, rows, api, refresh, setPage, busy, 
                   <small>
                     {idText(r)} · {names[r.final] || r.status}
                   </small>
-                  {(r.similar || !!r.flags?.length) && (
+                  {((r.similar && r.comparison !== "DISTINCT") || !!r.flags?.length) && (
                     <small className="warning">
-                      {[r.similar ? "Possible duplicate" : "", ...r.flags].filter(Boolean).join(" · ")}
+                      {[
+                        r.comparison === "RELATED"
+                          ? "Related photo"
+                          : r.similar && !r.comparison
+                            ? "Possible duplicate"
+                            : "",
+                        ...r.flags,
+                      ].filter(Boolean).join(" · ")}
                     </small>
                   )}
                 </span>

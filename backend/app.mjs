@@ -86,6 +86,11 @@ export function createApp(pool, { demoPool, operatorPool, clock, provisionToken,
       res.json({ node_id: node, dep, id, part, sha256: digest.toString('hex'), applied_version, ...report });
     });
   }
+  // For uptime checks. It reveals nothing beyond whether storage answers.
+  app.get('/v1/health', async (req, res) => {
+    await pool.query('SELECT 1');
+    res.set('Cache-Control', 'no-store').json({ status: 'ok' });
+  });
   accept('telemetry', 'application/json', payloadLimit, telemetry);
   accept('evidence-status', 'application/json', evidenceStatusLimit, evidenceStatus);
   accept('evidence', 'image/jpeg', 40000, evidence);

@@ -14,14 +14,22 @@ from prepare_manifest import CLASSES, freeze
 def split_manifest(path):
     data = json.loads(path.read_bytes())
     originals = [{k: v for k, v in row.items() if k != "split"} for row in data["frames"]]
-    if data["group_by"] not in ("site", "session") or freeze(originals, data["group_by"], data["seed"]) != data:
+    if data["manifest_version"] != 2:
+        raise ValueError("Prepare the split again with the current manifest tool")
+    if (data["group_by"] not in ("site", "session")
+            or freeze(originals, data["group_by"], data["seed"], data["dataset"]) != data):
         raise ValueError("Split changed since preparation")
-    if any(len({r[key] for r in originals}) != len(originals) for key in ("sha256", "image_id")):
-        raise ValueError("Duplicate frame or image ID")
     for split in ("train", "validation"):
         if data["missing_class_coverage"][split]:
             raise ValueError(f"Missing class in {split}")
     return data
+
+
+def read_rois(path, data):
+    raw = path.read_bytes()
+    if data["dataset"] and hashlib.sha256(raw).hexdigest() != data["dataset"]["rois_sha256"]:
+        raise ValueError("Crop definitions differ from the released dataset")
+    return json.loads(raw)
 
 
 def crop(frame, directory, rois, size):

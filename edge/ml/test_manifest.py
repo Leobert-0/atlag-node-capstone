@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from evaluate_predictions import evaluate
-from prepare_manifest import CLASSES, FIELDS, freeze, read_originals
+from prepare_manifest import CLASSES, FIELDS, freeze, leakage, read_originals
 
 
 def synthetic_rows():
@@ -59,6 +59,61 @@ class ManifestTests(unittest.TestCase):
                 self.read([{**self.rows[0], **change}, *self.rows[1:]])
         with self.assertRaises(ValueError):
             freeze(self.read(self.rows[:8]), "session", 1)
+
+    def test_related_originals_share_a_split_and_leaks_are_rejected(self):
+        originals = self.read(self.rows)
+        plain = freeze(originals, "session", 1)
+        first = {split: next(r for r in plain["frames"] if r["split"] == split)["image_id"]
+                 for split in ("train", "validation", "test")}
+        pair = {"image_id": first["train"], "similar_to": first["test"], "decision": "RELATED"}
+        dataset = {"version": 3, "name": "demo", "release_sha256": "a"*64, "rois_sha256": "b"*64,
+                   "similar_pairs": [pair]}
+        for group in ("session", "site"):
+            joined = freeze(originals, group, 1, dataset)
+            splits = {r["image_id"]: r["split"] for r in joined["frames"]}
+            self.assertEqual(splits[pair["image_id"]], splits[pair["similar_to"]])
+            self.assertEqual(joined, freeze(self.read(reversed(self.rows)), group, 1, dataset))
+        self.assertEqual(freeze(originals, "session", 1, dataset)["independent_groups"], 9)
+
+        # The final check catches a leak even when the assignment is supplied by hand.
+        with self.assertRaisesRegex(ValueError, "Related originals"):
+            leakage(plain["frames"], "session", [pair])
+        moved = [dict(r) for r in plain["frames"]]
+        moved[0]["split"] = "test" if moved[0]["split"] != "test" else "train"
+        with self.assertRaisesRegex(ValueError, "more than one split"):
+            leakage(moved, "session", [])
+        with self.assertRaises(ValueError):
+            freeze(originals, "session", 1, {**dataset, "similar_pairs": [{**pair, "similar_to": "deleted"}]})
+
+        open_pair = freeze(originals, "session", 1, {**dataset, "similar_pairs": [{**pair, "decision": "UNREVIEWED"}]})
+        self.assertEqual(open_pair["near_duplicates"], {
+            "related": 0, "distinct": 0, "unreviewed": 1, "unreviewed_across_splits": 1})
+
+    def test_release_files_and_crops_are_checked(self):
+        self.read(self.rows)
+        rois = self.path.with_name("rois.json")
+        rois.write_text('{"roi-1": [0, 0, 8, 8]}')
+        rows = [{**r, "site": "site-1"} for r in self.rows]
+        self.read(rows)
+        digest = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (self.path, rois)}
+        release = self.path.with_name("release.json")
+        content = {"release_format": 1, "dataset_version": 2, "name": "study-demo", "files": digest,
+                   "crops": {"roi-1": {"site": "site-1", "deployment": "demo"}}, "similar_pairs": []}
+        root = Path(__file__).parent
+
+        def prepare(name):
+            release.write_text(json.dumps(content))
+            return subprocess.run([sys.executable, root / "prepare_manifest.py", self.path, self.path.with_name(name),
+                                   "--dataset", release], capture_output=True, text=True)
+
+        accepted = prepare("a.json")
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        self.assertEqual(json.loads(accepted.stdout)["dataset_version"], 2)
+        content["crops"]["roi-1"]["site"] = "site-2"
+        self.assertIn("crop definition", prepare("b.json").stderr)
+        content["crops"]["roi-1"]["site"] = "site-1"
+        rois.write_text('{"roi-1": [1, 0, 8, 8]}')
+        self.assertIn("rois.json changed", prepare("c.json").stderr)
 
     def test_rejected_severe_remains_in_denominator(self):
         manifest = freeze(self.read(self.rows), "session", 1)

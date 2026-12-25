@@ -56,11 +56,63 @@ def read_originals(path):
     return sorted(originals, key=lambda r: r["image_id"])
 
 
-def freeze(originals, group_by, seed):
+def read_release(path, originals):
+    """Check an exported release and keep its version, crop digest and reviewed pairs."""
+    raw = path.read_bytes()
+    release = json.loads(raw)
+    if release["release_format"] != 1:
+        raise ValueError("Unknown release format")
+    for name in ("originals.csv", "rois.json"):
+        if hashlib.sha256((path.parent / name).read_bytes()).hexdigest() != release["files"][name]:
+            raise ValueError(f"{name} changed since export")
+    for row in originals:
+        crop = release["crops"].get(row["roi_version"])
+        if not crop or (crop["site"], crop["deployment"]) != (row["site"], row["deployment"]):
+            raise ValueError("A photo does not match its released crop definition")
+    pairs = [{k: pair[k] for k in ("image_id", "similar_to", "decision")} for pair in release["similar_pairs"]]
+    return {"version": release["dataset_version"], "name": release["name"],
+            "release_sha256": hashlib.sha256(raw).hexdigest(),
+            "rois_sha256": release["files"]["rois.json"], "similar_pairs": pairs}
+
+
+def group_key(row, group_by):
+    return (row["site"],) if group_by == "site" else (row["site"], row["deployment"], row["session"])
+
+
+def leakage(frames, group_by, pairs):
+    """Check a finished assignment without using the code that produced it."""
+    splits = {row["image_id"]: row["split"] for row in frames}
+    if len(splits) != len(frames) or len({row["sha256"] for row in frames}) != len(frames):
+        raise ValueError("Duplicate frame or image ID")
+    seen = {}
+    for row in frames:
+        if seen.setdefault(group_key(row, group_by), row["split"]) != row["split"]:
+            raise ValueError(f"A {group_by} appears in more than one split")
+    if any(p["decision"] == "RELATED" and splits[p["image_id"]] != splits[p["similar_to"]] for p in pairs):
+        raise ValueError("Related originals appear in different splits")
+
+
+def freeze(originals, group_by, seed, dataset=None):
+    pairs = dataset["similar_pairs"] if dataset else []
+    keys = {row["image_id"]: group_key(row, group_by) for row in originals}
+    if any(p["decision"] not in ("RELATED", "DISTINCT", "UNREVIEWED")
+           or p["image_id"] not in keys or p["similar_to"] not in keys for p in pairs):
+        raise ValueError("Unknown photo or decision in the reviewed pairs")
+    # Join whole sessions or sites that contain related originals.
+    parent = {key: key for key in keys.values()}
+
+    def root(key):
+        while parent[key] != key:
+            key = parent[key]
+        return key
+
+    for pair in pairs:
+        if pair["decision"] == "RELATED":
+            low, high = sorted((root(keys[pair["image_id"]]), root(keys[pair["similar_to"]])))
+            parent[high] = low
     groups = defaultdict(list)
     for row in originals:
-        group = (row["site"],) if group_by == "site" else (row["site"], row["deployment"], row["session"])
-        groups[group].append(row)
+        groups[root(keys[row["image_id"]])].append(row)
     eligible = sum(any(r["final_label"] in CLASSES for r in rows) for rows in groups.values())
     if eligible < 3:
         raise ValueError("Need at least three independent groups containing assessable originals")
@@ -95,14 +147,23 @@ def freeze(originals, group_by, seed):
         eligible -= int(has_classes)
 
     agreed = sum(r["label_a"] == r["label_b"] for r in originals)
+    frames = [{**r, "split": assignments[r["image_id"]]} for r in originals]
+    leakage(frames, group_by, pairs)
+    decisions = Counter(p["decision"] for p in pairs)
     return {
-        "manifest_version": 1, "group_by": group_by, "seed": seed,
+        "manifest_version": 2, "group_by": group_by, "seed": seed, "dataset": dataset,
         "originals_sha256": hashlib.sha256(json.dumps(originals, sort_keys=True).encode()).hexdigest(),
         "originals": len(originals), "independent_groups": len(groups),
         "agreement": {"matching": agreed, "total": len(originals), "fraction": agreed / len(originals)},
         "split_counts": {s: {c: assigned[s][c] for c in LABELS} for s in FRACTIONS},
         "missing_class_coverage": {s: [c for c in CLASSES if not assigned[s][c]] for s in FRACTIONS},
-        "frames": [{**r, "split": assignments[r["image_id"]]} for r in originals],
+        "near_duplicates": {
+            **{d.lower(): decisions[d] for d in ("RELATED", "DISTINCT", "UNREVIEWED")},
+            "unreviewed_across_splits": sum(
+                p["decision"] == "UNREVIEWED"
+                and assignments[p["image_id"]] != assignments[p["similar_to"]] for p in pairs),
+        },
+        "frames": frames,
     }
 
 
@@ -112,14 +173,21 @@ def main():
     parser.add_argument("release", type=Path)
     parser.add_argument("--group-by", choices=("session", "site"), default="session")
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--dataset", type=Path, help="release.json exported beside the CSV")
     args = parser.parse_args()
     try:
-        report = freeze(read_originals(args.csv), args.group_by, args.seed)
+        originals = read_originals(args.csv)
+        if args.dataset and args.csv.resolve() != (args.dataset.parent / "originals.csv").resolve():
+            raise ValueError("Use the originals.csv exported with this release")
+        dataset = read_release(args.dataset, originals) if args.dataset else None
+        report = freeze(originals, args.group_by, args.seed, dataset)
         with args.release.open("x", encoding="utf-8") as stream:
             json.dump(report, stream, indent=2, allow_nan=False)
             stream.write("\n")
-        print(json.dumps({k: v for k, v in report.items() if k != "frames"}, indent=2))
-    except (ValueError, OSError) as exc:
+        summary = {k: v for k, v in report.items() if k not in ("frames", "dataset")}
+        summary["dataset_version"] = dataset["version"] if dataset else None
+        print(json.dumps(summary, indent=2))
+    except (ValueError, OSError, KeyError) as exc:
         parser.exit(1, str(exc) + "\n")
 
 

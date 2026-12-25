@@ -13,9 +13,16 @@
     "demo:live": "node workstation-demo.mjs --live",
     "provision:operator": "node provision-operator.mjs",
     "retention:demo": "node demo-retention.mjs",
+    "deploy:install": "node deploy/install.mjs",
+    "deploy:preflight": "node deploy/preflight.mjs",
+    "deploy:rehearse": "node checks/deployment.mjs",
     "migrate": "node migrate.mjs",
     "register:demo": "node demo-registry.mjs",
-    "test": "node --test checks/*.test.mjs"
+    "test": "node --test checks/*.test.mjs",
+    "reliability": "node checks/reliability.mjs",
+    "test:delayed": "node --test --test-name-pattern=\"delayed telemetry\" checks/alert-display.test.mjs",
+    "test:display": "node --test --test-skip-pattern=\"delayed telemetry\" checks/alert-display.test.mjs",
+    "test:services": "node --test --test-concurrency=2 \"checks/!(alert-display).test.mjs\""
   },
   "dependencies": {
     "atlag-telemetry-contract": "file:../contracts",

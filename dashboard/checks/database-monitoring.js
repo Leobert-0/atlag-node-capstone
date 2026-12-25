@@ -65,6 +65,8 @@ async page => {
   await row("TIME-1").getByText("Offline", { exact: true }).waitFor();
   await page.clock.install();
   await row("TIME-1").getByRole("link").click();
+  // The overview shows many Offline labels until the site page replaces it.
+  await page.getByRole("heading", { name: "Synthetic site", exact: true, level: 1 }).waitFor();
   await page.getByText("Offline", { exact: true }).waitFor();
   check(errors.length === 0, errors.join("\n"));
   return "Verified database monitoring";

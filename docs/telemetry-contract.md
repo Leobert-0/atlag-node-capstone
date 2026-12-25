@@ -133,6 +133,8 @@ The [watchdog trial](../edge/firmware/README.md#test-watchdog-recovery) withhold
 
 **0.9.0-bench · USB power trial** · A [read-only queue offset](../edge/firmware/README.md#usb-commands) exposes pending SIM-01 records by position so the relay can compare the entire outstanding batch before and after power removal. Only the existing matching receipt for the oldest record advances the cursor. The local pattern journal has its own identity and receipt path. No wire fields change.
 
+**Uptime check.** `GET /v1/health` needs no credential. It returns 200 with `{"status":"ok"}` when the ingest database answers and 503 otherwise. It carries no node, account or version details.
+
 ## Backend read model and dashboard mapping
 
 | Backend projection | Dashboard meaning |

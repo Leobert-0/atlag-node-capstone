@@ -8,17 +8,23 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 Follow the [software roadmap](software-roadmap.md) for the agreed sequence and checklists. Use this section to resume work, and keep dated test results under [Module Status](#module-status). The SW identifiers are independent of the original [build items](build-plan.md).
 
-| Handoff | Current position · 2026-12-23 |
+| Handoff | Current position · 2026-12-25 |
 |---|---|
 | Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. Compare with the original plates when available. Run the timed phone and desktop task with first-time participants. |
-| Next · SW-12 | [Automated checks and CI](software-roadmap.md#sw-12-automated-checks-and-ci) · Provide a single software verification command and GitHub Actions. Keep hardware checks separately selectable. |
+| Next · Team decisions | The [testing report](../docs/testing-report.md#what-is-needed-to-finish) lists each approval, trial and decision still needed and how to accept it. Update the report with every new result. |
+| Documents ready · SW-15 | [Validation and documentation](#validation-and-documentation--2026-12-25) · `feature/validation-and-manuals`. Review the manuals with an Officer, a Maintenance user and an administrator. |
+| Rehearsed · SW-14 | [Deployment rehearsal](#deployment-rehearsal--2026-12-25) · `feature/deployment-rehearsal`. Choose hosting, domain, map provider, budget and acceptable data loss, then repeat it on the selected server. |
+| Tools verified · SW-11 | [Model comparison and release](#model-comparison-and-release--2026-12-25) · `feature/model-comparison-and-release`. Selecting and evaluating a study model waits for authorized originals. |
+| Verified · SW-10 | [Dataset reports and releases](#dataset-reports-and-releases--2026-12-25) · `feature/dataset-reports-and-releases`. Synthetic originals only. Study collection still needs site authorization. |
+| Verified · SW-13 | [Performance and reliability](#performance-and-reliability--2026-12-25) · `feature/performance-and-reliability`. Synthetic load, database restart and restore. Continuous backup belongs to SW-14. |
+| Verified · SW-12 | [Automated checks and CI](#automated-checks-and-ci--2026-12-25) · `feature/automated-checks-and-ci` at `a078a2a`. Run `node scripts/verify.mjs --browser` before saving a milestone. The optional hosted training job has not been run. |
 | Last verified software | [SW-09 workstation checks](#usability-and-accessibility--2026-12-23) · `feature/usability-and-accessibility` · [browser test](../backend/checks/dashboard-accessibility.test.mjs) and [contrast record](../docs/accessibility-review.md#computed-text-contrast) |
 | Pending policy · SW-08 | [History and CSV](#history-and-csv--2026-12-23) · Synthetic comparison verified on `feature/history-and-csv` at `12dbd06`. Keep signed-in CSV denied until export roles and permitted fields are agreed. Repeat the comparison under the approved access rules. |
 | Pending policy · SW-07 | [Privacy and retention](#privacy-and-retention--2026-12-23) · The 30-day monitoring period is Provisional. Agree incident authority, private review, backup expiry and training-copy handling before real data. |
 | Pending policy · SW-06 | [Accounts and access](#accounts-and-access--2026-12-23) · Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
 | Pending policy · SW-05 | [Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
 | Open | [SW-04](software-roadmap.md#sw-04-critical-notifications) needs approved recipients and a channel before integration and an authorized delivery test. Board delivery reports, field power policy, missed-upload limits, LTE timing and availability remain Open. |
-| Parallel work | [SW-10 Dataset management](software-roadmap.md#sw-10-dataset-management) can use synthetic inputs while site authorization and collection terms remain Open. |
+| Parallel work | [Photo collection](../docs/collection/README.md) needs site authorization and handling terms. SW-10 and SW-11 tools are ready for approved originals. |
 
 At the end of a software session, update the date, active milestone and status, next action, last verified branch and commit or artifact, and unresolved dependencies. Keep prior evidence in the dated log. Record plan changes in the [roadmap history](software-roadmap.md#plan-history).
 
@@ -44,6 +50,18 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
 
 ## Current Status
+
+**SW-15 · Items 14 and 15 · 2026-12-25** · The [testing report](../docs/testing-report.md), manuals and [demonstration](../docs/demonstration.md) are written. NFR-15 is **Verified** for simulation. The other 32 requirements remain **Open** with their missing evidence listed.
+
+**SW-14 · Items 09–13 and 15 · 2026-12-25** · **Verified** for [a synthetic install, upgrade, restore and rollback on the workstation](#deployment-rehearsal--2026-12-25). No server is hosted. Hosting, domain, budget and field approval remain **Open**.
+
+**SW-11 · Items 06/07 · 2026-12-25** · **Verified** for [comparison and packaging tools on artificial images](#model-comparison-and-release--2026-12-25). There is no study model. NFR-01 and NFR-02 remain **Open**.
+
+**SW-10 · Item 06 · 2026-12-25** · **Verified** for [synthetic dataset reports and versioned releases](#dataset-reports-and-releases--2026-12-25). No Atlag photo has been collected or used.
+
+**SW-13 · Items 08–11 and 15 · 2026-12-25** · **Verified** for [synthetic load and recovery](#performance-and-reliability--2026-12-25). The exercise found and fixed a service crash on database restart and a slow overview query. LTE reliability and operational availability remain **Open**.
+
+**SW-12 · Items 01, 02, 11 and 15 · 2026-12-25** · **Verified** for [one software command and the first hosted run](#automated-checks-and-ci--2026-12-25). Board and field checks are listed as skipped and need their own procedures.
 
 **SW-09 · Items 03, 04 and 14 · 2026-12-23** · **Verified** for [synthetic dashboard checks](#usability-and-accessibility--2026-12-23). The 24 sampled text pairs met 4.5:1. Comparison with the original plates and first-time participant results remain **Open**.
 
@@ -137,7 +155,7 @@ Update this handoff and the matching checklist together. Include the next action
 
 **Phase** · Item 15 in progress on 2026-12-12. The ten-node simulation and Chapter 3 calculations have workstation evidence.  
 **Latest verified work** · The [continuous workstation simulation](../README.md#run-the-persistent-simulation) keeps ten synthetic streams, accounts, History and actions in a reusable PostgreSQL cluster. Signed-in password changes revoke earlier sessions. The [comparison](../docs/chapter-3-comparison.md) and [first-use timer](../contracts/evaluation/README.md#time-the-first-use-task) remain available.  
-**Next without hardware** · Start [SW-12 Automated checks and CI](software-roadmap.md#sw-12-automated-checks-and-ci). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
+**Next without hardware** · The software roadmap has no further independent work. Use the list in the [testing report](../docs/testing-report.md#what-is-needed-to-finish). Run the NFR-11 task with first-time operators when available, review the cost breakdown and recurring quotations for NFR-16 and confirm field grants, session policy, image collection terms and export permissions. Item 11 still needs a controlled device-to-screen trial.
 **Evidence boundary** · Workstation runs and USB bench results are recorded separately. Physical calibration, signed-off ROI, full-cycle measurements, a classifier trained on authorized local images and field trials remain Open.
 
 ## Hardware-free priorities
@@ -176,6 +194,113 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Validation and documentation · 2026-12-25
+
+**SW-15 · 14 and 15 · All requirements** · Windows, `feature/validation-and-manuals` after `5ba19cc`. Added the [testing report](../docs/testing-report.md), [user manual](../docs/user-manual.md), [administrator manual](../docs/administrator-manual.md) and [demonstration](../docs/demonstration.md).
+
+| Procedure | Workstation result |
+|---|---|
+| Compare the [coverage matrix](#requirement-coverage) with SW-10 to SW-14 | Updated FR-03, FR-10, FR-12, NFR-01, NFR-05 and NFR-12. The report separates workstation, bench, participant and field evidence for all 33 requirements. |
+| `node --test scripts/docs.test.mjs` | All links and headings in the repository's Markdown files resolve. The matrix and the report each have one linked row per requirement. This now runs as `docs` in the verification command. |
+| Follow the browser steps of the demonstration in Edge with temporary accounts | Passed at desktop and phone width. The officer note survived a reload and appeared in History. The Viewer saw the alert only after it was shared. The second demo started while the first was running and both closed cleanly. |
+| `node scripts/verify.mjs --strict --browser --training` | All 16 checks passed. The backend parts ran 63 tests, 62 passed and only physical USB was skipped. The backend services part passed again after the browser test fix below. |
+
+**Fixed · browser test.** Hosted [run 51665772881](https://github.com/Leobert-0/atlag-node-capstone/actions/runs/51665772881) at `19077dd` failed because the [monitoring workflow](../dashboard/checks/database-monitoring.js) looked for “Offline” while the overview, with 21 such labels, was still on screen. It now waits for the site page. Branches before SW-15 keep the old test and can fail the same way on a slow runner. Run the job again if that happens.
+
+**Found** · The fixture message is 314 bytes against the 215 bytes assumed in Table 3.8. The [Chapter 3 estimates](../docs/testing-report.md#chapter-3-estimates-and-current-measurements) stay unchanged until a device is measured.
+
+**Open** · The 15-minute timing was not rehearsed with a speaker. No Officer, Maintenance user or administrator has reviewed the manuals. `demo:live` was not started because it uses the saved simulation on this computer.
+
+### Deployment rehearsal · 2026-12-25
+
+**SW-14 · 09–13 and 15 · FR-12, FR-16, NFR-12 and NFR-13 preparation** · Windows, PostgreSQL 18.7, `feature/deployment-rehearsal` after `19077dd`. The [guide](../docs/deployment.md) covers settings, secrets, installation, monitoring, backup and rollback. The [rehearsal](../backend/checks/deployment.mjs) uses temporary folders and synthetic nodes.
+
+| Procedure | Verified workstation result |
+|---|---|
+| Install schema 12, send 24 readings, upgrade to 13 | The installer and preflight ran as documented commands. All readings stayed. The upgrade took 0.17 s with this small database. |
+| Preflight refusals | Refused the old schema, an administrator login, one login used twice and a certificate for another host. |
+| Stop PostgreSQL abruptly and restore | The base backup was taken while the service ran. All 36 readings in the archive came back. The four acknowledged after the last archived segment were lost. The service reconnected 4.14 s after the failure and the signed-in session continued. |
+| Roll back to the point before the upgrade | Schema 12 and exactly the 24 earlier readings returned. The same data could be upgraded again. |
+| Separate simulation and field databases | All six cross-database logins were refused. The simulation service refused the field node's token. Operator views in the field database showed no field record. |
+| Search service and database logs after provoked errors | No password, device token, session or image bytes appeared. |
+| `node scripts/verify.mjs --strict --browser --training` | All 15 checks passed. The backend parts ran 63 tests, 62 passed and only physical USB was skipped. |
+
+**Changed** · `GET /v1/health` reports whether storage answers. Archiving limits loss after a server failure to the last unarchived segment, up to about 60 seconds of readings in normal operation.
+
+**Open** · Choose hosting, domain, map provider, recurring budget, backup location and expiry. Repeat on that server with its real certificate. Starting an older program copy during rollback was not rehearsed. A field dashboard needs the SW-05 to SW-08 decisions.
+
+### Model comparison and release · 2026-12-25
+
+**SW-11 · 06/07 · FR-03, NFR-01, NFR-02 and NFR-13** · Windows, Python 3.12, TensorFlow 2.20.0, `feature/model-comparison-and-release` after `7616fb9`. All images were artificial color patches, so the scores say nothing about drainage photos.
+
+| Procedure | Verified result |
+|---|---|
+| `python -m unittest discover -s edge/ml` | Two rejected severe cases out of ten gave 80% severe recall. Runs with another split, crop, cutoff or gate, or a changed model, were refused. |
+| `edge/ml/check_release.py`, two CNN candidates | The comparison listed the better candidate first and required a reason to package the other. Training and packaging finished while the held-out images were absent. |
+| Package the same candidate twice | All four content files were identical. Packaging reproduced the INT8 validation report exactly. |
+| Change one model byte, then score held-out data twice | Verification refused the changed package. The first held-out score was saved and the second was refused. |
+| `node scripts/verify.mjs --strict --browser --training` | All 15 checks passed. Only physical USB was skipped. |
+| `edge/ml/practice.py` | The checked-in firmware fixture still matched after moving the parity code to a shared module. |
+| `edge/ml/check_training.py` for CNN, MobileNetV1 and MobileNetV2 | All three trained, exported and ran as INT8 without pretrained weights. |
+
+**Fixed** · Epochs with equal macro-F1 previously kept the earliest and least confident weights. In the check, every photo was then rejected as low confidence. Validation cross-entropy now breaks ties.
+
+**Open** · The quality gate, confidence cutoff, study model and held-out result need authorized originals. The one-time rule is a record in the private folder and depends on the team keeping it. Board parity, memory and latency need ESP32-S3 tests.
+
+### Dataset reports and releases · 2026-12-25
+
+**SW-10 · 06 · FR-03, NFR-01 and NFR-13** · Windows, `feature/dataset-reports-and-releases` after `a551832`. Inputs were 14 generated color squares and written fixtures.
+
+| Procedure | Verified result |
+|---|---|
+| [Report fixture](../backend/checks/dataset.test.mjs) | Class totals, sessions, gaps, initial agreement and compared duplicates matched hand counts. Two matches in four pairs gave kappa 0.20. The result does not depend on which reviewer went first. |
+| Pair decisions through the API and Edge | Only an administrator can decide. A pair that is not a later and an earlier photo is refused. The decision survived a reload and appeared in the report. |
+| Versioned export and split | Two exports received increasing versions. Preparing the second one twice gave identical bytes. The practice photo was absent from its images and CSV. |
+| Related originals | A pair across sessions S1 and S2 joined both sessions, leaving two independent groups, and the split was refused. With site and session grouping, the [split checks](../edge/ml/test_manifest.py) kept related pairs together and rejected a moved frame. |
+| Changed release files | A changed ROI file and a crop from another site were refused. |
+| `node scripts/verify.mjs --strict --browser --training` | All 14 checks passed, including the CNN round trip with TensorFlow. The backend parts ran 62 tests, 61 passed and only physical USB was skipped. |
+| Upgrade of an earlier workspace | Comparisons and releases were added and the saved review stayed. |
+| Edge at 1440 and 390 pixels | The report, comparison and export completed without page overflow. |
+
+**Changed** · Split manifests now use version 2. Prepare earlier splits again before training.
+
+**Open** · The hash suggests only the closest earlier photo within four bits, so people must still check bursts and repeated views. The agreement level, approved borderline references and treatment of plants need team decisions. Study results need authorized originals.
+
+### Performance and reliability · 2026-12-25
+
+**SW-13 · 08–11 and 15 · NFR-04, NFR-05, NFR-07 and NFR-15** · Windows, 6 logical cores, PostgreSQL 18.7, `feature/performance-and-reliability` after `36ff5dc`. The [exercise](../backend/checks/reliability.mjs) ran 12 simulated nodes for 60 s against the service in its own process.
+
+| Procedure | Verified workstation result |
+|---|---|
+| `npm.cmd --prefix backend run reliability -- --seconds 60 --interval 125` | 5,760 readings, 176 images and 1,030 alert transitions matched the input trace after 576 lost replies. Receipts stayed in measurement order for each installation. Live counts showed 12 nodes and excluded the closed installation. Its history stayed readable. |
+| Connected delivery, 4,712 readings | One reading with its reports and any image took 52.5 ms at the median, 73.4 ms at the 95th percentile and 345.1 ms at most. Loopback HTTPS only. |
+| Backlog recovery, three nodes offline for 30 s | Each queued 241 readings and drained them in 13.5 to 13.9 s, including the database restart. |
+| Database restart during recovery | PostgreSQL was unavailable for 2.03 s while a cold backup was copied. The service process stayed up and refused 12 reads with 503. The first reading was accepted 0.01 s after the database was ready. Signed-in sessions continued. |
+| Operator reads, three sessions | Overview took 56.2 ms at the median and 124.1 ms at the 95th percentile. Node Detail took 33.0 and 64.0 ms. History took 35.5 and 56.0 ms. |
+| `node scripts/verify.mjs --strict --browser` | All 12 checks passed. The backend parts ran 60 tests, of which 59 passed and only physical USB was skipped. They include a [25-second exercise](../backend/checks/reliability.test.mjs). |
+| Hosted runs on `windows-2025` | [Run 51663761906](https://github.com/Leobert-0/atlag-node-capstone/actions/runs/51663761906) at `a551832` **failed** and [run 51664731342](https://github.com/Leobert-0/atlag-node-capstone/actions/runs/51664731342) at `b45b12a` passed with the same service code. The failing test is unknown because that log needs a GitHub sign-in. Four exercises at once on the workstation did not reproduce it. Later failures are published as annotations. Restarted servers now use a port outside the automatic range, and a refused read counts as downtime only if it overlapped the restart. |
+| Open the backup | All readings acknowledged before the copy were present, with 92 intact images. It lacked 2,819 readings acknowledged afterwards. Sending the whole trace again restored the exact history without duplicate effects. |
+
+**Fixed · database restart.** Stopping PostgreSQL ended the previous service with exit code 1 because lost connections were unhandled. A [shared pool](../backend/database.mjs) now handles them.
+
+**Fixed · overview query.** Before PostgreSQL collects table statistics, the [status query](../backend/queries/demo-status.sql) compared every reading with every evidence report. This can follow a fresh start, a restore or a large backlog. With 1,500 readings at each of ten sites it took 14.0 s, beyond the dashboard's 10 s limit. Looking up reports only for the displayed readings takes 0.38 s. With statistics, one site with 35,000 readings (about a year at 15 minutes) takes 0.15 s for Overview and 0.27 s for Node Detail. The old and new queries returned identical results at 25 past evaluation times, including uncertain clocks and equal timestamps.
+
+**Open** · These times use one workstation and accelerated measurement timestamps. Record LTE first-attempt delivery, energy-limited batching, physical outages and operational availability separately. A node deletes acknowledged readings, so an older backup loses them. Choose continuous archiving and an acceptable recovery gap under SW-14.
+
+### Automated checks and CI · 2026-12-25
+
+**SW-12 · 01, 02, 11 and 15** · Windows, `feature/automated-checks-and-ci` after `4b8eabf`. The [verification command](../scripts/verify.mjs) runs each project's own checks and summarizes them. The backend files run as three independent parts at the same time.
+
+| Procedure | Verified result |
+|---|---|
+| Local · fresh clone, `npm.cmd ci` in `contracts`, `dashboard` and `backend`, then `node scripts/verify.mjs --strict --browser` with Zig 0.14.1 | All 12 checks passed in 113 s. The three backend parts ran 58 tests, the same count as `npm.cmd --prefix backend test`. 57 passed and only physical USB was skipped. The unsplit suite took 158 to 160 s. |
+| Local · change one level in `contracts/fixtures/observations.json` in that clone and rerun | The contract and rule checks failed and the command exited 1. Restored the fixture. |
+| Local · `--only training` with TensorFlow 2.20.0 | The CNN round trip on artificial patches passed. |
+| Hosted · [run 51660887514](https://github.com/Leobert-0/atlag-node-capstone/actions/runs/51660887514) on `windows-2025` at `a078a2a` | Passed in 6 min 22 s from a clean checkout, including Edge workflows and strict tool checks. No secrets are configured. |
+| `node --test scripts/verify.test.mjs` | 9 passed. Covers failures, missing tools, skipped tests, stage order and complete coverage of the backend test files. |
+
+**Open** · The hosted training job runs only when started manually and has not been exercised. Hosted timing is separate from the workstation display measurements. No board or field check runs in either place.
 
 ### Usability and accessibility · 2026-12-23
 
@@ -489,42 +614,42 @@ The production-preview browser check also exercised the exact 37.5-minute stale 
 
 ## Requirement coverage
 
-This accounts for the 17 functional and 16 non-functional requirements against the [acceptance procedures](../docs/validation-plan.md). The module entries above identify the commands and fixtures. A workbench or field target stays Open until the corresponding measurement exists.
+This accounts for the 17 functional and 16 non-functional requirements against the [acceptance procedures](../docs/validation-plan.md). The [testing report](../docs/testing-report.md) separates workstation, bench, participant and field results. No participant or field result exists yet. The module entries above identify the commands and fixtures. A workbench or field target stays Open until the corresponding measurement exists.
 
 | ID | Workstation or bench evidence | Open check unless marked Verified |
 |---|---|---|
 | FR-01 | [Autonomous power-on trials](#power-on-clock-comparison) and [PC-assisted frame timing](#device-qa-log) on USB | Repeated accuracy under field power, field inputs and operation across unplanned resets |
 | FR-02 | [OV2640 color bars](#camera-input-preparation), [synthetic shifts](#synthetic-alignment-and-image-quality) and [physical shift and restoration](#physical-screen-target-alignment) | Authorized camera pose, reference marker, versioned site crop and installation check |
-| FR-03 | [Manifest checks](../edge/ml/test_manifest.py), [INT8 round trip](../edge/ml/check_training.py) and [offline practice inference](#offline-practice-inference) | Frozen study release, quality gate and offline parity on deployment examples |
+| FR-03 | [Manifest checks](../edge/ml/test_manifest.py), [INT8 round trip](../edge/ml/check_training.py), [candidate comparison and release package](#model-comparison-and-release--2026-12-25) and [offline practice inference](#offline-practice-inference) | Frozen study release, quality gate and offline parity on deployment examples |
 | FR-04 | [1,024 synthetic combinations and probe loss replay](#dual-usb-header-review-and-echo-replay) on the ESP32-S3 | Physical probe, calibration and blind zone |
 | FR-05 | [Exact and provisional ±6 s board replay](../edge/firmware/checks/check_rules.py) with microsecond boundaries, measured wake offsets, ties and missing levels | Trusted time, field matching tolerance, timestamp audit and relocation |
 | FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) and [on-board practice fusion](#offline-practice-fusion) | Confirm sustained-rise observations with physical inputs |
 | FR-07 | [15/5/2-minute bench timing](#device-qa-log), [accelerated fusion wakes](#offline-practice-fusion), night and power limits on synthetic board traces | Measured night and low-power scheduling, physical battery policy |
 | FR-08 | [Autonomous journal and USB replay](#usb-journal-and-recovery), [host power gating](../edge/firmware/tools/test_outbox.py) | Field telemetry per cycle, batching and LTE |
 | FR-09 | [Stored OV2640 pattern and overflow](#usb-journal-and-recovery), [host event policy](../edge/firmware/tools/test_outbox.py) | Actual event eligibility, delivery, size and timing |
-| FR-10 | [USB power cut, duplicate Critical receipt and local JPEG recovery](#usb-power-interruption), [database restart after lost reply](../backend/checks/live-workstation.test.mjs) | Field queue and capacity, interruption during a write and chronological LTE replay |
+| FR-10 | [USB power cut, duplicate Critical receipt and local JPEG recovery](#usb-power-interruption), [database restart after lost reply](../backend/checks/live-workstation.test.mjs) and [three outages under load](#performance-and-reliability--2026-12-25) | Field queue and capacity, interruption during a write and chronological LTE replay |
 | FR-11 | [Synthetic phase integration](../edge/firmware/tools/test_calibrate.py) | Calibrated load and independent charging measurements |
-| FR-12 | [HTTPS ingest and storage rollback](../backend/checks/ingest.test.mjs) | Bench deployment and field credential provisioning |
+| FR-12 | [HTTPS ingest and storage rollback](../backend/checks/ingest.test.mjs), [restricted logins, restore and rollback](#deployment-rehearsal--2026-12-25) | Hosted server, bench deployment and field credential provisioning |
 | FR-13 | [Phone and desktop views](../dashboard/checks/database-monitoring.js) with dated evidence | Hardware readings and evidence through to display |
 | FR-14 | [Contact thresholds and backlog recovery](../backend/checks/demo-reads.mjs) and [signed-in scheduler](#device-health-and-connectivity--2026-12-20) | Physical outage, batching, suspension and reconnect |
 | FR-15 | [Ranking and relocation](../backend/checks/demo-reads.mjs), [officer audit](../backend/checks/operator-access.mjs) and [simulated notifications](#critical-notifications--2026-12-20) | Authorized delivery, real alert review and escalation procedure |
 | FR-16 | [Four session roles, direct denials, expiry](../backend/checks/operator-access.mjs), [account races and audit](#accounts-and-access--2026-12-23), [simulated escalation](#officer-escalation--2026-12-20) and [password change with revocation](../backend/checks/live-workstation.test.mjs) | Confirmed field permissions, recovery and review policy |
 | FR-17 | [Filtered archive and large CSV comparison](#history-and-csv--2026-12-23) and [persisted actions](../backend/checks/operator-access.mjs) | Approved signed-in export roles, fields and field audit review |
-| NFR-01 | [Held-out scoring arithmetic](../edge/ml/test_manifest.py) | Authorized originals, actual accuracy and severe recall |
+| NFR-01 | [Held-out scoring arithmetic](../edge/ml/test_manifest.py), [dataset releases](#dataset-reports-and-releases--2026-12-25) and [one-time held-out scoring](#model-comparison-and-release--2026-12-25) | Authorized originals, actual accuracy and severe recall |
 | NFR-02 | [Practice CNN size and parity](#offline-practice-inference) and [latency and memory with camera buffers held](#practice-inference-memory-and-latency) | Released model timing, size, peak memory and energy |
 | NFR-03 | [MAE, bias, invalid fraction and repeatability](../edge/firmware/tools/test_calibrate.py) | Synchronized reference levels under site conditions |
 | NFR-04 | [Browser refresh after recovery](../backend/checks/dashboard-browser.mjs) and [separate dashboard and delivery timings](#critical-notifications--2026-12-20) | Synchronized calculation-to-display latency over LTE |
-| NFR-05 | [Cadence traces](../edge/firmware/checks/check_rules.py) | Agreed evaluation period, scheduled denominator and availability |
+| NFR-05 | [Cadence traces](../edge/firmware/checks/check_rules.py) and [60 s of synthetic load](#performance-and-reliability--2026-12-25) | Agreed evaluation period, scheduled denominator and availability |
 | NFR-06 | [Power loss and fresh history](#usb-power-interruption), [watchdog recovery](#device-qa-log) and [repeated injected camera failures](#camera-recovery-with-injected-failures) | Physical camera and probe disconnections and field fault reporting |
-| NFR-07 | [Retry and replay](../backend/checks/ingest.test.mjs) | First-attempt LTE rate and recovery within measured capacity |
+| NFR-07 | [Retry and replay](../backend/checks/ingest.test.mjs), [backlogs across a database restart](#performance-and-reliability--2026-12-25) | First-attempt LTE rate and recovery within measured capacity |
 | NFR-08 | [Energy comparison](../docs/chapter-3-comparison.md) prepared | Three-day trial without solar, measured Wh/day and separate charging trials |
 | NFR-09 | [Body sizes and monthly projections](../docs/chapter-3-comparison.md) | Actual device payloads and total modem traffic |
 | NFR-10 | [Enclosure procedure](../docs/validation-plan.md#non-functional-requirements) specified | Assembly inspection, temperature and ingress evidence |
 | NFR-11 | [Keyboard and reflow checks](../backend/checks/dashboard-accessibility.test.mjs), [24 rendered text pairs](../docs/accessibility-review.md#computed-text-contrast) and [timer rehearsal](../contracts/evaluation/first-use.test.mjs) | First-time participant answers, assistance and times, original plates and remaining device and state coverage |
-| NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs), [revocation and audit rollback](#accounts-and-access--2026-12-23) and [Viewer access limits](../backend/checks/escalation.mjs) | Field deployment and account policy review |
+| NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs), [revocation and audit rollback](#accounts-and-access--2026-12-23), [Viewer access limits](../backend/checks/escalation.mjs) and [separate database logins and log search](#deployment-rehearsal--2026-12-25) | Hosted server, field deployment and account policy review |
 | NFR-13 | [Image access, hold and purge](../backend/checks/demo-reads.mjs) and [scheduled cleanup, preview expiry and restore](#privacy-and-retention--2026-12-23) | Authorized ROI, private review, backup and training-copy disposal, production retention |
 | NFR-14 | [Audited settings](../backend/checks/operator-access.mjs) and [local Warning adoption](#usb-journal-and-recovery) | Authenticated field provisioning and physical replacement demonstration |
-| NFR-15 | [Ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) through [monitoring](../dashboard/checks/database-monitoring.js) | **Verified** for simulation. Field scope remains one prototype. |
+| NFR-15 | [Ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) through [monitoring](../dashboard/checks/database-monitoring.js) and [12 nodes under sustained load](#performance-and-reliability--2026-12-25) | **Verified** for simulation. Field scope remains one prototype. |
 | NFR-16 | [Provisional parts and service prices](../docs/hardware/README.md), [itemized cost worksheet](../contracts/evaluation/README.md#cost-one-installation) and [planning range](../docs/chapter-3-comparison.md) | Dated BOM, recurring cost quotations and client review |
 
 ## Device QA Log

@@ -1,7 +1,8 @@
 import express from 'express';
 import { operatorAuth, authorize, provisionAccount } from '../operator-auth.mjs';
 import { IngestError } from '../store.mjs';
-import { addPhoto, listPhotos, review, exportStudy, fail, transaction } from './store.mjs';
+import { addPhoto, listPhotos, review, compare, exportStudy, fail, transaction } from './store.mjs';
+import { summarize } from './summary.mjs';
 
 export function datasetApp(pool, exportsRoot) {
   const app = express();
@@ -70,6 +71,10 @@ export function datasetApp(pool, exportsRoot) {
   api.get('/:collection/photos', async (req, res) => {
     res.json(await listPhotos(pool, req.params.collection, req.operator));
   });
+  api.get('/:collection/report', admin, async (req, res) => {
+    const { collection } = req.params;
+    res.json(summarize(await listPhotos(pool, collection, req.operator), collection));
+  });
   api.post(
     '/:collection/photos',
     admin,
@@ -110,6 +115,10 @@ export function datasetApp(pool, exportsRoot) {
   });
   api.post('/:collection/photos/:id/reviews', authorize('Reviewer'), async (req, res) => {
     await review(pool, req.params.collection, req.params.id, req.operator.username, req.body ?? {});
+    res.sendStatus(204);
+  });
+  api.post('/:collection/photos/:id/comparison', admin, async (req, res) => {
+    await compare(pool, req.params.collection, req.params.id, req.operator.username, req.body ?? {});
     res.sendStatus(204);
   });
   app.use('/v1/operator', api);

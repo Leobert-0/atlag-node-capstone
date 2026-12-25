@@ -139,6 +139,7 @@ function Report() {
 export function Release({ rows, api, notify, busy, setBusy }) {
   const [result, setResult] = useState(null);
   const ready = rows.filter((r) => r.final);
+  const uncompared = ready.filter((r) => r.similar && !r.comparison).length;
   const rejected = ready.filter((r) => r.final === "UNASSESSABLE").length;
   async function save(e) {
     e.preventDefault();
@@ -168,9 +169,12 @@ export function Release({ rows, api, notify, busy, setBusy }) {
             {ready.length - rejected} assessable · {rejected} for quality evaluation ·{" "}
             {rows.length - ready.length} pending and excluded
           </p>
+          {!!uncompared && (
+            <p>{uncompared} possible duplicates have not been compared. The release lists them as unreviewed.</p>
+          )}
           <p>
-            Save original bytes, the review CSV and crop coordinates in a new private folder on this
-            workstation.
+            Save original bytes, the review CSV, crop definitions and a release record in a new private folder on
+            this workstation. Each release gets its own version number.
           </p>
           <label className="tick">
             <input type="checkbox" required />I checked permission, crop boundaries, capture details, quality
@@ -181,7 +185,9 @@ export function Release({ rows, api, notify, busy, setBusy }) {
           </button>
           {result && (
             <div>
-              <strong>{result.count} originals saved</strong>
+              <strong>
+                {result.count} originals saved · Dataset version {result.version}
+              </strong>
               <p>~/.atlag-capstone/dataset/exports/{result.name}</p>
               <small>
                 Follow the ML guide to prepare a grouped split. Manage this copy under the agreed retention

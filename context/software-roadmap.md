@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. Next independent work is [SW-12 Automated checks and CI](#sw-12-automated-checks-and-ci).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. [SW-13](progress-tracker.md#performance-and-reliability--2026-12-25) has workstation results. [SW-10](progress-tracker.md#dataset-reports-and-releases--2026-12-25) has synthetic results. [SW-11](progress-tracker.md#model-comparison-and-release--2026-12-25) tools have synthetic results. [SW-14](progress-tracker.md#deployment-rehearsal--2026-12-25) has a synthetic staging rehearsal. [SW-15](progress-tracker.md#validation-and-documentation--2026-12-25) has the testing report and manuals. The remaining work needs [approvals, people or equipment](../docs/testing-report.md#what-is-needed-to-finish).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -25,10 +25,10 @@ Unchecked tasks are **planned** unless the handoff marks them **in progress** or
 | [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility) | 4 | Medium | Synthetic layout, keyboard and contrast checks verified | First-time participants and original plates |
 | [SW-10 Dataset management](#sw-10-dataset-management) | 5 · AI | Parallel | Synthetic imports, labels and splits | Site permission and approved originals |
 | [SW-11 Model evaluation and release](#sw-11-model-evaluation-and-release) | 5 | Parallel | Candidate comparison and release tooling | Study dataset and board profiling |
-| [SW-12 Automated checks and CI](#sw-12-automated-checks-and-ci) | 6 · Delivery | Medium | Repeatable checks and GitHub Actions | First successful hosted run |
-| [SW-13 Performance and reliability](#sw-13-performance-and-reliability) | 6 | Medium | Sustained load, outages and restore | Physical LTE and availability evidence |
-| [SW-14 Production deployment preparation](#sw-14-production-deployment-preparation) | 6 | Finalization | Isolated staging and rollback rehearsal | Hosting, budget and field approval |
-| [SW-15 Validation and documentation](#sw-15-validation-and-documentation) | 6 | Finalization | Traceability, manuals and demonstration | Outstanding acceptance evidence |
+| [SW-12 Automated checks and CI](#sw-12-automated-checks-and-ci) | 6 · Delivery | Medium | One command and first hosted run verified | Hosted training run |
+| [SW-13 Performance and reliability](#sw-13-performance-and-reliability) | 6 | Medium | Synthetic load, outages and restore verified | Physical LTE and availability evidence |
+| [SW-14 Production deployment preparation](#sw-14-production-deployment-preparation) | 6 | Finalization | Synthetic staging, restore and rollback rehearsed | Hosting, budget and field approval |
+| [SW-15 Validation and documentation](#sw-15-validation-and-documentation) | 6 | Finalization | Report, manuals and demonstration written | Outstanding acceptance evidence |
 
 ## How to preserve progress
 
@@ -152,8 +152,8 @@ Build items 03, 04, 14 · FR-13–17, NFR-11
 Build item 06 · FR-03, NFR-01, NFR-13
 
 - [x] Exercise [independent review, adjudication and export](../backend/checks/dataset.test.mjs) with synthetic originals.
-- [ ] Improve completeness, class distribution, reviewer agreement and duplicate reports. Review near-duplicates and document borderline examples and image-quality rejection.
-- [ ] Version the dataset, crop definitions and split manifest. Keep related originals and derived images together. Verify that practice photos stay outside study exports.
+- [x] Improve [completeness, class distribution, reviewer agreement and duplicate reports](../docs/photo-labeling.md#read-the-dataset-report). Review near-duplicates and document [borderline examples and image-quality rejection](../docs/collection/README.md#calibrate-the-reviewers).
+- [x] Version the dataset, crop definitions and split manifest. Keep related originals and derived images together. Verify that practice photos stay outside study exports. See the [synthetic results](progress-tracker.md#dataset-reports-and-releases--2026-12-25).
 
 **Verify** reproducible splits and no session or site leakage under the selected grouping. Use [authorized Atlag originals](../docs/collection/README.md) for study results only after collection and retention terms are settled.
 
@@ -162,8 +162,8 @@ Build item 06 · FR-03, NFR-01, NFR-13
 Build items 06, 07 · FR-03, NFR-01, NFR-02, NFR-13 · Depends on the SW-10 split for study evaluation.
 
 - [x] Run [training and INT8 export](../edge/ml/README.md#train-and-export) on synthetic patches for CNN, MobileNetV1 and MobileNetV2.
-- [ ] Automate candidate comparison on validation data. Compare float and INT8 accuracy, confusion matrices, per-class support, macro-F1, severe recall and rejected inputs.
-- [ ] Freeze the selected model, preprocessing and quality gate. Package hashes, class order, tensor details, environment and parity vectors for firmware.
+- [x] Automate [candidate comparison on validation data](../edge/ml/README.md#compare-candidates). Compare float and INT8 accuracy, confusion matrices, per-class support, macro-F1, severe recall and rejected inputs.
+- [ ] Freeze the selected model, preprocessing and quality gate. Package hashes, class order, tensor details, environment and parity vectors for firmware. The [packaging tool](../edge/ml/README.md#package-a-release) has [synthetic results](progress-tracker.md#model-comparison-and-release--2026-12-25). The study model and quality gate remain Open.
 - [ ] Evaluate the frozen release once on authorized held-out data. Record board parity, memory and latency separately.
 
 **Verify** release reproducibility and denominators, including rejected severe images. Compare study results with the [AI specification](../docs/edge-ai-spec.md#evaluation-and-release-decision) and validation targets of 85% accuracy and 90% severe recall.
@@ -174,9 +174,9 @@ Build items 06, 07 · FR-03, NFR-01, NFR-02, NFR-13 · Depends on the SW-10 spli
 
 Build items 01, 02, 11, 15 · Engineering support for the [validation suite](../docs/validation-plan.md#test-setup-and-evidence).
 
-- [ ] Provide one documented software verification command while keeping each project's commands independently runnable.
-- [ ] Configure GitHub Actions for contract checks, frontend builds, backend and database integration, simulator tests and ML utilities. Document runtime versions, browser dependencies and optional training checks.
-- [ ] Keep board and field checks separately selectable. Report skipped checks explicitly and exclude credentials and private data.
+- [x] Provide [one documented software verification command](../README.md#verify-the-software) while keeping each project's commands independently runnable.
+- [x] Configure [GitHub Actions](../.github/workflows/software-checks.yml) for contract checks, frontend builds, backend and database integration, simulator tests and ML utilities. Document runtime versions, browser dependencies and optional training checks. See the [local and hosted results](progress-tracker.md#automated-checks-and-ci--2026-12-25).
+- [x] Keep board and field checks separately selectable. Report skipped checks explicitly and exclude credentials and private data.
 
 **Verify** a clean checkout runs the software suite and a failing check produces a visible failure. Record local and hosted runs separately.
 
@@ -185,8 +185,8 @@ Build items 01, 02, 11, 15 · Engineering support for the [validation suite](../
 Build items 08–11, 15 · NFR-04, NFR-05, NFR-07, NFR-15
 
 - [x] Verify [ten simulated identities, backfill and relocation](../backend/checks/ingest.test.mjs) and [three concurrent role sessions with delayed delivery](../backend/checks/alert-display.test.mjs).
-- [ ] Run sustained multi-node traffic with concurrent sessions, long outages, large backlogs and a relocation. Record test duration, workload and API and database timings.
-- [ ] Exercise database restart and backup restoration. Check chronological recovery, durable acknowledgements, image retention, duplicate effects and live counts.
+- [x] Run [sustained multi-node traffic](../backend/README.md#exercise-sustained-load-and-recovery) with concurrent sessions, long outages, large backlogs and a relocation. Record test duration, workload and API and database timings.
+- [x] Exercise database restart and backup restoration. Check chronological recovery, durable acknowledgements, image retention, duplicate effects and live counts. See the [workstation results and limits](progress-tracker.md#performance-and-reliability--2026-12-25).
 
 **Verify** every expected identity and transition against the input trace. Separate connected timing from outage recovery. Keep physical LTE reliability and operational availability Open until measured.
 
@@ -194,9 +194,9 @@ Build items 08–11, 15 · NFR-04, NFR-05, NFR-07, NFR-15
 
 Build items 09–13, 15 · FR-12, FR-16, NFR-12, NFR-13, NFR-16
 
-- [ ] Confirm hosting, domain, map provider, storage and recurring costs. Document environment configuration and secret handling.
-- [ ] Prepare isolated staging with HTTPS, PostgreSQL, private evidence storage, migrations, backups, monitoring and logs. Separate simulation and authorized field data at the service and database boundaries.
-- [ ] Rehearse installation, upgrade, restore and rollback. Apply the access and retention decisions from SW-06 through SW-08 before real-data operation.
+- [ ] Confirm hosting, domain, map provider, storage and recurring costs. Document environment configuration and secret handling. The [configuration and secrets guide](../docs/deployment.md#configuration-and-secrets) is ready. The [team choices](../docs/deployment.md#choices-the-team-still-needs-to-make) remain Open.
+- [ ] Prepare isolated staging with HTTPS, PostgreSQL, private evidence storage, migrations, backups, monitoring and logs. Separate simulation and authorized field data at the service and database boundaries. The [workstation rehearsal](../docs/deployment.md#rehearse) covers these parts without a hosted server.
+- [ ] Rehearse installation, upgrade, restore and rollback. [Rehearsed with synthetic data](progress-tracker.md#deployment-rehearsal--2026-12-25). Apply the access and retention decisions from SW-06 through SW-08 before real-data operation.
 
 **Verify** a fresh deployment and rollback using synthetic inputs. Demonstrate that simulation credentials cannot access field records and that logs contain no private imagery or credentials.
 
@@ -204,9 +204,9 @@ Build items 09–13, 15 · FR-12, FR-16, NFR-12, NFR-13, NFR-16
 
 Build items 14, 15 · All 17 functional and 16 non-functional requirements.
 
-- [ ] Reconcile the [33-row coverage matrix](progress-tracker.md#requirement-coverage) against current artifacts. Separate workstation, bench, participant and field results.
-- [ ] Prepare the testing report, user manual, administrator manual and capstone demonstration sequence. Include setup, role workflows, failure recovery and limitations.
-- [ ] Revisit the [Chapter 3 comparison](../docs/chapter-3-comparison.md) with available measurements. List missing approvals, hardware and field trials alongside their acceptance procedures.
+- [x] Reconcile the [33-row coverage matrix](progress-tracker.md#requirement-coverage) against current artifacts. Separate workstation, bench, participant and field results. [Record](progress-tracker.md#validation-and-documentation--2026-12-25).
+- [x] Prepare the [testing report](../docs/testing-report.md), [user manual](../docs/user-manual.md), [administrator manual](../docs/administrator-manual.md) and [capstone demonstration sequence](../docs/demonstration.md). Include setup, role workflows, failure recovery and limitations.
+- [x] Revisit the [Chapter 3 comparison](../docs/chapter-3-comparison.md) with [available measurements](../docs/testing-report.md#chapter-3-estimates-and-current-measurements). List missing approvals, hardware and field trials alongside their acceptance procedures.
 
 **Verify** each requirement links to a reproducible result or identifies the specific missing evidence. Preserve unmet targets and unresolved decisions in the final report.
 

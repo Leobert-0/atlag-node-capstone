@@ -4,6 +4,8 @@ One relocatable ESP32-S3 prototype is planned to report visible blockage and wat
 
 Use the [software roadmap](context/software-roadmap.md) for the 15 planned milestones and the [software handoff](context/progress-tracker.md#software-handoff) for the next task, latest verified change and open decisions.
 
+The [testing report](docs/testing-report.md) shows what is verified and what is still open. The [user manual](docs/user-manual.md), [administrator manual](docs/administrator-manual.md), [deployment guide](docs/deployment.md) and [demonstration sequence](docs/demonstration.md) use synthetic data.
+
 For board work, follow the [ESP32 roadmap](context/esp32-roadmap.md) from bench checks through field evaluation. The [ESP32 handoff](context/progress-tracker.md#esp32-handoff) identifies the next objective and latest device evidence.
 
 ## Try the physical ESP32-S3
@@ -99,6 +101,28 @@ node contracts/evaluation/compare.mjs --costs contracts/evaluation/costs.json
 ```
 
 The [Chapter 3 comparison](docs/chapter-3-comparison.md) reproduces the design ranking and ten sensitivity runs, projects data use from the compact fixtures and identifies missing measurements. The example exercises changed costs, power and timing with simulated values. The [cost worksheet](contracts/evaluation/README.md#cost-one-installation) keeps monthly fees separate from the prototype. The [facilitator guide](contracts/evaluation/README.md#time-the-first-use-task) explains how to time the Officer priority task on desktop or phone and retain anonymous results locally.
+
+## Verify the software
+
+After the three `npm.cmd --prefix ... ci` installs above, run every software check from the repository root:
+
+```powershell
+$env:ATLAG_ZIG = 'C:/path/to/zig.exe'
+node scripts/verify.mjs --browser
+```
+
+The [verification command](scripts/verify.mjs) runs the documentation, contract, simulator, dashboard build, edge host, firmware rule, ML metadata and backend checks. Independent checks run together. Each log prints when its check finishes, followed by a summary. A failed check gives a nonzero exit code. Allow about two minutes with `--browser`.
+
+| Option | Effect |
+|---|---|
+| `--browser` | Include the desktop and phone workflows. Needs Microsoft Edge. |
+| `--training` | Also train on artificial patches and check the practice model. Needs the [ML environment](edge/ml/README.md#train-and-export). |
+| `--only rules,contracts` | Run selected checks. `--list` prints the names. |
+| `--strict` | Fail if a required tool is missing. Used by GitHub Actions. |
+
+You need Node 24.11.1 and Python 3.12 with Pillow 12.3.0. The backend checks need OpenSSL and find the Git for Windows copy. The rule checks need Zig 0.14.1 on PATH or in `ATLAG_ZIG`. One way to get it is `python -m pip install ziglang==0.14.1`. A missing tool is listed as skipped with its reason. Board and field checks are always listed as skipped because they need equipment and separate procedures.
+
+[GitHub Actions](.github/workflows/software-checks.yml) runs the same command with `--strict --browser` for each push and pull request to `main`, using synthetic inputs and no secrets. To include training, start the workflow manually and select the training option.
 
 ## Run the foundation checks
 

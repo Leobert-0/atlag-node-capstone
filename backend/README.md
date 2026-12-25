@@ -14,7 +14,7 @@ npm.cmd --prefix backend ci
 npm.cmd --prefix backend test
 ```
 
-The suite creates a temporary PostgreSQL cluster and loopback TLS server on available ports, registers simulated devices, generates one-day test credentials and removes its temporary files on exit. It uses the shared six observations and the dashboard's generated JPEG. It exercises real commits, rollback, competing retries, relocation and cross-process queue recovery. Set `PYTHON` to select a different Python executable if needed.
+The suite creates a temporary PostgreSQL cluster and loopback TLS server on available ports, registers simulated devices, generates one-day test credentials and removes its temporary files on exit. It uses the shared six observations and the dashboard's generated JPEG. It exercises real commits, rollback, competing retries, relocation and cross-process queue recovery. The [root verification command](../README.md#verify-the-software) runs the same files as three parallel parts, `test:services`, `test:display` and `test:delayed`. Set `PYTHON` to select a different Python executable if needed.
 
 ### Compare History and CSV
 
@@ -88,6 +88,8 @@ From the root, run `npm.cmd --prefix backend run demo:escalation`. This disposab
 The [API exercise](checks/escalation.mjs) runs with `node --test backend/checks/ingest.test.mjs`. For the [two-browser exercise](checks/alert-display.test.mjs), set `ATLAG_BROWSER_CHECK=1` with the same prerequisites as the [timing check](#measure-alert-display-time) and run `node --test --test-name-pattern="SW-05" backend/checks/alert-display.test.mjs`. The [provisional rules](../docs/telemetry-contract.md#simulated-officer-escalation) require team confirmation before field use.
 
 ## Run the local ingest service
+
+For staging, follow the [deployment guide](../docs/deployment.md). Its installer applies the migrations and all grants listed in this file.
 
 Supply `DATABASE_URL` for a dedicated PostgreSQL database, plus `TLS_CERT_FILE` and `TLS_KEY_FILE` for a certificate and its private key. Run `npm.cmd --prefix backend run migrate` with a database role able to install `btree_gist`. Use a separate role for the listener. The [integration test](checks/ingest.test.mjs) contains the exercised grants, including a column-level update grant for the deployment row lock and metadata-only reads on the evidence table. Keep the database, SSL key and plaintext credentials private.
 
@@ -188,6 +190,25 @@ npm.cmd --prefix backend test
 ```
 
 For the optional configuration replay, also set `$env:ATLAG_ZIG` to the full path of Zig 0.14.1's executable before running the tests. The [operator checks](checks/operator-access.mjs) compile the host C++ adapter once and run the same 60% trace with two versions fetched over the device API. An omitted variable skips this C++ comparison. All device and account credentials belong to the temporary test database.
+
+## Exercise sustained load and recovery
+
+For SW-13, run the following from the repository root with the [integration prerequisites](#run-the-synthetic-integration-checks). It takes about a minute and needs no board or browser.
+
+```powershell
+npm.cmd --prefix backend run reliability -- --seconds 60 --interval 125
+```
+
+The [exercise](checks/reliability.mjs) starts the real [service](server.mjs) in its own process with a temporary PostgreSQL cluster. Twelve simulated nodes each send a reading every 125 ms, with images for eligible events. Officer, Maintenance and Viewer sessions read at the same time.
+
+1. Every tenth reading loses its reply after the server commits it. The node sends it again.
+2. Three nodes lose contact for half the run and then send their backlog in order. One of them moves to a new installation while offline.
+3. PostgreSQL stops while the backlog is draining. The stopped cluster is copied as a backup, then restarted on the same port. The service process stays up and returns 503 until the database answers.
+4. The stored readings, receipt order, alert transitions, image bytes and live counts are compared with the input trace. The backup is then opened and checked.
+
+The JSON report separates connected delivery, backlog recovery, operator reads and database statement times. Add `--output <file>` to save it to a new file. Use `--nodes`, `--seconds` and `--interval` to change the load. Close other heavy programs before recording timings. The backend suite includes a 25-second version.
+
+**A backup alone can lose acknowledged readings.** A node deletes a reading once the server acknowledges it. Restoring an older copy therefore loses everything acknowledged after that copy. The report counts these readings. [Continuous archiving](../docs/deployment.md#back-up-and-restore) shortens this gap and is needed before field data.
 
 ## Measure alert display time
 

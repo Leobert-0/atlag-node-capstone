@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:https';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { Pool } from 'pg';
+import { openPool } from './database.mjs';
 import { createApp } from './app.mjs';
 import { purgeExpired, startRetentionWorker } from './demo-retention.mjs';
 import { provisionAccount } from './operator-auth.mjs';
@@ -107,7 +107,7 @@ export async function startSimulation(pool, dir, credentials = async () => ({
   const tls = await loopbackCertificate(dir);
   await initializeSimulation(pool, credentials, clock());
   const jpeg = await readFile(new URL('../dashboard/public/evidence-demo.jpg', import.meta.url));
-  const ingest = new Pool({ ...pool.options, password: pool.options.password, options: '-c role=replay_ingest' });
+  const ingest = openPool({ ...pool.options, password: pool.options.password, options: '-c role=replay_ingest' });
   const server = createServer(tls, createApp(ingest, { clock }));
   let timer, running, stopRetention;
   async function stop() {

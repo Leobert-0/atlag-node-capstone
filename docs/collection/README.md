@@ -75,6 +75,27 @@ Judge **visible waste in the agreed opening**. Water height, alert priority and 
 | High water, opening visible, no qualifying waste | Clear | Judge visible waste separately from water level |
 | No agreed reference edges for the open channel | Hold for clarification | Fix the view definition before assigning a label |
 
+| Waste looks close to 10% or 50% and you hesitate | Estimate against the agreed edges, then label | Leave the disagreement visible. A third person decides |
+| Plants or silt narrow the opening without solid waste | Judge the solid waste only and note the case | The study class covers visible solid waste. Treatment of plants is **Open** |
+| Floating waste drifts in front of an open passage | Judge the coverage in this frame | One frame cannot show whether waste will pass |
+
+### Reject an image for quality
+
+Choose **Unassessable** when two careful reviewers could not judge coverage from the crop. Keep the photo. It tests whether the system rejects poor images.
+
+| Frame | Decision |
+|---|---|
+| Too dark or washed out to find the opening edges | Unassessable |
+| Dark or bright, edges and waste still visible | Assign a class |
+| Motion or focus blur hides the edge of the waste | Unassessable |
+| Slight blur, coverage still clear | Assign a class |
+| Lens covered by water, dirt, a leaf or a person across the opening | Unassessable. Withhold any identifying photo from import |
+| Lens partly covered away from the opening | Assign a class |
+| High water covers the opening completely | Unassessable. Record the water context |
+| Wrong direction or the opening is cut off | Unassessable. Check the ROI version before the next batch |
+
+The **Dark**, **Bright** and **Low contrast** flags are **Provisional** prompts to look again. A flagged photo can still receive a class. These examples are invented. Replace them with approved Atlag references before labeling study photos.
+
 Two people save independent decisions without discussing a frame. A third person resolves conflicts. Preserve the two first votes. Compute initial agreement as matching pairs divided by all completed pairs, including quality votes, before adjudication. For example, 8 matches out of 10 pairs give 80% agreement even if a third person later resolves both conflicts. With no pairs report **Open**. The acceptance threshold for agreement still needs team review.
 
 ## Close a session and manage copies

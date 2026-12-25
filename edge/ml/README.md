@@ -18,6 +18,8 @@ Use opaque IDs for sites, permissions, annotators and frames. Record the SHA-256
 python edge/ml/prepare_manifest.py private/originals.csv private/split-v1.json --group-by session --seed 1
 ```
 
+For an export from the labeling workspace, add `--dataset private/release.json` with the CSV and ROI file in the same folder. The manifest then records the dataset version and crop digest. It keeps sessions or sites with **Keep together** pairs in one split and counts undecided pairs that cross splits. A separate check rejects a session, site or related pair found in two splits. The trainer repeats these checks and refuses a different ROI file. Splits prepared before manifest version 2 must be prepared again.
+
 Each site/deployment/session stays together. Choose `--group-by site` for a whole-site holdout. Use distinct session IDs for separate capture runs. The tool targets 70/15/15 by class, requires three independent assessable groups, and reports actual counts, missing classes, reviewer agreement and a digest of the canonical original rows. It creates a new release file. Review gaps before selecting a model. Assign derived crops and augmentations using their original's split. Use assessable training originals for the three-class head and representative INT8 calibration. Reserve unassessable frames for evaluating rejection.
 
 ## Train and export
@@ -40,9 +42,49 @@ For an authorized dataset, place each original in a private directory under its 
 & $py edge/ml/train.py private/split-v1.json private/images private/rois.json edge/ml/runs/v2-96-001 --model mobilenet-v2 --imagenet --size 96
 ```
 
-Use a new output directory for each run. Choose `cnn`, `mobilenet-v1` (width 0.25) or `mobilenet-v2` (width 0.35), and 96 or 128 pixels. The optional `--imagenet` downloads Keras weights for MobileNet, freezes the base for head training and fine-tunes the last 20 layers at a lower learning rate. Without it the network starts from random weights. Only training crops receive augmentation. Validation macro-F1 before abstention selects the best epoch. Both final validation reports apply the same **Provisional** confidence cutoff, initially 0.60. Unassessable validation frames remain in the report. The image quality gate remains Open.
+Use a new output directory for each run. Choose `cnn`, `mobilenet-v1` (width 0.25) or `mobilenet-v2` (width 0.35), and 96 or 128 pixels. The optional `--imagenet` downloads Keras weights for MobileNet, freezes the base for head training and fine-tunes the last 20 layers at a lower learning rate. Without it the network starts from random weights. Only training crops receive augmentation. Validation macro-F1 before abstention selects the best epoch, and lower validation cross-entropy breaks ties. Both final validation reports apply the same **Provisional** confidence cutoff, initially 0.60. Unassessable validation frames remain in the report. The image quality gate is Open and stored as `null` unless you pass **Provisional** limits. For example, `--gate 35,225,12` rejects a resized crop whose mean grayscale is below 35 or above 225, or whose standard deviation is below 12. Choose limits on validation data.
 
 Each private run produces `candidate.keras`, `candidate.tflite`, `ramp.int8` and `report.json`. The report records source and model hashes, settings, split identity, class order, environment, tensor details, operators, float and INT8 validation metrics and a review flag for accuracy loss over two percentage points. Calibration uses every unaugmented assessable training crop. The parity input is an artificial repeating 0–255 RGB byte ramp, normalized and quantized with round-to-nearest-even and INT8 saturation. Compare the board output with the report's expected values after agreeing tolerances. The held-out split stays unused until the release candidate is frozen.
+
+## Compare candidates
+
+Train each candidate from the same split, crop definitions, cutoff and quality gate. Then name a new comparison file and the run folders.
+
+```powershell
+& $py edge/ml/compare_candidates.py edge/ml/runs/comparison-001.json edge/ml/runs/v1-96-001 edge/ml/runs/v2-96-001
+```
+
+The tool checks each model hash and refuses runs whose split, crops, cutoff or gate differ. It prints float and INT8 accuracy, macro-F1, severe recall, rejection rates and confusion matrices. Rejected severe photos count as missed. Candidates are listed by INT8 macro-F1, then severe recall, then size. The order is a suggestion based on validation data. Memory, latency and energy on the board can change the choice.
+
+## Package a release
+
+```powershell
+& $py edge/ml/release.py package edge/ml/runs/v2-96-001 edge/ml/runs/comparison-001.json private/split-v1.json private/images private/rois.json edge/ml/runs/release-001 --scope synthetic
+& $py edge/ml/release.py verify edge/ml/runs/release-001
+```
+
+Packaging scores the exported model on validation again and stops if the result differs from the training report. Add `--reason "..."` to choose a candidate that was not listed first. Use `--scope study` only for a split prepared from a versioned dataset export.
+
+| File | Contents |
+|---|---|
+| `model.tflite` | The exact INT8 model |
+| `release.json` | Hashes, dataset version, class order, tensor shapes and scales, operators, preprocessing, crops, cutoff, quality gate, environment and validation results |
+| `parity.json` | Input checksums and exact INT8 outputs for five artificial inputs, plus the 256-value input lookup used by firmware |
+| `training-report.json`, `comparison.json` | Evidence for the choice |
+
+Run `verify` on the receiving computer. It checks every file and repeats the parity outputs. The firmware build still embeds the [practice fixture](../firmware/fixtures/patch-v1.json) only. Keep study releases private because they include site codes and crops.
+
+## Score held-out data once
+
+After freezing the model, cutoff and quality gate, one command scores the test split.
+
+```powershell
+& $py edge/ml/release.py held-out edge/ml/runs/release-001 private/split-v1.json private/images private/rois.json
+```
+
+It writes `split-v1.held-out.json` beside the split and refuses another run on that split. It also refuses a release without a quality gate. The result shows whether 85% accuracy and 90% severe recall were met. If the model changes afterwards, collect new held-out sessions. Do not delete the record to try again.
+
+`& $py edge/ml/check_release.py` exercises comparison, packaging, tampering and the single held-out score with artificial images.
 
 ## Synthetic practice model
 
