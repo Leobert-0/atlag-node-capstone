@@ -102,6 +102,7 @@ std::optional<Decision> Monitor::observe(const Sample& sample) {
         state = blockage == Blockage::clear ? Condition::normal : Condition::maintenance;
     }
 
+    const auto previous_held = held;
     update_alert(state, ts);
     unsigned interval = cfg.unknown_min;
     const auto cadence = state == Condition::undetermined && held != Condition::normal ? held : state;
@@ -121,11 +122,19 @@ std::optional<Decision> Monitor::observe(const Sample& sample) {
         if (*degraded) interval = std::max(interval, cfg.curtailed_min);
         delivery = *volts < cfg.buffer_v ? Delivery::buffer : Delivery::send;
     }
-    if (delivery == Delivery::send && degraded.value_or(false) && state == Condition::normal) {
-        delivery = normal_waiting ? Delivery::send : Delivery::buffer;
-        normal_waiting = !normal_waiting;
-    } else {
-        normal_waiting = false;
+    if (delivery == Delivery::send) {
+        // A deferred escalation takes the first permitted session even if
+        // the latest measurement has already fallen back to Normal.
+        if (degraded.value_or(false) && state == Condition::normal && pending == Pending::none) {
+            delivery = Delivery::buffer;
+            pending = Pending::normal;
+        } else {
+            pending = Pending::none;
+        }
+    } else if (held > previous_held) {
+        pending = Pending::escalation;
+    } else if (pending == Pending::normal) {
+        pending = Pending::none;
     }
     if (ts) {
         history[cursor] = Point{ts, level, blockage};

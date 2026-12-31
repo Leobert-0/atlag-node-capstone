@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sample } from "../src/monitorAdapter.js";
 import observations from "../../contracts/fixtures/observations.json" with { type: "json" };
+import recovery from "../../edge/firmware/fixtures/power-recovery.json" with { type: "json" };
 
 const bytes = readFileSync(new URL("../src/monitor.wasm", import.meta.url));
 const { instance: { exports: core } } = await WebAssembly.instantiate(bytes);
@@ -57,5 +58,18 @@ test("degraded Normal batches two readings and suspension defers both until reco
   ]) {
     row = sample(core, row, { ...input, batt_v }, row.next_min);
     assert.deepEqual([row.state, row.next_min, row.sent, row.queued], ["NORMAL", 15, sent, queued]);
+  }
+});
+
+test("power recovery sends a queued escalation before starting another Normal batch", () => {
+  core.reset();
+  let row;
+  for (const step of recovery) {
+    const input = { level_cm: step.level_cm, batt_v: step.batt_v, blockage: "CLEAR", conf: .91, connected: true };
+    const pending = (row?.queued ?? 0) + 1;
+    row = sample(core, row, input, row?.next_min ?? 0);
+    for (const key of ["minute", "state", "alert", "next_min", "queued"])
+      assert.equal(row[key], step[key], key + " at minute " + step.minute);
+    assert.equal(row.sent, pending - step.queued);
   }
 });

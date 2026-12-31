@@ -1,15 +1,18 @@
 """Compile and exercise the portable firmware core using a host C++17 compiler."""
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
 FIRMWARE = Path(__file__).resolve().parents[1]
 GOLDEN = FIRMWARE.parents[1] / "contracts/fixtures/observations.json"
+sys.path.insert(0, str(FIRMWARE / "tools"))
+from outbox import Frame, Outbox
 
 
 class RuleReplay(unittest.TestCase):
@@ -196,6 +199,63 @@ class RuleReplay(unittest.TestCase):
         dark = self.replay(["0 12 PARTIAL 4 0","900 12 PARTIAL 4 0","1200 12 - 4 1","2100 25 - 4 1"])
         self.assertEqual(dark[2][:4], ["UNDETERMINED","MAINTENANCE_ALERT","-","15"])
         self.assertEqual(dark[3][:4], ["WARNING","WARNING","13","5"])
+
+    def test_power_recovery_with_workstation_outbox(self):
+        trace = json.loads((FIRMWARE / "fixtures/power-recovery.json").read_text())
+        lines = [f"{r['minute'] * 60} {r['level_cm']} CLEAR {r['batt_v']} 0 0.91" for r in trace]
+        decisions = self.replay(lines)
+        template = json.loads(GOLDEN.read_text())[0]
+        del template["id"]
+        start = datetime.fromisoformat(template["ts"])
+        jpeg = (FIRMWARE.parents[1] / "dashboard/public/evidence-demo.jpg").read_bytes()
+        sent, expected = [], []
+
+        def send(part, budget):
+            sent.append(part)
+            return 200, part.acknowledgement()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "power.db"
+            minute = 0
+            for step, decision in zip(trace, decisions, strict=True):
+                state, alert, rate, interval, degraded, delivery = decision
+                self.assertEqual(minute, step["minute"])
+                self.assertEqual((state, alert, int(interval), degraded),
+                                 (step["state"], step["alert"] or "-", step["next_min"],
+                                  "yes" if step["batt_v"] < 3.70 else "no"))
+                stamp = (start + timedelta(minutes=minute)).isoformat()
+                sample = dict(template, ts=stamp, state=state, alert=None if alert == "-" else alert,
+                              level_cm=step["level_cm"], level_pct=2 * step["level_cm"],
+                              rate_cm15=None if rate == "-" else float(rate), q=["NO_HISTORY"] if rate == "-" else [],
+                              next_min=int(interval), batt_v=step["batt_v"], degraded=degraded == "yes")
+                # Reopen each cycle to exercise durable storage between send opportunities.
+                queue = Outbox(path, template["node_id"], 128_000)
+                try:
+                    record_id, _ = queue.capture(sample, Frame(jpeg, stamp))
+                    expected.append(dict(sample, id=record_id))
+                    before = len(sent)
+                    queue.replay(delivery, send)
+                    if step["queued"]:
+                        self.assertEqual(len(sent), before, f"Unexpected send at minute {minute}")
+                    actual = [json.loads(p.body) for p in sent if p.part == "telemetry"]
+                    self.assertEqual(actual, expected[:len(expected) - step["queued"]], f"Minute {minute}")
+                    if minute == 75:
+                        self.assertEqual([(p.id, p.reason, p.captured_at, p.body == jpeg)
+                                          for p in sent if p.part == "evidence"],
+                                         [(expected[4]["id"], "NEW_ALERT", expected[4]["ts"], True),
+                                          (expected[5]["id"], "ESCALATION", expected[5]["ts"], True)])
+                finally:
+                    queue.close()
+                minute += int(interval)
+
+    def test_unknown_power_and_rejected_sample_preserve_deferred_alert(self):
+        rows = self.replay(["0 40 CLEAR - 0", "300 40 CLEAR 3.59 0", "300 40 CLEAR 3.92 0",
+                            "900 12 CLEAR 3.65 0", "1800 12 CLEAR 3.65 0", "2700 12 CLEAR 3.65 0"])
+        self.assertEqual(rows[0], ["CRITICAL", "CRITICAL", "-", "2", "-", "unknown"])
+        self.assertEqual(rows[1][-3:], ["5", "yes", "buffer"])
+        self.assertEqual(rows[2], ["REJECT"])
+        self.assertEqual(rows[3], ["NORMAL", "CRITICAL", "-28", "15", "yes", "send"])
+        self.assertEqual([row[-1] for row in rows[4:]], ["buffer", "send"])
 
     def test_clock_gaps_and_rejected_samples(self):
         rows = self.replay(["120 12 CLEAR 4 0","240 13 CLEAR 4 0","240 40 CLEAR 4 0",

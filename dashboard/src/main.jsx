@@ -252,7 +252,7 @@ function App({ operator, logout, signingOut, onPasswordChanged }) {
         {!database && visible === "overview" && (
           <Overview sites={rows} now={now} role={role} />
         )}
-        {!database && visible === "maintenance" && <Maintenance sites={rows} now={now} />}
+        {!database && visible === "maintenance" && <Maintenance sites={rows} now={now} canReview={role === "Officer"} />}
         {databaseHistory && <DatabaseHistory key={route}
           nodeFilter={operator && role === "Viewer" ? dep : ""}
           deploymentFilter={operator && role === "Viewer" ? part : ""} />}

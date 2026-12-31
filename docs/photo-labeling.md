@@ -62,6 +62,8 @@ Open **Export** as administrator. Verify the originals and near duplicates befor
 
 Each release gets its own dataset version. A failed export can skip a number. `release.json` records that version, SHA-256 digests of the CSV and ROI file, crop definitions with their site and image size, reviewed pairs, quality flags and the report at that moment. Treat a release as fixed. Export again after any change.
 
+Before preparing a split, the review lead can [record the reason for each final Unassessable decision](../edge/ml/README.md#record-quality-rejections) in a separate private log. The workspace exports labels and automated flags. The review lead supplies the reasons.
+
 Use the displayed folder name in place of `study-…`. Run from the repository root.
 
 ```powershell

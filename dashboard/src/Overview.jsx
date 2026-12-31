@@ -197,7 +197,7 @@ function EvidenceLink({ site, now }) {
   );
 }
 
-export function Maintenance({ sites, now, alerts = priorities(sites), missed = sites.filter(
+export function Maintenance({ sites, now, canReview = false, alerts = priorities(sites), missed = sites.filter(
     (s) => (s.health !== "ONLINE" || s.staleReading) && !s.latest.alert,
   ) }) {
   return (
@@ -255,6 +255,12 @@ export function Maintenance({ sites, now, alerts = priorities(sites), missed = s
                     {s.latest?.degraded && <small>Degraded power</small>}
                     {s.queued > 0 && <small>{s.queued} queued at measurement</small>}
                     {s.receivedFlags?.length > 0 && <small>Last received · {flagText(s.receivedFlags)}</small>}
+                    {canReview && s.latest?.alert && (
+                      <a href={"#detail/" + (s.route ?? s.dep) + "/review"}
+                        aria-label={"Review alert for " + s.name + " · " + s.latest.node_id + " · " + s.dep}>
+                        Review alert
+                      </a>
+                    )}
                   </td>
                   <td data-label="Since / duration">
                     {s.since || s.lastContact ? <>{time(s.since || s.lastContact)} PHT

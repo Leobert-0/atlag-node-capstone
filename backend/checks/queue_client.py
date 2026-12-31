@@ -1,4 +1,4 @@
-"""Integration fixture invoked twice by ingest.test.mjs against its isolated TLS service."""
+"""Replay one outbox across process restarts and relocation against isolated HTTPS."""
 from http.client import HTTPSConnection
 import json
 import os
@@ -29,11 +29,20 @@ def run(stage, directory, port):
                             "X-Event-Reason": part.reason})
         try:
             route = f"/v1/nodes/{part.node_id}/deployments/{part.dep}/records/{part.id}/{part.part}"
+            if part.part == "evidence":
+                assert (part.dep, part.id, part.reason, part.captured_at, part.body) == (
+                    "DEMO-A", "000007", "LOW_CONF", "2026-11-03T10:34:59+08:00", jpeg)
+                if stage == "outage":
+                    # Close the TLS connection mid-body, before an image can commit.
+                    headers["Content-Length"] = str(len(part.body))
+                    conn.request("PUT", route, body=part.body[:len(part.body)//2], headers=headers)
+                    raise OSError("Simulated link loss during image upload")
             conn.request("PUT", route, body=part.body, headers=headers)
             response = conn.getresponse()
             body = json.loads(response.read())
             assert response.status == 200, (response.status, body)
-            if stage == "outage" and (len(calls) == 1 or part.part == "evidence"):
+            if ((stage == "outage" and len(calls) == 1)
+                    or (stage == "relocated" and part.part == "evidence")):
                 raise OSError("Simulated loss of committed ACK")
             return response.status, body
         finally:
@@ -51,10 +60,20 @@ def run(stage, directory, port):
             assert queue.replay("send", send, sleep=lambda _: None) == 7
             assert calls[0] == calls[1] == ("000001", "telemetry")
             assert calls[-3:] == [("000007", "evidence")] * 3
-        else:
+            fault = dict(samples[4], ts="2026-11-03T10:40:00+08:00")
+            assert queue.capture(fault, Frame(jpeg, fault["ts"])) == ("000008", "ineligible")
+        elif stage == "relocated":
+            moved = dict(samples[0], node_id="QUEUE", dep="DEMO-B", lat=14.86, ts="2026-11-03T10:45:00+08:00")
+            del moved["id"]
+            assert queue.capture(moved) == ("000009", "ineligible")
+            assert queue.replay("send", send, sleep=lambda _: None) == 2
+            assert calls == [("000008", "telemetry"), ("000009", "telemetry")] + [("000007", "evidence")] * 3
+        elif stage == "reconnect":
             assert queue.replay("send", send) == 1
             assert calls == [("000007", "evidence")]
             assert queue.db.execute("SELECT count(*) FROM parts").fetchone()[0] == 0
+        else:
+            raise ValueError("Unknown replay stage")
     finally:
         queue.close()
 

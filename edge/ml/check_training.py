@@ -8,15 +8,66 @@ import json
 import tempfile
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
-from frames import crop, split_manifest
+from decide import parse_gate
+from frames import crop, inputs, split_manifest
 from prepare_manifest import FIELDS, freeze, read_originals
+from quality_report import measurements, report as quality_report
 from test_manifest import synthetic_rows
 from train import train
 
 
+def check_oriented_roi(folder):
+    # Orientation 6 turns a 12 x 16 source into a 16 x 12 upright frame.
+    buf = io.BytesIO()
+    exif = Image.Exif()
+    exif[274] = 6
+    Image.new("RGB", (12, 16)).save(buf, format="JPEG", exif=exif)
+    digest = hashlib.sha256(buf.getvalue()).hexdigest()
+    (folder / digest).write_bytes(buf.getvalue())
+    row = dict(sha256=digest, split="train", roi_version="v1", final_label="CLEAR")
+    dimensions = {"v1": [16, 12]}
+    data = {"frames": [row], "dataset": {"roi_dimensions": dimensions}}
+    rois = {"v1": [0, 0, 8, 8]}
+    _, images = inputs(data, folder, rois, 96, "train")
+    assert images.shape == (1, 96, 96, 3)
+    for stale in ({"v1": [12, 12]}, {"v1": [12, 16]}, {}, None):
+        data["dataset"]["roi_dimensions"] = stale
+        try:
+            inputs(data, folder, rois, 96, "train")
+            raise AssertionError("Stale ROI dimensions accepted")
+        except ValueError as error:
+            assert "dimensions" in str(error)
+
+
+def check_quality(split, folder, rois):
+    gate = parse_gate("35,225,12")
+    for invalid in ("35,225,nan", "35,225,inf"):
+        try:
+            parse_gate(invalid)
+            raise AssertionError("Nonfinite gate accepted")
+        except ValueError:
+            pass
+    # Same histogram, different structure. Exposure cannot tell these apart.
+    bands = np.zeros((96, 96, 3), dtype=np.uint8)
+    bands[48:] = 255
+    stripes = bands.reshape(2, 48, 96, 3).transpose(1, 0, 2, 3).reshape(bands.shape)
+    a, b = measurements(bands, gate), measurements(stripes, gate)
+    assert a["mean"] == b["mean"] == 127.5 and a["stddev"] == b["stddev"] == 127.5
+    assert not a["exposure_rejected"] and not b["exposure_rejected"]
+    assert a["highlight_pct"] == b["highlight_pct"] == 50
+    assert a["laplacian_variance"] < b["laplacian_variance"]
+    # All validation patches here are solid colours. Held-out files are absent.
+    result = quality_report(split, folder, rois, 96, gate)
+    assert result["unassessable"] > 0 and result["unassessable_passed_exposure"] == 0
+    assert result["assessable_rejected"] == result["total"] - result["unassessable"] > 0
+    assert all(f["laplacian_variance"] == 0 for f in result["frames"])
+
+
 def smoke(folder, model, imagenet):
+    check_oriented_roi(folder)
     source = folder / "frames.csv"
     rows = synthetic_rows()
     with source.open("w", encoding="utf-8", newline="") as stream:
@@ -36,6 +87,7 @@ def smoke(folder, model, imagenet):
     split.write_text(json.dumps(manifest), encoding="utf-8")
     rois = folder / "rois.json"
     rois.write_text(json.dumps({"roi-1": [4, 1, 112, 100]}), encoding="utf-8")
+    check_quality(split, folder, rois)
     output = folder / "synthetic-only"
     report = train(argparse.Namespace(split=split, images=folder, rois=rois, output=output, model=model,
                                      size=96, imagenet=imagenet, epochs=1, fine_tune_epochs=1,

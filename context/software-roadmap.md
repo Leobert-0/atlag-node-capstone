@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. [SW-13](progress-tracker.md#performance-and-reliability--2026-12-25) has workstation results. [SW-10](progress-tracker.md#dataset-reports-and-releases--2026-12-25) has synthetic results. [SW-11](progress-tracker.md#model-comparison-and-release--2026-12-25) tools have synthetic results. [SW-14](progress-tracker.md#deployment-rehearsal--2026-12-25) has a synthetic staging rehearsal. [SW-15](progress-tracker.md#validation-and-documentation--2026-12-25) has the testing report and manuals. The remaining work needs [approvals, people or equipment](../docs/testing-report.md#what-is-needed-to-finish).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. The [original figures](../docs/accessibility-review.md#original-figure-comparison--2026-12-31) have been compared with the recorded review. First-time trials and live visual confirmation remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. [SW-13](progress-tracker.md#performance-and-reliability--2026-12-25) has workstation results. [SW-10](progress-tracker.md#dataset-reports-and-releases--2026-12-25) has synthetic results. [SW-11](progress-tracker.md#model-comparison-and-release--2026-12-25) tools have synthetic results. [SW-14](progress-tracker.md#deployment-rehearsal--2026-12-25) has a synthetic staging rehearsal. [SW-15](progress-tracker.md#validation-and-documentation--2026-12-25) has the testing report and manuals. The remaining work needs [approvals, people or equipment](../docs/testing-report.md#what-is-needed-to-finish).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -22,7 +22,7 @@ Unchecked tasks are **planned** unless the handoff marks them **in progress** or
 | [SW-06 Accounts and access](#sw-06-accounts-and-access) | 3 · Administration | Medium | Synthetic account, audit and session checks verified | Field access policy and recovery |
 | [SW-07 Privacy and retention](#sw-07-privacy-and-retention) | 3 | Medium | Synthetic expiry, holds and restore verified | Incident, backup and collection terms |
 | [SW-08 History and CSV](#sw-08-history-and-csv) | 4 · Reporting | Medium | Synthetic History and CSV comparison verified | Signed-in export grants and fields |
-| [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility) | 4 | Medium | Synthetic layout, keyboard and contrast checks verified | First-time participants and original plates |
+| [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility) | 4 | Medium | Synthetic checks and original figure review recorded | First-time participants and live visual comparison |
 | [SW-10 Dataset management](#sw-10-dataset-management) | 5 · AI | Parallel | Synthetic imports, labels and splits | Site permission and approved originals |
 | [SW-11 Model evaluation and release](#sw-11-model-evaluation-and-release) | 5 | Parallel | Candidate comparison and release tooling | Study dataset and board profiling |
 | [SW-12 Automated checks and CI](#sw-12-automated-checks-and-ci) | 6 · Delivery | Medium | One command and first hosted run verified | Hosted training run |
@@ -49,6 +49,7 @@ Build items 02, 08–11 · FR-09, FR-10, FR-13, NFR-09, NFR-13
 The [workstation profile](../docs/telemetry-contract.md#evidence-upload-status) adds an optional status report after telemetry. Existing v1 records without a photo or report retain unknown intent. See the [workstation results](progress-tracker.md#evidence-upload-status--2026-12-19).
 
 - [x] Verify independent delivery, original capture time, duplicate upload handling and authorized download retry on the workstation. See [8a89c5a](https://github.com/Leobert-0/atlag-node-capstone/commit/8a89c5a).
+- [x] [Compare the shutter time](progress-tracker.md#health-and-evidence-timing--2027-01-01) with a different measurement time after simulated late delivery.
 - [x] Extend the [shared fixtures](../contracts/fixtures/) and contract to distinguish an expected photo, no planned photo and an older record with unknown intent. Define which event establishes failure and how a later successful upload changes it.
 - [x] Carry the status through the simulated producer, validation, storage, read API and dashboard. Support pending, available, failed, unavailable and expired evidence. Keep a failed browser download separate from an upload failure.
 - [x] Test interrupted delivery, restart, duplicate receipts, late success and expiry. Recheck the 512-byte telemetry limit and the provisional 40,000-byte JPEG bound.
@@ -73,6 +74,7 @@ Build items 07, 08, 10, 11 · FR-13, FR-14, NFR-05–07
 - [x] Specify [expected upload timing](../docs/telemetry-contract.md#upload-plans-and-queued-readings) separately from sampling cadence. Replay normal, batched and suspended transmissions without inventing a battery estimate.
 - [x] Show camera and probe faults, queued readings, reconnection and recovery using only reported facts. Retain [contact and health history](../dashboard/src/Detail.jsx).
 - [x] Verify [scheduler operation in the signed-in service](progress-tracker.md#device-health-and-connectivity--2026-12-20), including empty, never-seen, stale, offline and uncertain-clock cases.
+- [x] [Check the corresponding phone and desktop displays](progress-tracker.md#health-and-evidence-timing--2027-01-01) for backlog, batching, suspension and recovery.
 
 **Verify** with [delivery timelines](../contracts/fixtures/delivery.json) that backlog restores contact while the old measurement stays dated. Confirm field power policy and missed-upload thresholds separately.
 
@@ -139,7 +141,9 @@ Build items 04, 10, 12, 13 · FR-16, FR-17, NFR-12
 Build items 03, 04, 14 · FR-13–17, NFR-11
 
 - [x] Review the documented requirements for Figures 2.19–2.23 against the [UI rules](ui-rules.md), [tokens](ui-tokens.md) and [built components](ui-registry.md). [Check phone navigation, text zoom, keyboard focus and chart and map alternatives](../backend/checks/dashboard-accessibility.test.mjs).
-- [ ] Compare the [screen review](../docs/accessibility-review.md#screen-review) directly with the original Chapter 2 plates when available.
+- [x] Compare the [recorded screen review with the original Chapter 2 plates](../docs/accessibility-review.md#original-figure-comparison--2026-12-31). A fresh live visual comparison remains Open.
+- [x] Measure [rendered layout and narrow heading reflow](progress-tracker.md#chapter-layout-checks--2026-12-31) on synthetic desktop and phone screens.
+- [x] Exercise the [Officer review shortcut](progress-tracker.md#maintenance-alert-review--2026-12-31) with keyboard navigation, synthetic roles and saved notes.
 - [x] [Record contrast](../docs/accessibility-review.md#computed-text-contrast) across actual text and background pairs against 4.5:1. Review loading, empty, error, stale and missing-evidence states.
 - [ ] Run the [first-use task](../contracts/evaluation/README.md#time-the-first-use-task) with first-time participants. Keep rehearsal results separate.
 
@@ -154,6 +158,8 @@ Build item 06 · FR-03, NFR-01, NFR-13
 - [x] Exercise [independent review, adjudication and export](../backend/checks/dataset.test.mjs) with synthetic originals.
 - [x] Improve [completeness, class distribution, reviewer agreement and duplicate reports](../docs/photo-labeling.md#read-the-dataset-report). Review near-duplicates and document [borderline examples and image-quality rejection](../docs/collection/README.md#calibrate-the-reviewers).
 - [x] Version the dataset, crop definitions and split manifest. Keep related originals and derived images together. Verify that practice photos stay outside study exports. See the [synthetic results](progress-tracker.md#dataset-reports-and-releases--2026-12-25).
+- [x] [Check crop definitions through model input](progress-tracker.md#released-camera-crops--2026-12-31) against oriented image sizes from the labeling workspace.
+- [x] [Check a private quality rejection log](progress-tracker.md#quality-rejection-log--2026-12-31) against the final labels in a synthetic export.
 
 **Verify** reproducible splits and no session or site leakage under the selected grouping. Use [authorized Atlag originals](../docs/collection/README.md) for study results only after collection and retention terms are settled.
 
@@ -162,6 +168,9 @@ Build item 06 · FR-03, NFR-01, NFR-13
 Build items 06, 07 · FR-03, NFR-01, NFR-02, NFR-13 · Depends on the SW-10 split for study evaluation.
 
 - [x] Run [training and INT8 export](../edge/ml/README.md#train-and-export) on synthetic patches for CNN, MobileNetV1 and MobileNetV2.
+- [x] Compare [synthetic MobileNetV2 runs and inspect external camera responses](progress-tracker.md#synthetic-mobilenetv2-practice--2026-12-31). The obscured view passed the provisional exposure check. Visibility testing remains Open.
+- [x] [Investigate the obscured view](progress-tracker.md#visibility-diagnostics--2026-12-31) and count unassessable validation examples before choosing a quality gate.
+- [x] Compare [CNN, MobileNetV1 and MobileNetV2 on the same generated validation views](progress-tracker.md#practice-model-comparison--2026-12-31). Study selection remains Open.
 - [x] Automate [candidate comparison on validation data](../edge/ml/README.md#compare-candidates). Compare float and INT8 accuracy, confusion matrices, per-class support, macro-F1, severe recall and rejected inputs.
 - [ ] Freeze the selected model, preprocessing and quality gate. Package hashes, class order, tensor details, environment and parity vectors for firmware. The [packaging tool](../edge/ml/README.md#package-a-release) has [synthetic results](progress-tracker.md#model-comparison-and-release--2026-12-25). The study model and quality gate remain Open.
 - [ ] Evaluate the frozen release once on authorized held-out data. Record board parity, memory and latency separately.

@@ -56,7 +56,8 @@ export function OfficerActions({ site }) {
       if (!confirming) submit(false);
     }}>
       <label>{confirming ? "Private escalation reason" : "Officer note"}
-        <input id="officer-note" maxLength={300} value={note} disabled={busy}
+        <input id="officer-note" aria-describedby={open ? "review-context" : undefined}
+          maxLength={300} value={note} disabled={busy}
           onChange={e => {
             if (!note) setDraftFor(version);
             setNote(e.target.value);

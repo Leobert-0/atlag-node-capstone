@@ -59,6 +59,8 @@ Acknowledging records that you have seen the alert. It does not close the alert,
 
 **Maintenance** lists inspection tasks by priority and shows offline devices separately. Open a site to see its location, readings and photo. On a phone each row becomes a card. Report finished work through your usual channel, because the dashboard has no field for it.
 
+Officers can choose **Review alert** on an open alert to go directly to its note field. Check the site, node, deployment, held alert and measurement time before saving. Opening the link leaves the alert unchanged. Choose **Back to maintenance** to return to the list.
+
 ## Find earlier records
 
 In **History**, filter by site, installation, state and date, then use **Next page**. A former location of a device keeps its own records and is marked as closed. File export is off for signed-in users until the team agrees who may export.

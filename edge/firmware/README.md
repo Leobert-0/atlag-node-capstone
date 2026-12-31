@@ -134,7 +134,7 @@ With the bench firmware installed, close other serial monitors. From the reposit
 D:\atlag-idf-bench\idf-env\Scripts\python.exe edge\firmware\checks\check_board.py COM5
 ```
 
-Use 0.14.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise four five-second deep sleeps. A timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Other resets start fresh. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold. A final software restart and nine seconds of UART silence check that an idle board stays responsive.
+Use 0.15.0-bench, Python 3.12 and pyserial 3.5 for the [board checks](checks/check_board.py). They run the same [rule tests](checks/check_rules.py) as the host, replay the five-echo [calibration fixture](fixtures/calibration-demo.json), test malformed commands, check camera timestamps and exercise five five-second deep sleeps. A timer wake restores a checksum-protected synthetic monitor snapshot in RTC memory. Other resets start fresh. The short sleeps use injected timestamps for the 15-minute windows and 30-minute hold. One sleep separates a deferred Critical alert from a Normal observation at 3.60 V. Expect a send decision on wake and routine batching on the next Normal observation. A final software restart and nine seconds of UART silence check that an idle board stays responsive.
 
 For ESP-08 preparation the same command compares 1,024 five-slot combinations with the [Python median reference](tools/calibrate.py). Each slot can contain its assigned valid distance, a timeout, 24.99 cm or 450.01 cm. A separate eight-step replay passes the board's `ECHO` output back to `SAMPLE` over USB. It checks a 1 cm rise, Critical, lost echoes, a missing baseline and a 30-minute hold. All distances, times, classes and voltages in these two cases are synthetic. No probe is required.
 
@@ -352,6 +352,20 @@ Each JSON file describes one node, deployment and calibration revision. Set `sou
 For each reference observation, record the time with UTC offset, a unique ID, surface condition, synchronized staff-gauge height and five echo slots in cm. Use `null` for a timeout. Record mounting and reference heights from the same datum. The replay accepts range endpoints, takes the median of at least three valid echoes and preserves above-reference values. Errors are measured height minus staff height. MAE, RMSE and bias use valid pairs. The invalid percentage uses every attempted observation. Repeatability is the sample standard deviation of valid measurements within each surface/reference group in the session.
 
 The optional load log uses contiguous start/end milliseconds from the same monotonic clock. Split intervals at phase changes. Supply either measured mean load power in mW or a synchronized voltage in V and current in mA. A sampled pair is held constant over that interval. Use short intervals to resolve transients. Document the measurement point, meter, sampling precision and integration boundary with the original trace. The report sums only the recorded span. A wake-to-wake trace includes sleep. Daily consumption and uncertainty need representative measurements.
+
+## Replay a solar trial without hardware
+
+From the repository root run `python edge/firmware/tools/solar.py edge/firmware/fixtures/solar-demo.json`. The synthetic 900 s trace gives 306 J at the panel, 23.55 J at the load and 235 J entering and 12.9 J leaving the pack. The first 10 s illustrate discharge even with bright sun.
+
+Use one file per configuration and continuous recording. Keep meter details, uncertainty, battery condition before and after, and the start time with the private trial record. Follow the [measurement boundaries](../../docs/hardware/wiring.md). Use the load log format above with synchronized interval means for panel input to the charger (`mean_panel_mw`) and independent signed battery terminal power (`mean_pack_mw`, positive into the pack). Use `null` without a pack reading. Any missing pack interval withholds the whole pack total. Terminal energy alone cannot establish stored charge or runtime.
+
+Split intervals at changes of phase, battery power direction, solar conditions (`sun`) and monitoring status (`normal`, `degraded` or `interrupted`). Keep metering through monitoring interruptions. A gap in metering requires separate traces. Run the ESP-26 no-solar endurance trial separately.
+
+## Replay battery recovery without hardware
+
+The rule checks and dashboard simulator tests use the same [ten synthetic readings](fixtures/power-recovery.json). At minute 60, a resting voltage of 3.59 V prevents the Warning upload. Water reaches Critical at minute 65. At minute 75 the voltage reaches 3.60 V and the measured condition becomes Normal with Critical still held. Expect a send opportunity for five queued readings. The next two Normal readings batch as usual.
+
+The rule test feeds the decisions into a temporary SQLite outbox and checks both event images after telemetry. The simulator counts telemetry only. The separate missing-voltage test leaves power unknown and exercises no wire conversion. No radio or physical battery participates.
 
 ## Device integration boundary
 

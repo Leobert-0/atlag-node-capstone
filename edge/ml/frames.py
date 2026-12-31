@@ -8,7 +8,7 @@ import re
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
-from prepare_manifest import CLASSES, freeze
+from prepare_manifest import CLASSES, freeze, valid_box
 
 
 def split_manifest(path):
@@ -32,7 +32,7 @@ def read_rois(path, data):
     return json.loads(raw)
 
 
-def crop(frame, directory, rois, size):
+def crop(frame, directory, rois, size, dimensions=None):
     digest = frame["sha256"]
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("Invalid original digest")
@@ -41,17 +41,24 @@ def crop(frame, directory, rois, size):
         raise ValueError("Original bytes changed")
     with Image.open(io.BytesIO(raw)) as source:
         image = ImageOps.exif_transpose(source).convert("RGB")
-    box = rois[frame["roi_version"]]
-    if (len(box) != 4 or any(type(x) is not int for x in box)
-            or not 0 <= box[0] < box[2] <= image.width or not 0 <= box[1] < box[3] <= image.height):
+    version = frame["roi_version"]
+    if dimensions is not None and dimensions.get(version) != list(image.size):
+        raise ValueError("Oriented frame dimensions differ from the released ROI")
+    box = rois[version]
+    if not valid_box(box, image.width, image.height):
         raise ValueError("ROI outside oriented frame")
     return image.crop(box).resize((size, size), Image.Resampling.BILINEAR)
 
 
 def inputs(data, directory, rois, size, split):
+    dimensions = None
+    if data["dataset"] is not None:
+        dimensions = data["dataset"].get("roi_dimensions")
+        if not isinstance(dimensions, dict):
+            raise ValueError("Prepare the split again with the released ROI dimensions")
     rows = [f for f in data["frames"] if f["split"] == split
             and (split != "train" or f["final_label"] in CLASSES)]
-    return rows, np.stack([np.asarray(crop(row, directory, rois, size)) for row in rows])
+    return rows, np.stack([np.asarray(crop(row, directory, rois, size, dimensions)) for row in rows])
 
 
 def augment(rgb, rng):

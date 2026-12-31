@@ -14,6 +14,29 @@ import { startHealthScheduler } from '../health-scheduler.mjs';
 import { checkEscalation } from './escalation.mjs';
 import { checkAccounts } from './accounts.mjs';
 import atlag from '../../contracts/fixtures/atlag.json' with { type: 'json' };
+import delivery from '../../contracts/fixtures/delivery.json' with { type: 'json' };
+
+async function checkDeliveryView(page, origin, records, index, uploadText) {
+  const { expected, receipts, dep, name } = delivery[index];
+  const latest = receipts.find(r => r.id === expected.latest_id);
+  const measured = records.find(r => r.id === expected.latest_id);
+  await page.goto(origin + '/#detail/TIME-' + index + '/' + dep);
+  await page.getByText('TIME-' + index + ' · Deployment ' + dep + ' · Simulated site', { exact:true }).waitFor();
+  const value = label => page.getByText(label, { exact:true }).locator('..').locator('dd');
+  const strip = page.locator('.state-strip');
+  assert.equal(Date.parse(await strip.locator('time').getAttribute('datetime')), Date.parse(measured.ts), name);
+  assert.equal(Date.parse(await value('Last successful contact').locator('time').getAttribute('datetime')),
+    Date.parse(expected.last_contact_at), name);
+  assert.equal(await value('Contact').innerText(), expected.contact === 'SUSPENDED' ? 'Uploads suspended' : 'Online', name);
+  assert.equal(await value('Sampling interval').innerText(), measured.next_min + ' min', name);
+  assert.equal(await value('Queued at measurement').innerText(), String(latest.queued_readings ?? 'Unreported'), name);
+  assert.equal(await value('Expected uploads').innerText(), uploadText, name);
+  const title = expected.reading === 'STALE' ? 'Last measured condition · stale reading' : 'Measured condition';
+  await strip.getByText(title, {exact:true}).waitFor();
+  if (latest.sample?.batt_v === null) assert.equal(await value('Battery').innerText(), 'Unavailable');
+  if (measured.alert === 'CRITICAL') await strip.locator('div').nth(1).getByText('Critical').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name);
+}
 
 async function replaySettings(directory, initial, configured) {
   const adapter = join(directory, 'settings-replay.exe');
@@ -361,20 +384,43 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
             await history.getByText(text).first().waitFor();
           }
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-          await page.evaluate(() => { location.hash = 'detail/TIME-5/DEMO-A'; });
-          await page.getByText('30 min · batched',{exact:true}).waitFor();
-          assert.equal(await page.getByText('Battery',{exact:true}).locator('..').locator('dd').innerText(),'Unavailable');
-          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          // Use the same evaluation times as the API fixtures, then restore the live test clock.
+          const previousTime = now;
+          try {
+            for (const [index, uploads] of [[2,'15 min · assumed'], [5,'30 min · batched'], [8,'Suspended'], [9,'5 min']]) {
+              now = new Date(delivery[index].as_of);
+              await checkDeliveryView(page, origin, records, index, uploads);
+            }
+          } finally {
+            now = previousTime;
+          }
+          // At the original clock this suspension predates the stale-reading boundary.
           await page.evaluate(() => { location.hash = 'detail/TIME-8/DEMO-A'; });
           await page.getByText('Uploads suspended',{exact:true}).waitFor();
           await page.getByText('Last measured condition · uploads suspended',{exact:true}).waitFor();
-          await page.evaluate(() => { location.hash = 'detail/PHOTO/DEMO-A/evidence'; });
+          await page.getByRole('navigation').getByText('Maintenance', { exact:true }).click();
+          const queue = page.locator('tbody a[href="#detail/PHOTO/DEMO-A"]');
+          await queue.waitFor();
+          const review = page.locator('a[href="#detail/PHOTO/DEMO-A/review"]');
+          if (role === 'Officer') {
+            await review.press('Enter');
+            await page.locator('#officer-note:focus').waitFor();
+            assert.match(await page.locator('#review-context').innerText(), /PHOTO.*DEMO-A/);
+            await page.getByRole('link', {name:'Back to maintenance'}).click();
+            await queue.waitFor();
+          } else {
+            assert.equal(await page.getByRole('link', {name:/^Review alert for/}).count(), 0);
+          }
+          await page.locator('a[href="#detail/PHOTO/DEMO-A/evidence"]').click();
           const frame = page.locator('#evidence img');
           await frame.waitFor();
           assert.ok(await frame.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
           if (role === 'Officer') {
             await page.getByText(/Current guides .*Warning 50%/).waitFor();
             await page.getByText('Applied revision unreported').waitFor();
+            await page.getByRole('link', {name:'Back to maintenance'}).click();
+            await review.click();
+            await page.locator('#officer-note:focus').waitFor();
             await page.getByLabel('Officer note').fill('Initial review');
             await page.getByRole('button', { name:'Acknowledge alert' }).click();
             await page.getByText('officer acknowledged', {exact:true}).waitFor();

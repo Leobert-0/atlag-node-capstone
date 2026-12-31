@@ -12,6 +12,17 @@ import { time, duration, stamp, levels } from "./data";
 import { OfficerActions } from "./OfficerActions";
 
 export function focusDetailSection(anchor) {
+  if (anchor === "review") {
+    const note = document.getElementById("officer-note");
+    if (note) {
+      note.focus({ preventScroll: true });
+      document.getElementById("review-context")?.scrollIntoView();
+      note.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    // The alert may have closed or the demo acknowledgement may already be saved.
+    anchor = "events";
+  }
   if (anchor !== "events" && anchor !== "evidence") return;
   document.getElementById(anchor + "-title")?.focus({ preventScroll: true });
   document.getElementById(anchor)?.scrollIntoView();
@@ -273,6 +284,7 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
       : null;
   const imageRecord =
     image && s.records.find((record) => record.id === image.id);
+  const canReview = (onAck || s.actions) && role === "Officer" && r.alert && !ack;
   const readings = [
     [
       "Water level",
@@ -325,9 +337,9 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
           <Time value={r.ts} />
           <small>{duration(s.age)} ago</small>
         </div>
-        {(onAck || s.actions) && role === "Officer" && r.alert && !ack && (
+        {canReview && (
           <button
-            onClick={() => document.getElementById("officer-note")?.focus()}
+            onClick={() => focusDetailSection("review")}
           >
             {s.actions ? "Review officer actions" : "Review acknowledgement"}
           </button>
@@ -460,6 +472,36 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
       </Panel>
       <div id="events">
         <Panel title="Alert history" headingId="events-title" icon={ClipboardList}>
+          {canReview && (
+            <div className="event" id="review-context">
+              <strong>{s.name} · {r.node_id} · {s.dep}</strong>
+              <span>Held alert <Badge code={r.alert} /></span>
+              <span>Measured <Time value={r.ts} /></span>
+            </div>
+          )}
+          {onAck && canReview && (
+            <form
+              className="ack-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                onAck({ ts: now, note: note.trim() });
+                setNote("");
+              }}
+            >
+              <label>
+                Officer note (optional)
+                <input
+                  id="officer-note"
+                  aria-describedby="review-context"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  maxLength={300}
+                  placeholder="Add an inspection note"
+                />
+              </label>
+              <button className="primary">Acknowledge in demo</button>
+            </form>
+          )}
           {s.actions && <OfficerActions key={s.route} site={s} />}
           {role === "Officer" && <NotificationHistory notifications={s.notifications} />}
           {database && <small>Up to 50 most recent alert changes.</small>}
@@ -480,28 +522,6 @@ export function Detail({ site: s, now, role, back, ack, onAck, database = false 
               <Time value={ack.ts} />
               {ack.note && <span>{ack.note}</span>}
             </div>
-          )}
-          {onAck && role === "Officer" && r.alert && !ack && (
-            <form
-              className="ack-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                onAck({ ts: now, note: note.trim() });
-                setNote("");
-              }}
-            >
-              <label>
-                Officer note (optional)
-                <input
-                  id="officer-note"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  maxLength={300}
-                  placeholder="Add an inspection note"
-                />
-              </label>
-              <button className="primary">Acknowledge in demo</button>
-            </form>
           )}
         </Panel>
       </div>

@@ -1045,6 +1045,9 @@ footer span {
   }
 }
 @media (max-width: 380px) {
+  .page-title h1 {
+    font-size: 1.5rem;
+  }
   .header-inner,
   .container {
     padding-left: 12px;

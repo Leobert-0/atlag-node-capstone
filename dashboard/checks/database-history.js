@@ -15,7 +15,13 @@ async (page) => {
     await critical.getByText("Record 000004", { exact: true }).waitFor();
     await critical.getByText("Camera fault · Missing 15-minute baseline", { exact: true }).waitFor();
     await page.getByText("15 min change · -0.5 cm", { exact: true }).first().waitFor();
-    check(await page.locator("tbody tr").count() === 7, "Missing or duplicate queue record");
+    const queueRows = page.locator("tbody tr");
+    check(await queueRows.count() === 9, "Missing or duplicate queue record");
+    check(await queueRows.filter({ hasText: "QUEUE · DEMO-A · Closed" }).count() === 8,
+      "The old installation should retain all eight readings");
+    const moved = queueRows.filter({ hasText: "QUEUE · DEMO-B" });
+    check(await moved.count() === 1 && await moved.getByText("Record 000009", { exact: true }).count() === 1,
+      "Only the reading at the relocation boundary belongs to the new installation");
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "History overflows viewport");
     await page.getByRole("combobox", { name: "Node", exact: true }).selectOption("ARCHIVE");
     await page.getByRole("combobox", { name: "Deployment", exact: true }).selectOption("DEMO-A");

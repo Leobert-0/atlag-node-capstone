@@ -139,7 +139,8 @@ Build items 05, 08 · FR-11, NFR-08
 Build items 05, 07, 08 · FR-07, FR-08, FR-11, NFR-08
 
 - [ ] Compare resting battery readings and discharge behavior with the [provisional power policy](../docs/telemetry-contract.md#scheduling-and-alert-lifecycle).
-- [ ] Exercise degraded sampling, batched uploads, transmission suspension, missing voltage and recovery.
+- [x] Exercise degraded sampling, batching, suspended sends, missing voltage and recovery in the [host rules and workstation queue](progress-tracker.md#battery-recovery--2026-12-31). Verify the same ten-cycle trace in the simulator.
+- [ ] Repeat the [deferred alert check across a timer wake](../edge/firmware/README.md#run-the-board-checks) on 0.15.0-bench. Verify measured voltage, persistent buffering and actual transmission recovery with the integrated power supply and modem.
 
 **Verify** the node preserves observed severity, queues readings while transmission is suspended and resumes eligible uploads when power permits.
 
@@ -147,6 +148,7 @@ Build items 05, 07, 08 · FR-07, FR-08, FR-11, NFR-08
 
 Build items 05, 14 · FR-11, NFR-08, NFR-14
 
+- [x] [Replay synthetic solar measurements](progress-tracker.md#solar-trial-replay--2026-12-31) with independent load and signed battery readings, including an interruption and a missing battery measurement.
 - [ ] Confirm the installed panel, charging path and battery configuration. Log charging and load independently through changes in solar input.
 - [ ] Compare energy gained and consumed during autonomous operation.
 
@@ -162,6 +164,7 @@ Build items 05, 06 · FR-02, NFR-13
 
 - [x] Check timestamped QVGA and VGA color-bar captures and exercise centered bench crops with the camera attached. [USB results](progress-tracker.md#camera-input-preparation).
 - [x] Replay centered, shifted and degraded synthetic markers in both crops on the board. [USB results](progress-tracker.md#synthetic-alignment-and-image-quality).
+- [x] Check [released crop coordinates and upright frame dimensions](progress-tracker.md#released-camera-crops--2026-12-31) on synthetic workstation inputs.
 - [ ] Obtain site authorization. Document the fixed camera pose, reference marker and versioned region of interest (ROI) at each installation.
 - [x] Check the crop on a timestamped frame and deliberately misalign a bench fixture. The [physical screen target trial](progress-tracker.md#physical-screen-target-alignment) recorded centered, shifted and restored QVGA views.
 
@@ -171,6 +174,7 @@ Build items 05, 06 · FR-02, NFR-13
 
 Build item 06 · FR-03, NFR-01, NFR-13
 
+- [x] [Rehearse recording quality rejection reasons](progress-tracker.md#quality-rejection-log--2026-12-31) against synthetic final reviews.
 - [ ] Agree [collection, retention and review terms](../docs/collection/README.md) before collecting original Barangay Atlag images across sessions and conditions.
 - [ ] Record provenance, two independent labels, adjudication and rejection reasons. Freeze the split by session or site.
 
@@ -180,6 +184,7 @@ Build item 06 · FR-03, NFR-01, NFR-13
 
 Build item 06 · FR-03, NFR-01, NFR-02
 
+- [x] Rehearse [MobileNetV2 training and INT8 export on generated scenarios](progress-tracker.md#synthetic-mobilenetv2-practice--2026-12-31). Keep this practice model out of field firmware.
 - [ ] Train and compare candidates on the approved split. Use training images for INT8 calibration and validation data for selection and cutoffs.
 - [ ] Export the versioned model, checksum, preprocessing, class map, quantization parameters and reference vectors.
 
@@ -241,6 +246,7 @@ Build items 08, 09, 11 · FR-08, FR-12, NFR-09, NFR-12
 
 Build items 08, 09, 11 · FR-09, FR-10, NFR-09, NFR-13 · [SW-01](software-roadmap.md#sw-01-evidence-upload-status)
 
+- [x] [Interrupt synthetic JPEG transfer midway](progress-tracker.md#interrupted-image-replay--2026-12-31) and verify that only the complete original appears after retry.
 - [ ] Test new alerts, escalation, usable low-confidence images, unusable frames and repeated stable conditions against the [event policy](../docs/telemetry-contract.md#transport-evidence-and-replay).
 - [ ] Delay and interrupt eligible JPEG transfers. Check the original capture time, reason, size and record identity on retry.
 
@@ -250,6 +256,7 @@ Build items 08, 09, 11 · FR-09, FR-10, NFR-09, NFR-13 · [SW-01](software-roadm
 
 Build items 08, 09, 11 · FR-08, FR-10, NFR-07
 
+- [x] [Reopen a workstation queue across a simulated relocation](progress-tracker.md#interrupted-image-replay--2026-12-31) with old telemetry and evidence pending.
 - [ ] Measure available queue capacity and overflow behavior with real records and images. Test outages, restart, power loss and lost acknowledgements.
 - [ ] Restore LTE and replay pending records chronologically. Include a deployment change with older work pending.
 
@@ -259,6 +266,7 @@ Build items 08, 09, 11 · FR-08, FR-10, NFR-07
 
 Build items 07, 08, 10, 11 · FR-11, FR-13, FR-14, NFR-06 · [SW-03](software-roadmap.md#sw-03-device-health-and-connectivity)
 
+- [x] [Replay four delivery timelines](progress-tracker.md#health-and-evidence-timing--2027-01-01) through the signed-in Officer and Maintenance screens on the workstation.
 - [ ] Report measured battery status, sensor faults, queue depth, link state and expected uploads. Distinguish sampling from transmission schedules.
 - [ ] Compare device reports and dashboard health during batching, suspension, outages, backlog delivery and fresh recovery.
 
@@ -268,6 +276,7 @@ Build items 07, 08, 10, 11 · FR-11, FR-13, FR-14, NFR-06 · [SW-03](software-ro
 
 Build items 08–11 · FR-08–15, NFR-04
 
+- [x] [Check the simulated alert and image timeline](progress-tracker.md#health-and-evidence-timing--2027-01-01) using distinct capture, measurement and receipt times through delayed upload and retry.
 - [ ] Trace the same observation from the ESP32-S3 over LTE to PostgreSQL and the signed-in dashboard. Compare identity, values, condition, held alert and image time.
 - [ ] Synchronize clocks and measure connected Warning and Critical display times. Repeat with image delay and dropped connectivity.
 

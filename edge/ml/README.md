@@ -2,6 +2,16 @@
 
 Item 06 starts with site authorization, an agreed retention policy and independently labeled original images. Follow the [edge AI specification](../../docs/edge-ai-spec.md) for session-level splits and INT8 export. Keep dataset bytes and identifying manifests in private storage.
 
+## Record quality rejections
+
+After final review, use the [collection guide](../../docs/collection/README.md#record-quality-rejection-reasons) to record why an image was unassessable. Run from the repository root before splitting the export. Use a new private log path for each export. The tool creates and checks the log without opening images or modifying votes.
+
+1. Create a log with `python edge/ml/quality_reasons.py private/originals.csv private/quality-reasons.json --prepare`. Existing files are preserved.
+2. For each listed image ID, replace the empty `reason` with the primary code agreed during review. Keep the CSV digest and IDs unchanged. Use no names, locations or notes.
+3. Run `python edge/ml/quality_reasons.py private/originals.csv private/quality-reasons.json`. Expect a count for each recorded reason and a total matching the final `UNASSESSABLE` count. An export with no exclusions gives zero. A changed CSV, duplicate, missing record, unexpected ID or unknown reason fails the check.
+
+Keep the log with the protected review records and include it in the agreed retention procedure. This check is independent of model scoring. A human quality exclusion, a model rejection and a low-confidence prediction have different meanings.
+
 ## Prepare a split
 
 The [photo labeling workspace](../../docs/photo-labeling.md) can prepare the private CSV, SHA-256 image directory and ROI file. Use a fresh export folder for each release. Manual entry follows the same format.
@@ -18,9 +28,23 @@ Use opaque IDs for sites, permissions, annotators and frames. Record the SHA-256
 python edge/ml/prepare_manifest.py private/originals.csv private/split-v1.json --group-by session --seed 1
 ```
 
-For an export from the labeling workspace, add `--dataset private/release.json` with the CSV and ROI file in the same folder. The manifest then records the dataset version and crop digest. It keeps sessions or sites with **Keep together** pairs in one split and counts undecided pairs that cross splits. A separate check rejects a session, site or related pair found in two splits. The trainer repeats these checks and refuses a different ROI file. Splits prepared before manifest version 2 must be prepared again.
+For an export from the labeling workspace, add `--dataset private/release.json` with the CSV and ROI file in the same folder. The manifest records the dataset version, crop digest and upright frame dimensions per ROI version. The pixel boxes must agree between `release.json` and `rois.json`. Each time a split is loaded for model input, the decoded width and height after EXIF orientation must match the released dimensions. A changed view needs a new ROI version even if its dimensions remain the same. Check the opening and privacy manually.
+
+The manifest keeps sessions or sites with **Keep together** pairs in one split and counts undecided pairs that cross splits. A separate check rejects a session, site or related pair found in two splits. The trainer repeats these checks and refuses a different ROI file. Before a new training run, regenerate splits older than version 2 or workspace splits lacking `dataset.roi_dimensions` from the same export with the same grouping and seed. Preserve prior reports and held-out records. A regenerated split gives no permission to reuse a test set. Manual splits have no released frame dimensions.
 
 Each site/deployment/session stays together. Choose `--group-by site` for a whole-site holdout. Use distinct session IDs for separate capture runs. The tool targets 70/15/15 by class, requires three independent assessable groups, and reports actual counts, missing classes, reviewer agreement and a digest of the canonical original rows. It creates a new release file. Review gaps before selecting a model. Assign derived crops and augmentations using their original's split. Use assessable training originals for the three-class head and representative INT8 calibration. Reserve unassessable frames for evaluating rejection.
+
+## Inspect image quality on validation data
+
+Before choosing a gate, run the following from the repository root in the ML environment. Match the candidate's crop size and provisional exposure limits. Keep the output private because it includes image IDs and review labels.
+
+```powershell
+python edge/ml/quality_report.py private/split-v1.json private/images private/rois.json --size 96 --gate 35,225,12
+```
+
+The report reads validation crops only. Check how many final Unassessable frames pass exposure and how many labeled waste examples fail it. Zero Unassessable frames leaves rejection performance unknown.
+
+For each resized crop, inspect the grayscale mean, standard deviation, percentage of pixels at 250 or brighter and variance of the four-neighbor Laplacian. The last statistic measures changes in local detail. Compare similar views from the same camera at the same size. Glare, a smooth scene or a change of camera can affect the numbers. They are diagnostic measurements only. The tool neither chooses a threshold nor updates the model. Check the approved opening and marker and use independently reviewed examples before choosing any visibility rule.
 
 ## Train and export
 

@@ -98,7 +98,8 @@ class ManifestTests(unittest.TestCase):
         digest = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (self.path, rois)}
         release = self.path.with_name("release.json")
         content = {"release_format": 1, "dataset_version": 2, "name": "study-demo", "files": digest,
-                   "crops": {"roi-1": {"site": "site-1", "deployment": "demo"}}, "similar_pairs": []}
+                   "crops": {"roi-1": {"site": "site-1", "deployment": "demo",
+                                       "box": [0, 0, 8, 8], "dimensions": [12, 12]}}, "similar_pairs": []}
         root = Path(__file__).parent
 
         def prepare(name):
@@ -109,6 +110,20 @@ class ManifestTests(unittest.TestCase):
         accepted = prepare("a.json")
         self.assertEqual(accepted.returncode, 0, accepted.stderr)
         self.assertEqual(json.loads(accepted.stdout)["dataset_version"], 2)
+        dataset = json.loads(self.path.with_name("a.json").read_text())["dataset"]
+        self.assertEqual(dataset["roi_dimensions"], {"roi-1": [12, 12]})
+        crop = content["crops"]["roi-1"]
+        for field, value, expected in (("dimensions", [12, True], "frame dimensions"),
+                                       ("dimensions", [7, 12], "released box"),
+                                       ("box", [1, 1, 8, 8], "released box"),
+                                       ("box", [False, 0, 8, 8], "released box")):
+            with self.subTest(field=field, value=value):
+                content["crops"]["roi-1"] = {**crop, field: value}
+                self.assertIn(expected, prepare("invalid.json").stderr)
+        content["crops"]["roi-1"] = crop
+        content["crops"]["unused"] = crop
+        self.assertIn("ROI versions differ", prepare("unused.json").stderr)
+        del content["crops"]["unused"]
         content["crops"]["roi-1"]["site"] = "site-2"
         self.assertIn("crop definition", prepare("b.json").stderr)
         content["crops"]["roi-1"]["site"] = "site-1"
