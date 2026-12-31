@@ -1,6 +1,6 @@
 # Testing report
 
-**Position on 2026-12-31.** The software works with synthetic data on a workstation and on GitHub's Windows runners. Parts of the firmware work on a USB-powered ESP32-S3 with test patterns. **Only NFR-15 is verified, for simulated nodes.** The other 32 requirements still need the evidence listed below. There is no field installation, study model, calibrated water sensor, LTE measurement, battery trial or first-time participant result.
+**Position on 2027-01-01.** The software works with synthetic data on a workstation and on GitHub's Windows runners. Parts of the firmware work on a USB-powered ESP32-S3 with test patterns. **Only NFR-15 is verified, for simulated nodes.** The other 32 requirements still need the evidence listed below. There is no field installation, study model, calibrated water sensor, LTE measurement, battery trial or first-time participant result.
 
 ## Kinds of evidence
 
@@ -46,14 +46,14 @@ On the [same nine synthetic validation views](../context/progress-tracker.md#pra
 | FR-11 | Energy monitoring | Workstation · [Load integration](../edge/firmware/tools/test_calibrate.py) and [synthetic solar trial](../context/progress-tracker.md#solar-trial-replay--2026-12-31) | Open · Calibrated panel, load and battery measurements |
 | FR-12 | Secure ingest and storage | [Workstation](../backend/checks/ingest.test.mjs) and [deployment rehearsal](../context/progress-tracker.md#deployment-rehearsal--2026-12-25) | Open · Hosted server and field credentials |
 | FR-13 | Dashboard readings and photos | [Workstation](../dashboard/checks/database-monitoring.js) · Desktop and phone | Open · Device readings through to display |
-| FR-14 | Contact and freshness | [Workstation](../context/progress-tracker.md#device-health-and-connectivity--2026-12-20) · Simulated outages | Open · Physical outage and reconnection |
+| FR-14 | Contact and freshness | [Scheduler](../context/progress-tracker.md#device-health-and-connectivity--2026-12-20) and [signed-in screens](../context/progress-tracker.md#health-and-evidence-timing--2027-01-01) · Simulated outages, batching and backlog | Open · Physical outage and reconnection |
 | FR-15 | Alert priority and officer action | [Workstation](../backend/checks/operator-access.mjs) · Ranking, actions, [Maintenance to Officer review](../context/progress-tracker.md#maintenance-alert-review--2026-12-31) and simulated notices | Open · Recipients, channel and escalation procedure |
 | FR-16 | Accounts and roles | [Workstation](../context/progress-tracker.md#accounts-and-access--2026-12-23) · Four roles and direct denials | Open · Field permissions and recovery policy |
 | FR-17 | History and export | [Workstation](../context/progress-tracker.md#history-and-csv--2026-12-23) · Filtered history matched CSV | Open · Who may export and which fields |
 | NFR-01 | Accuracy ≥85%, severe recall ≥90% | Workstation · [Review exclusions](../context/progress-tracker.md#quality-rejection-log--2026-12-31), [scoring and one-time held-out tools](../context/progress-tracker.md#model-comparison-and-release--2026-12-25) | Open · Authorized photos and a study model |
 | NFR-02 | Classification ≤3 s | [Bench](../context/progress-tracker.md#practice-inference-memory-and-latency) · 10.7 ms at most for the practice model | Open · Released model, memory and energy |
 | NFR-03 | Level error ≤1.5 cm | [Workstation](../edge/firmware/tools/test_calibrate.py) · Calculation only | Open · Physical reference levels |
-| NFR-04 | Alert shown ≤60 s | [Workstation](../context/progress-tracker.md#critical-notifications--2026-12-20) · 14.8 s, or 30.3 s with an 18 s delay | Open · Device to screen over LTE |
+| NFR-04 | Alert shown ≤60 s | [Workstation](../context/progress-tracker.md#health-and-evidence-timing--2027-01-01) · Critical in 15.29 s, or up to 30.34 s with an 18 s delay | Open · Device to screen over LTE |
 | NFR-05 | Completed cycles and availability ≥95% | [Workstation](../context/progress-tracker.md#performance-and-reliability--2026-12-25) · Load for 60 s | Open · Agreed period and field log |
 | NFR-06 | Fault recovery | [Bench](../context/progress-tracker.md#usb-power-interruption) · Watchdog, USB power cut and injected camera faults | Open · Physical camera and probe disconnection |
 | NFR-07 | First delivery ≥95%, full replay | [Workstation](../context/progress-tracker.md#performance-and-reliability--2026-12-25) · 5,760 of 5,760 readings stored once and in order | Open · LTE first-attempt rate |

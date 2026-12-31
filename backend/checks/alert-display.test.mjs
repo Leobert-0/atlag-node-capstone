@@ -97,7 +97,9 @@ async function setup(t, profile = 'fault', simulateEscalation = false) {
     const { rows: [stored] } = await db.pool.query(
       'SELECT payload,received_at FROM observations WHERE (node_id,dep,id)=($1,$2,$3)', [node, record.dep, record.id]);
     assert.deepEqual(stored.payload, record);
-    return { record, reason, start, calculated, received: stored.received_at, ack, held };
+    // Give the camera its own timestamp so measurement time cannot silently replace it.
+    const capturedAt = new Date(Date.parse(record.ts) - 2000).toISOString().replace('.000Z', 'Z');
+    return { record, reason, capturedAt, start, calculated, received: stored.received_at, ack, held };
   }
   await send(0);
   await send(1);
@@ -221,7 +223,7 @@ test('NFR-04 delayed telemetry and late evidence across three operator sessions'
     assert.equal(await panel.getByRole('button', { name: 'Retry image' }).count(), 0);
     await panel.getByText('Earlier evidence', { exact: true }).waitFor();
     assert.equal(await panel.locator('img').getAttribute('src'), oldPhotos[i]);
-    assert.equal(Date.parse(await panel.locator('time').getAttribute('datetime')), Date.parse(warning.record.ts));
+    assert.equal(Date.parse(await panel.locator('time').getAttribute('datetime')), Date.parse(warning.capturedAt));
     assert.equal(await page.locator('.state-strip time').getAttribute('datetime'), critical.record.ts);
   }
   assert.equal(await maintenance.locator('#officer-note').count(), 0);
@@ -232,9 +234,10 @@ test('NFR-04 delayed telemetry and late evidence across three operator sessions'
   const cancelled = maintenance.waitForEvent('requestfailed', request => request.url().includes('/v1/operator/evidence/'));
   await upload(critical);
   await upload(critical); // Replaying the same JPEG must preserve its association.
-  const { rows } = await pool.query('SELECT id, reason, evidence_ref FROM event_evidence ORDER BY id');
-  assert.deepEqual(rows.map(({ id, reason }) => ({ id, reason })),
-    [warning, critical].map(({ record, reason }) => ({ id: record.id, reason })));
+  const { rows } = await pool.query('SELECT node_id, dep, id, reason, captured_at, evidence_ref FROM event_evidence ORDER BY id');
+  assert.deepEqual(rows.map(({ node_id, dep, id, reason, captured_at }) => [node_id, dep, id, reason, +captured_at]),
+    [warning, critical].map(({ record, reason, capturedAt }) =>
+      [record.node_id, record.dep, record.id, reason, Date.parse(capturedAt)]));
   assert.equal(oldUrls[0], origin + '/v1/operator/evidence/' + rows[0].evidence_ref);
   const newUrl = origin + '/v1/operator/evidence/' + rows[1].evidence_ref;
   await Promise.all(readers.map(async page => {
@@ -325,12 +328,15 @@ async function checkNotification(t, page, origin, record) {
   await history.locator('summary').click();
 }
 
-async function checkImages(pages, { record, reason }) {
+async function checkImages(pages, { record, reason, capturedAt }) {
   return Promise.all(pages.map(async page => {
     const panel = page.locator('#evidence');
     await panel.getByText('Record ' + record.id + ' · ' + reason).waitFor();
     await panel.getByText('Event evidence', { exact: true }).waitFor();
-    assert.equal(Date.parse(await panel.locator('time').getAttribute('datetime')), Date.parse(record.ts));
+    assert.equal(Date.parse(await panel.locator('time').getAttribute('datetime')), Date.parse(capturedAt));
+    const strip = page.locator('.state-strip');
+    assert.equal(await strip.locator('time').getAttribute('datetime'), record.ts);
+    assert.equal(await strip.locator('div').nth(1).locator('.badge.' + record.alert).count(), 1);
     const image = panel.locator('img');
     await image.waitFor();
     assert.ok(await image.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));

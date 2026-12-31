@@ -89,9 +89,9 @@ export async function deliver(connection, message) {
   if (message.reason) await deliverEvidence(connection, message);
 }
 
-export function deliverEvidence(connection, { record, reason }) {
+export function deliverEvidence(connection, { record, reason, capturedAt = record.ts }) {
   return put(connection, record, 'evidence', connection.jpeg,
-    { 'X-Captured-At': record.ts, 'X-Event-Reason': reason });
+    { 'X-Captured-At': capturedAt, 'X-Event-Reason': reason });
 }
 
 // Only the private workstation producer owns these cursors. Keep the old

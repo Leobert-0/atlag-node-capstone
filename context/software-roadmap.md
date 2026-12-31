@@ -49,6 +49,7 @@ Build items 02, 08–11 · FR-09, FR-10, FR-13, NFR-09, NFR-13
 The [workstation profile](../docs/telemetry-contract.md#evidence-upload-status) adds an optional status report after telemetry. Existing v1 records without a photo or report retain unknown intent. See the [workstation results](progress-tracker.md#evidence-upload-status--2026-12-19).
 
 - [x] Verify independent delivery, original capture time, duplicate upload handling and authorized download retry on the workstation. See [8a89c5a](https://github.com/Leobert-0/atlag-node-capstone/commit/8a89c5a).
+- [x] [Compare the shutter time](progress-tracker.md#health-and-evidence-timing--2027-01-01) with a different measurement time after simulated late delivery.
 - [x] Extend the [shared fixtures](../contracts/fixtures/) and contract to distinguish an expected photo, no planned photo and an older record with unknown intent. Define which event establishes failure and how a later successful upload changes it.
 - [x] Carry the status through the simulated producer, validation, storage, read API and dashboard. Support pending, available, failed, unavailable and expired evidence. Keep a failed browser download separate from an upload failure.
 - [x] Test interrupted delivery, restart, duplicate receipts, late success and expiry. Recheck the 512-byte telemetry limit and the provisional 40,000-byte JPEG bound.
@@ -73,6 +74,7 @@ Build items 07, 08, 10, 11 · FR-13, FR-14, NFR-05–07
 - [x] Specify [expected upload timing](../docs/telemetry-contract.md#upload-plans-and-queued-readings) separately from sampling cadence. Replay normal, batched and suspended transmissions without inventing a battery estimate.
 - [x] Show camera and probe faults, queued readings, reconnection and recovery using only reported facts. Retain [contact and health history](../dashboard/src/Detail.jsx).
 - [x] Verify [scheduler operation in the signed-in service](progress-tracker.md#device-health-and-connectivity--2026-12-20), including empty, never-seen, stale, offline and uncertain-clock cases.
+- [x] [Check the corresponding phone and desktop displays](progress-tracker.md#health-and-evidence-timing--2027-01-01) for backlog, batching, suspension and recovery.
 
 **Verify** with [delivery timelines](../contracts/fixtures/delivery.json) that backlog restores contact while the old measurement stays dated. Confirm field power policy and missed-upload thresholds separately.
 

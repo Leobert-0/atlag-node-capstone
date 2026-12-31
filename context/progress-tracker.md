@@ -8,7 +8,7 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 Follow the [software roadmap](software-roadmap.md) for the agreed sequence and checklists. Use this section to resume work, and keep dated test results under [Module Status](#module-status). The SW identifiers are independent of the original [build items](build-plan.md).
 
-| Handoff | Current position · 2026-12-31 |
+| Handoff | Current position · 2027-01-01 |
 |---|---|
 | Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. [Rendered layout](#chapter-layout-checks--2026-12-31) and [Officer route](#maintenance-alert-review--2026-12-31) checked. Compare live screens visually and time first-time participants separately. |
 | Next · Team decisions | The [testing report](../docs/testing-report.md#what-is-needed-to-finish) lists each approval, trial and decision still needed and how to accept it. Update the report with every new result. |
@@ -18,7 +18,7 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Verified · SW-10 | [Dataset reports and releases](#dataset-reports-and-releases--2026-12-25), [crop checks](#released-camera-crops--2026-12-31) and [quality rejection log](#quality-rejection-log--2026-12-31) on synthetic inputs only. Study collection still needs site authorization. |
 | Verified · SW-13 | [Performance and reliability](#performance-and-reliability--2026-12-25) · `feature/performance-and-reliability`. Synthetic load, database restart and restore. Continuous backup belongs to SW-14. |
 | Verified · SW-12 | [Automated checks and CI](#automated-checks-and-ci--2026-12-25) · `feature/automated-checks-and-ci` at `a078a2a`. Run `node scripts/verify.mjs --browser` before saving a milestone. The optional hosted training job has not been run. |
-| Last verified software | [SW-09 Officer route](#maintenance-alert-review--2026-12-31) · `feature/sw09-maintenance-alert-review` · [browser test](../backend/checks/dashboard-accessibility.test.mjs) |
+| Last verified software | [SW-01/03 health and evidence timing](#health-and-evidence-timing--2027-01-01) · `feature/esp24-25-health-and-evidence-timing`. Earlier [SW-09 Officer route](#maintenance-alert-review--2026-12-31) verified in simulation. |
 | Pending policy · SW-08 | [History and CSV](#history-and-csv--2026-12-23) · Synthetic comparison verified on `feature/history-and-csv` at `12dbd06`. Keep signed-in CSV denied until export roles and permitted fields are agreed. Repeat the comparison under the approved access rules. |
 | Pending policy · SW-07 | [Privacy and retention](#privacy-and-retention--2026-12-23) · The 30-day monitoring period is Provisional. Agree incident authority, private review, backup expiry and training-copy handling before real data. |
 | Pending policy · SW-06 | [Accounts and access](#accounts-and-access--2026-12-23) · Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
@@ -32,7 +32,7 @@ At the end of a software session, update the date, active milestone and status, 
 
 Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The ESP and SW handoffs track separate work. Use the [device QA log](#device-qa-log) for board measurements and [Module Status](#module-status) for supporting workstation results.
 
-| Handoff | Current position · 2026-12-31 |
+| Handoff | Current position · 2027-01-01 |
 |---|---|
 | ESP-04 · blocked on physical disconnection | [Camera fault recovery](esp32-roadmap.md#esp-04-camera-fault-recovery) · Items 05/07, FR-02/06 and NFR-06. The [attached control](#camera-recovery-with-injected-failures) passed. Resume with a fresh [prepare, detached and restored trial](../edge/firmware/README.md#test-physical-camera-recovery) when an operator can disconnect the camera with power removed. |
 | Clock follow-up | [ESP-03 USB trials](#power-on-clock-comparison) · One long run and one short control from separate power-on boots. Repeat full trials on field supplies when available. Exact matching remains the default. The ±6 s allowance is Provisional. |
@@ -50,6 +50,7 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 | ESP-19 · Practice fusion verified | [On-board decisions and timer wakes](#offline-practice-fusion) on synthetic inputs. Resume physical fusion after ESP-07–10 calibration and ESP-14–18 release work. ESP-20 needs the modem and power path. The next independent USB checks can exercise simulated power limits and buffering under ESP-12. |
 | ESP-19 · Recovery scheduling Open | [Two-minute sampling alone](#two-minute-recovery-after-critical) can leave Critical held indefinitely after a fall. Evaluate a separately timed reference reading with a calibrated probe and measured power budget. Keep exact matching until the field policy is agreed. |
 | ESP-22/23 · Workstation only | [Interrupted image replay](#interrupted-image-replay--2026-12-31) passed across relocation and process restarts. Repeat with physical storage, power loss and LTE after ESP-20/21. |
+| ESP-24/25 · Workstation only | [Health and evidence timing](#health-and-evidence-timing--2027-01-01) exercised the signed-in dashboard. Repeat with measured device reports and synchronized clocks over LTE. ESP-26 needs the battery, complete load and a separate 72-hour trial without solar input. |
 | Latest board check | [0.14.0-bench](#two-minute-recovery-after-critical) on COM5, model=patch-v1, probe disabled, network off. Both queues empty, sequence 69, Warning 50% at revision 6. |
 
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
@@ -199,6 +200,20 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Health and evidence timing · 2027-01-01
+
+**ESP-24/25 · SW-01/03 · Items 07–11 · FR-08–15, NFR-04/06** · Windows, Node 24.11.1, `feature/esp24-25-health-and-evidence-timing` from `413468d`. Synthetic readings only. The [signed-in health test](../backend/checks/operator-access.mjs) uses the [shared delivery timelines](../contracts/fixtures/delivery.json) and their evaluation times. The [end-to-end test](../backend/checks/alert-display.test.mjs) uses the workstation firmware rules, HTTPS, PostgreSQL and dashboard. The simulated camera supplies a capture time two seconds before measurement.
+
+**Connected simulation** · Warning appeared in the desktop task list after 14.99 s and on phone detail after 15.01 s. Critical appeared after 15.29 s on both. These intervals start at the workstation decision and exclude physical detection time.
+
+**Delayed simulation** · Held Critical telemetry for 18.01 s before sending. Officer, Maintenance and Viewer displayed Critical after 30.34, 30.34 and 29.94 s respectively. The earlier Warning image retained its own capture time through the failed Critical upload. The duplicate Critical upload produced one Critical image. Authorized readers recovered it after a download interruption. The Viewer had no access to the JPEG.
+
+**Health timelines** · On Officer desktop and Maintenance phone layouts, the 11:50 PHT backlog contact left the 10:00 measurement stale. Normal batching showed 15-minute sampling, 30-minute uploads and an unavailable battery. A suspended Critical had no upload deadline. A delayed suspension after resumption left the five-minute upload plan and zero queued readings intact.
+
+**Verified in software** · With `ATLAG_CHECK_TRAINING_INPUTS=1`, `node scripts/verify.mjs --strict --browser --training` passed all 16 local checks, including Edge 159.0.4402.78 at 1440 and 390 CSS pixels. USB and field checks skipped.
+
+**Open** · Repeat on a synchronized ESP32-S3, LTE service and authorized installation with calibrated sensors and power instrumentation. Test physical outages, sampling and transmission independently.
 
 ### Interrupted image replay · 2026-12-31
 

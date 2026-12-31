@@ -266,6 +266,7 @@ Build items 08, 09, 11 · FR-08, FR-10, NFR-07
 
 Build items 07, 08, 10, 11 · FR-11, FR-13, FR-14, NFR-06 · [SW-03](software-roadmap.md#sw-03-device-health-and-connectivity)
 
+- [x] [Replay four delivery timelines](progress-tracker.md#health-and-evidence-timing--2027-01-01) through the signed-in Officer and Maintenance screens on the workstation.
 - [ ] Report measured battery status, sensor faults, queue depth, link state and expected uploads. Distinguish sampling from transmission schedules.
 - [ ] Compare device reports and dashboard health during batching, suspension, outages, backlog delivery and fresh recovery.
 
@@ -275,6 +276,7 @@ Build items 07, 08, 10, 11 · FR-11, FR-13, FR-14, NFR-06 · [SW-03](software-ro
 
 Build items 08–11 · FR-08–15, NFR-04
 
+- [x] [Check the simulated alert and image timeline](progress-tracker.md#health-and-evidence-timing--2027-01-01) using distinct capture, measurement and receipt times through delayed upload and retry.
 - [ ] Trace the same observation from the ESP32-S3 over LTE to PostgreSQL and the signed-in dashboard. Compare identity, values, condition, held alert and image time.
 - [ ] Synchronize clocks and measure connected Warning and Critical display times. Repeat with image delay and dropped connectivity.
 
