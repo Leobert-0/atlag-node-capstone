@@ -174,6 +174,7 @@ Build items 05, 06 · FR-02, NFR-13
 
 Build item 06 · FR-03, NFR-01, NFR-13
 
+- [x] [Rehearse recording quality rejection reasons](progress-tracker.md#quality-rejection-log--2026-12-31) against synthetic final reviews.
 - [ ] Agree [collection, retention and review terms](../docs/collection/README.md) before collecting original Barangay Atlag images across sessions and conditions.
 - [ ] Record provenance, two independent labels, adjudication and rejection reasons. Freeze the split by session or site.
 

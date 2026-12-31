@@ -15,7 +15,7 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Documents ready · SW-15 | [Validation and documentation](#validation-and-documentation--2026-12-25) · `feature/validation-and-manuals`. Review the manuals with an Officer, a Maintenance user and an administrator. |
 | Rehearsed · SW-14 | [Deployment rehearsal](#deployment-rehearsal--2026-12-25) · `feature/deployment-rehearsal`. Choose hosting, domain, map provider, budget and acceptable data loss, then repeat it on the selected server. |
 | Tools verified · SW-11 | [Model comparison and release](#model-comparison-and-release--2026-12-25) · `feature/model-comparison-and-release`. Selecting and evaluating a study model waits for authorized originals. |
-| Verified · SW-10 | [Dataset reports and releases](#dataset-reports-and-releases--2026-12-25) and [crop checks](#released-camera-crops--2026-12-31) on synthetic originals only. Study collection still needs site authorization. |
+| Verified · SW-10 | [Dataset reports and releases](#dataset-reports-and-releases--2026-12-25), [crop checks](#released-camera-crops--2026-12-31) and [quality rejection log](#quality-rejection-log--2026-12-31) on synthetic inputs only. Study collection still needs site authorization. |
 | Verified · SW-13 | [Performance and reliability](#performance-and-reliability--2026-12-25) · `feature/performance-and-reliability`. Synthetic load, database restart and restore. Continuous backup belongs to SW-14. |
 | Verified · SW-12 | [Automated checks and CI](#automated-checks-and-ci--2026-12-25) · `feature/automated-checks-and-ci` at `a078a2a`. Run `node scripts/verify.mjs --browser` before saving a milestone. The optional hosted training job has not been run. |
 | Last verified software | [SW-09 workstation checks](#usability-and-accessibility--2026-12-23) · `feature/usability-and-accessibility` · [browser test](../backend/checks/dashboard-accessibility.test.mjs) and [contrast record](../docs/accessibility-review.md#computed-text-contrast) |
@@ -43,7 +43,7 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 | ESP-12 · Host verified | [Battery recovery](#battery-recovery--2026-12-31) · 0.15.0-bench built, never flashed in this session. Repeat the synthetic trace and timer wake on the board. Actual voltage, discharge curve, energy, LTE recovery and endurance remain Open. |
 | ESP-13 · Workstation only | [Solar trial replay](#solar-trial-replay--2026-12-31) passed with synthetic readings. Confirm installed hardware and record a metered charging trial with battery condition and interruptions. ESP-26 still needs a separate 72-hour run without solar. |
 | ESP-14 · Awaiting site authorization | [Physical screen target](#physical-screen-target-alignment) passed on QVGA after [synthetic checks](#synthetic-alignment-and-image-quality) at both resolutions. [Workstation crop checks](#released-camera-crops--2026-12-31) cover released dimensions. Next obtain permission, document the fixed camera pose and reference marker, version the site ROI and confirm the opening is assessable without identifying details. |
-| ESP-15 · Study collection Open | [External photo practice](#external-photo-practice--2026-12-31) adds zero study originals. After approval, start with handheld references and keep fixed-camera results separate. |
+| ESP-15 · Study collection Open | [External photo practice](#external-photo-practice--2026-12-31) and [synthetic rejection records](#quality-rejection-log--2026-12-31) add zero study originals. Agree on the guide and permissions, then start with handheld references and keep fixed-camera results separate. |
 | ESP-16 · Practice only | [Three architectures compared](#practice-model-comparison--2026-12-31) on synthetic validation data. Train a study candidate only on approved data. No changes to firmware or board results. |
 | ESP-17 · Practice inference verified | [Offline INT8 practice CNN](#offline-practice-inference) matched all 50 fixed vectors. Resume with authorized ESP-15/16 data and a release candidate. Repeat parity with deployment cropping, real quality decisions and the candidate's operators and quantization. |
 | ESP-18 · Practice profiling verified | [350 measured calls](#practice-inference-memory-and-latency) across two software restarts. Repeat with the release model, approved view and calibrated energy instrumentation. Held-out study evaluation remains Open. |
@@ -198,6 +198,16 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Quality rejection log · 2026-12-31
+
+**ESP-15 / SW-10 · Item 06 · FR-03, NFR-01/13** · Windows, Python 3.12.5, `feature/esp32-s3-quality-reasons` from `75d1cb1`. The labeling workspace exports final decisions and automated hints. The new [private log](../edge/ml/README.md#record-quality-rejections) records a human reason separately, tied to that CSV's digest. No firmware, model or split changes.
+
+**Verified** · Ran `python -m unittest discover -s edge/ml -v` with 11 passing tests. The [synthetic review exercise](../edge/ml/test_quality_reasons.py) had eight originals, including a disagreement resolved in each direction. Expected and observed two final exclusions, one glare and one high water. The checker rejected a changed CSV, blanks, duplicates, missing rows, unknown codes and an assessable ID. The zero-exclusion case passed. Preparing a second time preserved the completed log.
+
+With `ATLAG_CHECK_TRAINING_INPUTS=1`, `node scripts/verify.mjs --strict --browser --training` passed all 16 software checks. The USB and field checks require separate trials.
+
+**Open** · The [reason codes](../docs/collection/README.md#record-quality-rejection-reasons) are Provisional. Agree on review and retention terms and obtain site permission before collection. No authorized Atlag originals or approved split for ESP-16. The practice model's obscured-frame error still needs investigation on authorized views.
 
 ### Released camera crops · 2026-12-31
 

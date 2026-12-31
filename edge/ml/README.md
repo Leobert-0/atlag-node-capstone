@@ -2,6 +2,16 @@
 
 Item 06 starts with site authorization, an agreed retention policy and independently labeled original images. Follow the [edge AI specification](../../docs/edge-ai-spec.md) for session-level splits and INT8 export. Keep dataset bytes and identifying manifests in private storage.
 
+## Record quality rejections
+
+After final review, use the [collection guide](../../docs/collection/README.md#record-quality-rejection-reasons) to record why an image was unassessable. Run from the repository root before splitting the export. Use a new private log path for each export. The tool creates and checks the log without opening images or modifying votes.
+
+1. Create a log with `python edge/ml/quality_reasons.py private/originals.csv private/quality-reasons.json --prepare`. Existing files are preserved.
+2. For each listed image ID, replace the empty `reason` with the primary code agreed during review. Keep the CSV digest and IDs unchanged. Use no names, locations or notes.
+3. Run `python edge/ml/quality_reasons.py private/originals.csv private/quality-reasons.json`. Expect a count for each recorded reason and a total matching the final `UNASSESSABLE` count. An export with no exclusions gives zero. A changed CSV, duplicate, missing record, unexpected ID or unknown reason fails the check.
+
+Keep the log with the protected review records and include it in the agreed retention procedure. This check is independent of model scoring. A human quality exclusion, a model rejection and a low-confidence prediction have different meanings.
+
 ## Prepare a split
 
 The [photo labeling workspace](../../docs/photo-labeling.md) can prepare the private CSV, SHA-256 image directory and ROI file. Use a fresh export folder for each release. Manual entry follows the same format.

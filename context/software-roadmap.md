@@ -155,6 +155,7 @@ Build item 06 · FR-03, NFR-01, NFR-13
 - [x] Improve [completeness, class distribution, reviewer agreement and duplicate reports](../docs/photo-labeling.md#read-the-dataset-report). Review near-duplicates and document [borderline examples and image-quality rejection](../docs/collection/README.md#calibrate-the-reviewers).
 - [x] Version the dataset, crop definitions and split manifest. Keep related originals and derived images together. Verify that practice photos stay outside study exports. See the [synthetic results](progress-tracker.md#dataset-reports-and-releases--2026-12-25).
 - [x] [Check crop definitions through model input](progress-tracker.md#released-camera-crops--2026-12-31) against oriented image sizes from the labeling workspace.
+- [x] [Check a private quality rejection log](progress-tracker.md#quality-rejection-log--2026-12-31) against the final labels in a synthetic export.
 
 **Verify** reproducible splits and no session or site leakage under the selected grouping. Use [authorized Atlag originals](../docs/collection/README.md) for study results only after collection and retention terms are settled.
 

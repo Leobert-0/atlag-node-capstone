@@ -98,6 +98,21 @@ The **Dark**, **Bright** and **Low contrast** flags are **Provisional** prompts 
 
 Two people save independent decisions without discussing a frame. A third person resolves conflicts. Preserve the two first votes. Compute initial agreement as matching pairs divided by all completed pairs, including quality votes, before adjudication. For example, 8 matches out of 10 pairs give 80% agreement even if a third person later resolves both conflicts. With no pairs report **Open**. The acceptance threshold for agreement still needs team review.
 
+### Record quality rejection reasons
+
+After independent review and adjudication, the review lead can use the [private reason log](../../edge/ml/README.md#record-quality-rejections) to account for every final **Unassessable** image in an export. Keep both original votes. If the third reviewer settles on a waste class, exclude that frame from the rejection log. Do not import a withheld identifying image to account for it here. Use the session's pre-import exclusion count.
+
+Choose the main reason the opening could not be judged. These codes are **Provisional** until the team agrees on the guide. If none fits, review the guide before recording a reason. Do not infer the cause from an automatic flag.
+
+| Code | What prevented review |
+|---|---|
+| `DARK` | Insufficient light hid the opening or waste |
+| `GLARE` | Reflections or overexposure hid the details |
+| `BLUR` | Motion or focus obscured the edges |
+| `OCCLUDED` | Something blocked the view, such as dirt on the lens |
+| `WATER` | High water hid the entire opening |
+| `FRAMING` | The opening was missing or cut off |
+
 ## Close a session and manage copies
 
 Before export, check permissions again and remove near duplicates. Keep the original source, first two votes, any third decision and ROI mapping. The [ML guide](../../edge/ml/README.md) explains grouped splits. Keep related originals together. Report handheld and installed-camera results separately. Count unique, completed, assessable Atlag originals toward 600 per class, with 1,000 per class as the stretch goal. Exclude practice files, transformations and quality exclusions from class targets.

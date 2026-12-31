@@ -50,7 +50,7 @@ On the [same nine synthetic validation views](../context/progress-tracker.md#pra
 | FR-15 | Alert priority and officer action | [Workstation](../backend/checks/operator-access.mjs) · Ranking, actions and simulated notices | Open · Recipients, channel and escalation procedure |
 | FR-16 | Accounts and roles | [Workstation](../context/progress-tracker.md#accounts-and-access--2026-12-23) · Four roles and direct denials | Open · Field permissions and recovery policy |
 | FR-17 | History and export | [Workstation](../context/progress-tracker.md#history-and-csv--2026-12-23) · Filtered history matched CSV | Open · Who may export and which fields |
-| NFR-01 | Accuracy ≥85%, severe recall ≥90% | [Workstation](../context/progress-tracker.md#model-comparison-and-release--2026-12-25) · Scoring and one-time held-out tools | Open · Authorized photos and a study model |
+| NFR-01 | Accuracy ≥85%, severe recall ≥90% | Workstation · [Review exclusions](../context/progress-tracker.md#quality-rejection-log--2026-12-31), [scoring and one-time held-out tools](../context/progress-tracker.md#model-comparison-and-release--2026-12-25) | Open · Authorized photos and a study model |
 | NFR-02 | Classification ≤3 s | [Bench](../context/progress-tracker.md#practice-inference-memory-and-latency) · 10.7 ms at most for the practice model | Open · Released model, memory and energy |
 | NFR-03 | Level error ≤1.5 cm | [Workstation](../edge/firmware/tools/test_calibrate.py) · Calculation only | Open · Physical reference levels |
 | NFR-04 | Alert shown ≤60 s | [Workstation](../context/progress-tracker.md#critical-notifications--2026-12-20) · 14.8 s, or 30.3 s with an 18 s delay | Open · Device to screen over LTE |
