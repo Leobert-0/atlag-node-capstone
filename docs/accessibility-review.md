@@ -27,6 +27,12 @@ The [Edge test](../backend/checks/dashboard-accessibility.test.mjs) measures a f
 | 2.22 | The Officer review control is in the status strip above the trend. Evidence sits to the right on desktop and below the trend on phones. History follows both. |
 | 2.23 | Rows retain seven labels with dispatch guidance below the table. At double text size on the 320 px display, the last letter of Maintenance wrapped separately. Reducing narrow page headings to 1.5 rem kept the word intact. |
 
+## Maintenance to Officer review · 2026-12-31
+
+Figure 2.19 shows two routes. Open the site for the complete readings, or use **Review alert** in the alert cell for direct access to the Officer form. Both use the same detail page. The shortcut names the site, node and deployment and shows the held alert and measurement time near the note. Opening the form does not save anything.
+
+The [keyboard test](../backend/checks/dashboard-accessibility.test.mjs) covers focus, acknowledgement, the unchanged held Critical and return to Maintenance. The [signed-in test](../backend/checks/operator-access.mjs) covers the Officer link, saved action, evidence path and absence of the shortcut for Maintenance users. These are synthetic trials. Participant timing remains Open.
+
 ## Screen review
 
 | Chapter 2 reference | Built dashboard and checks |

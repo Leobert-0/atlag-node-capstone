@@ -208,6 +208,26 @@ test('NFR-11 dashboard keyboard, reflow and text contrast with synthetic inputs'
     }
     await page.locator('.back').press('Enter');
     await heading('Maintenance list');
+    const review = page.getByRole('link', { name: 'Review alert for Canal inlet · SIM-01 · DEMO-A' });
+    assert.equal(await page.getByRole('link', { name: /^Review alert for/ }).count(), 2);
+    await review.press('Enter');
+    await page.locator('#officer-note:focus').waitFor();
+    const field = await bounds(page, '#officer-note');
+    assert.ok(field.y >= 0 && field.bottom <= page.viewportSize().height);
+    assert.match(await page.locator('#review-context').innerText(), /Canal inlet.*SIM-01.*DEMO-A.*Critical/s);
+    await inspect();
+    await page.keyboard.type('Inspect inlet');
+    await press('Tab');
+    await press('Enter');
+    await page.getByText('Demo officer acknowledged').waitFor();
+    await page.getByText('Inspect inlet', { exact: true }).waitFor();
+    assert.match(await page.locator('.state-strip').innerText(), /Held alert.*Critical/s);
+    await page.locator('.back').press('Enter');
+    await review.press('Enter');
+    await page.locator('#events-title:focus').waitFor();
+    assert.equal(await page.locator('#officer-note').count(), 0);
+    await page.locator('.back').press('Enter');
+    await heading('Maintenance list');
     await page.locator('nav [href="#overview"]').press('Enter');
     await page.getByText(/Map unavailable/).waitFor();
     await inspect();

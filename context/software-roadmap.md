@@ -141,6 +141,7 @@ Build items 03, 04, 14 · FR-13–17, NFR-11
 - [x] Review the documented requirements for Figures 2.19–2.23 against the [UI rules](ui-rules.md), [tokens](ui-tokens.md) and [built components](ui-registry.md). [Check phone navigation, text zoom, keyboard focus and chart and map alternatives](../backend/checks/dashboard-accessibility.test.mjs).
 - [x] Compare the [recorded screen review with the original Chapter 2 plates](../docs/accessibility-review.md#original-figure-comparison--2026-12-31). A fresh live visual comparison remains Open.
 - [x] Measure [rendered layout and narrow heading reflow](progress-tracker.md#chapter-layout-checks--2026-12-31) on synthetic desktop and phone screens.
+- [x] Exercise the [Officer review shortcut](progress-tracker.md#maintenance-alert-review--2026-12-31) with keyboard navigation, synthetic roles and saved notes.
 - [x] [Record contrast](../docs/accessibility-review.md#computed-text-contrast) across actual text and background pairs against 4.5:1. Review loading, empty, error, stale and missing-evidence states.
 - [ ] Run the [first-use task](../contracts/evaluation/README.md#time-the-first-use-task) with first-time participants. Keep rehearsal results separate.
 

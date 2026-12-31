@@ -73,6 +73,7 @@ function MonitoringView({ data, page, role, back, requestedAt }) {
   const resolve = keys => keys.map(k => byKey.get(k.node_id + "/" + k.dep));
   const alerts = resolve(data.priority);
   if (page === "maintenance") return <Maintenance sites={sites} alerts={alerts}
+    canReview={signedInMode && role === "Officer"}
     missed={resolve(data.health).filter(s => !s.latest?.alert)} now={data.evaluated_at} />;
   return <Overview sites={sites} alerts={alerts} counts={data.counts} now={data.evaluated_at}
     role={role} viewerScope={data.viewer_scope} />;

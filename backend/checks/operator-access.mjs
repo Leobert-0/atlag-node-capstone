@@ -368,13 +368,29 @@ export async function checkOperatorAccess(t, { pool, ingestPool, tls, listen, di
           await page.evaluate(() => { location.hash = 'detail/TIME-8/DEMO-A'; });
           await page.getByText('Uploads suspended',{exact:true}).waitFor();
           await page.getByText('Last measured condition · uploads suspended',{exact:true}).waitFor();
-          await page.evaluate(() => { location.hash = 'detail/PHOTO/DEMO-A/evidence'; });
+          await page.getByRole('navigation').getByText('Maintenance', { exact:true }).click();
+          const queue = page.locator('tbody a[href="#detail/PHOTO/DEMO-A"]');
+          await queue.waitFor();
+          const review = page.locator('a[href="#detail/PHOTO/DEMO-A/review"]');
+          if (role === 'Officer') {
+            await review.press('Enter');
+            await page.locator('#officer-note:focus').waitFor();
+            assert.match(await page.locator('#review-context').innerText(), /PHOTO.*DEMO-A/);
+            await page.getByRole('link', {name:'Back to maintenance'}).click();
+            await queue.waitFor();
+          } else {
+            assert.equal(await page.getByRole('link', {name:/^Review alert for/}).count(), 0);
+          }
+          await page.locator('a[href="#detail/PHOTO/DEMO-A/evidence"]').click();
           const frame = page.locator('#evidence img');
           await frame.waitFor();
           assert.ok(await frame.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }));
           if (role === 'Officer') {
             await page.getByText(/Current guides .*Warning 50%/).waitFor();
             await page.getByText('Applied revision unreported').waitFor();
+            await page.getByRole('link', {name:'Back to maintenance'}).click();
+            await review.click();
+            await page.locator('#officer-note:focus').waitFor();
             await page.getByLabel('Officer note').fill('Initial review');
             await page.getByRole('button', { name:'Acknowledge alert' }).click();
             await page.getByText('officer acknowledged', {exact:true}).waitFor();

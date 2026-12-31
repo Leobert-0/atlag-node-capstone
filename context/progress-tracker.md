@@ -10,7 +10,7 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 
 | Handoff | Current position · 2026-12-31 |
 |---|---|
-| Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. [Rendered layout checked](#chapter-layout-checks--2026-12-31). Verify Officer access from Maintenance, compare live screens visually and time first-time participants separately. |
+| Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. [Rendered layout](#chapter-layout-checks--2026-12-31) and [Officer route](#maintenance-alert-review--2026-12-31) checked. Compare live screens visually and time first-time participants separately. |
 | Next · Team decisions | The [testing report](../docs/testing-report.md#what-is-needed-to-finish) lists each approval, trial and decision still needed and how to accept it. Update the report with every new result. |
 | Documents ready · SW-15 | [Validation and documentation](#validation-and-documentation--2026-12-25) · `feature/validation-and-manuals`. Review the manuals with an Officer, a Maintenance user and an administrator. |
 | Rehearsed · SW-14 | [Deployment rehearsal](#deployment-rehearsal--2026-12-25) · `feature/deployment-rehearsal`. Choose hosting, domain, map provider, budget and acceptable data loss, then repeat it on the selected server. |
@@ -18,7 +18,7 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Verified · SW-10 | [Dataset reports and releases](#dataset-reports-and-releases--2026-12-25), [crop checks](#released-camera-crops--2026-12-31) and [quality rejection log](#quality-rejection-log--2026-12-31) on synthetic inputs only. Study collection still needs site authorization. |
 | Verified · SW-13 | [Performance and reliability](#performance-and-reliability--2026-12-25) · `feature/performance-and-reliability`. Synthetic load, database restart and restore. Continuous backup belongs to SW-14. |
 | Verified · SW-12 | [Automated checks and CI](#automated-checks-and-ci--2026-12-25) · `feature/automated-checks-and-ci` at `a078a2a`. Run `node scripts/verify.mjs --browser` before saving a milestone. The optional hosted training job has not been run. |
-| Last verified software | [SW-09 layout checks](#chapter-layout-checks--2026-12-31) · `feature/sw09-chapter-layout` · [browser test](../backend/checks/dashboard-accessibility.test.mjs) |
+| Last verified software | [SW-09 Officer route](#maintenance-alert-review--2026-12-31) · `feature/sw09-maintenance-alert-review` · [browser test](../backend/checks/dashboard-accessibility.test.mjs) |
 | Pending policy · SW-08 | [History and CSV](#history-and-csv--2026-12-23) · Synthetic comparison verified on `feature/history-and-csv` at `12dbd06`. Keep signed-in CSV denied until export roles and permitted fields are agreed. Repeat the comparison under the approved access rules. |
 | Pending policy · SW-07 | [Privacy and retention](#privacy-and-retention--2026-12-23) · The 30-day monitoring period is Provisional. Agree incident authority, private review, backup expiry and training-copy handling before real data. |
 | Pending policy · SW-06 | [Accounts and access](#accounts-and-access--2026-12-23) · Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
@@ -198,6 +198,14 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Maintenance alert review · 2026-12-31
+
+**SW-09 · Items 03/04/14 · FR-13/15/16, NFR-11** · Windows, Node 24.11.1 and Edge 159.0.4402.78, `feature/sw09-maintenance-alert-review` from `2a86d07`. Figure 2.19 shows a direct path to acknowledgement and notes. The [Officer shortcut](../docs/accessibility-review.md#maintenance-to-officer-review--2026-12-31) opens the existing form for the selected deployment without submitting it. No API or permission changes.
+
+**Verified** · `node scripts/verify.mjs --strict --browser` passed 13 selected software checks including the signed-in PHOTO/DEMO-A review, saved note after reload, and absence of Officer controls for Maintenance. A direct filtered ingest run lacked earlier fixtures and the npm environment. Use the full runner. Repeated `node --test backend/checks/dashboard-accessibility.test.mjs` with `ATLAG_BROWSER_CHECK=1` after aligning the preview form. At 1440, 390 and 320 px with doubled text, the Canal inlet shortcut focused the visible field, saved a demo acknowledgement, kept Critical held and returned to Maintenance. Reopening focused history.
+
+**Open** · Review with first-time participants. Real recipients, escalation authority and dispatch remain outside the simulation.
 
 ### Chapter layout checks · 2026-12-31
 
