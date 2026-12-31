@@ -10,13 +10,37 @@ from pathlib import Path
 
 from PIL import Image
 
-from frames import crop, split_manifest
+from frames import crop, inputs, split_manifest
 from prepare_manifest import FIELDS, freeze, read_originals
 from test_manifest import synthetic_rows
 from train import train
 
 
+def check_oriented_roi(folder):
+    # Orientation 6 turns a 12 x 16 source into a 16 x 12 upright frame.
+    buf = io.BytesIO()
+    exif = Image.Exif()
+    exif[274] = 6
+    Image.new("RGB", (12, 16)).save(buf, format="JPEG", exif=exif)
+    digest = hashlib.sha256(buf.getvalue()).hexdigest()
+    (folder / digest).write_bytes(buf.getvalue())
+    row = dict(sha256=digest, split="train", roi_version="v1", final_label="CLEAR")
+    dimensions = {"v1": [16, 12]}
+    data = {"frames": [row], "dataset": {"roi_dimensions": dimensions}}
+    rois = {"v1": [0, 0, 8, 8]}
+    _, images = inputs(data, folder, rois, 96, "train")
+    assert images.shape == (1, 96, 96, 3)
+    for stale in ({"v1": [12, 12]}, {"v1": [12, 16]}, {}, None):
+        data["dataset"]["roi_dimensions"] = stale
+        try:
+            inputs(data, folder, rois, 96, "train")
+            raise AssertionError("Stale ROI dimensions accepted")
+        except ValueError as error:
+            assert "dimensions" in str(error)
+
+
 def smoke(folder, model, imagenet):
+    check_oriented_roi(folder)
     source = folder / "frames.csv"
     rows = synthetic_rows()
     with source.open("w", encoding="utf-8", newline="") as stream:

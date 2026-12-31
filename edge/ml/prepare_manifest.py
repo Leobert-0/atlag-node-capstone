@@ -56,23 +56,49 @@ def read_originals(path):
     return sorted(originals, key=lambda r: r["image_id"])
 
 
+def valid_box(box, width, height):
+    return (isinstance(box, list) and len(box) == 4 and all(type(x) is int for x in box)
+            and 0 <= box[0] < box[2] <= width and 0 <= box[1] < box[3] <= height)
+
+
 def read_release(path, originals):
-    """Check an exported release and keep its version, crop digest and reviewed pairs."""
+    """Check the export and retain the oriented frame size for each released crop."""
     raw = path.read_bytes()
     release = json.loads(raw)
     if release["release_format"] != 1:
         raise ValueError("Unknown release format")
-    for name in ("originals.csv", "rois.json"):
-        if hashlib.sha256((path.parent / name).read_bytes()).hexdigest() != release["files"][name]:
+    roi_bytes = (path.parent / "rois.json").read_bytes()
+    for name, contents in (("originals.csv", (path.parent / "originals.csv").read_bytes()),
+                           ("rois.json", roi_bytes)):
+        if hashlib.sha256(contents).hexdigest() != release["files"][name]:
             raise ValueError(f"{name} changed since export")
+    rois = json.loads(roi_bytes)
+    crops = release["crops"]
+    versions = {row["roi_version"] for row in originals}
+    if (not isinstance(rois, dict) or not isinstance(crops, dict)
+            or set(rois) != versions or set(crops) != versions):
+        raise ValueError("ROI versions differ between originals.csv, rois.json and release.json")
+    dimensions = {}
+    for version, crop in crops.items():
+        if not isinstance(crop, dict):
+            raise ValueError("Invalid released crop definition")
+        size = crop.get("dimensions")
+        if (not isinstance(size, list) or len(size) != 2
+                or any(type(x) is not int or x <= 0 for x in size)):
+            raise ValueError("Invalid released frame dimensions")
+        if (not valid_box(crop.get("box"), *size) or not valid_box(rois[version], *size)
+                or crop["box"] != rois[version]):
+            raise ValueError("ROI must match the released box and fit the oriented frame")
+        dimensions[version] = size
     for row in originals:
-        crop = release["crops"].get(row["roi_version"])
-        if not crop or (crop["site"], crop["deployment"]) != (row["site"], row["deployment"]):
+        crop = crops[row["roi_version"]]
+        if (crop["site"], crop["deployment"]) != (row["site"], row["deployment"]):
             raise ValueError("A photo does not match its released crop definition")
     pairs = [{k: pair[k] for k in ("image_id", "similar_to", "decision")} for pair in release["similar_pairs"]]
     return {"version": release["dataset_version"], "name": release["name"],
             "release_sha256": hashlib.sha256(raw).hexdigest(),
-            "rois_sha256": release["files"]["rois.json"], "similar_pairs": pairs}
+            "rois_sha256": release["files"]["rois.json"], "roi_dimensions": dimensions,
+            "similar_pairs": pairs}
 
 
 def group_key(row, group_by):

@@ -34,7 +34,7 @@ On the [same nine synthetic validation views](../context/progress-tracker.md#pra
 | ID | Requirement in short | Evidence so far | Status and missing evidence |
 |---|---|---|---|
 | FR-01 | Scheduled sensing | [Bench](../context/progress-tracker.md#power-on-clock-comparison) · Timed wakes over USB | Open · Field power and unplanned resets |
-| FR-02 | Fixed drainage view | [Bench](../context/progress-tracker.md#physical-screen-target-alignment) · Shift and return found on a screen target | Open · Approved site view and crop |
+| FR-02 | Fixed drainage view | [Bench target](../context/progress-tracker.md#physical-screen-target-alignment) · Shift and return detected. [Workstation](../context/progress-tracker.md#released-camera-crops--2026-12-31) · Rejected mismatched crop and frame size | Open · Approved site view and crop |
 | FR-03 | Blockage class on the device | [Bench](../context/progress-tracker.md#offline-practice-inference) · 50 of 50 artificial inputs matched. [Workstation](../context/progress-tracker.md#model-comparison-and-release--2026-12-25) · Release tools | Open · Study model and quality gate |
 | FR-04 | Water level | [Bench](../context/progress-tracker.md#dual-usb-header-review-and-echo-replay) · Synthetic echoes | Open · Physical probe and calibration |
 | FR-05 | 15-minute change | [Workstation](../edge/firmware/checks/check_rules.py) and board replay | Open · Trusted field time and tolerance. A two-minute schedule [cannot provide an exact 15-minute pair](../context/progress-tracker.md#two-minute-recovery-after-critical) |

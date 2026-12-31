@@ -15,7 +15,7 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Documents ready · SW-15 | [Validation and documentation](#validation-and-documentation--2026-12-25) · `feature/validation-and-manuals`. Review the manuals with an Officer, a Maintenance user and an administrator. |
 | Rehearsed · SW-14 | [Deployment rehearsal](#deployment-rehearsal--2026-12-25) · `feature/deployment-rehearsal`. Choose hosting, domain, map provider, budget and acceptable data loss, then repeat it on the selected server. |
 | Tools verified · SW-11 | [Model comparison and release](#model-comparison-and-release--2026-12-25) · `feature/model-comparison-and-release`. Selecting and evaluating a study model waits for authorized originals. |
-| Verified · SW-10 | [Dataset reports and releases](#dataset-reports-and-releases--2026-12-25) · `feature/dataset-reports-and-releases`. Synthetic originals only. Study collection still needs site authorization. |
+| Verified · SW-10 | [Dataset reports and releases](#dataset-reports-and-releases--2026-12-25) and [crop checks](#released-camera-crops--2026-12-31) on synthetic originals only. Study collection still needs site authorization. |
 | Verified · SW-13 | [Performance and reliability](#performance-and-reliability--2026-12-25) · `feature/performance-and-reliability`. Synthetic load, database restart and restore. Continuous backup belongs to SW-14. |
 | Verified · SW-12 | [Automated checks and CI](#automated-checks-and-ci--2026-12-25) · `feature/automated-checks-and-ci` at `a078a2a`. Run `node scripts/verify.mjs --browser` before saving a milestone. The optional hosted training job has not been run. |
 | Last verified software | [SW-09 workstation checks](#usability-and-accessibility--2026-12-23) · `feature/usability-and-accessibility` · [browser test](../backend/checks/dashboard-accessibility.test.mjs) and [contrast record](../docs/accessibility-review.md#computed-text-contrast) |
@@ -42,7 +42,7 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 | ESP-08 · Awaiting probe | [Synthetic echo checks](#dual-usb-header-review-and-echo-replay) passed on COM5. Next identify the groupmate's actual probe revision and mode, check signal levels and complete ESP-07 before connection. Field calibration, clock tolerance, authorized images, model, LTE and power measurements remain Open. |
 | ESP-12 · Host verified | [Battery recovery](#battery-recovery--2026-12-31) · 0.15.0-bench built, never flashed in this session. Repeat the synthetic trace and timer wake on the board. Actual voltage, discharge curve, energy, LTE recovery and endurance remain Open. |
 | ESP-13 · Workstation only | [Solar trial replay](#solar-trial-replay--2026-12-31) passed with synthetic readings. Confirm installed hardware and record a metered charging trial with battery condition and interruptions. ESP-26 still needs a separate 72-hour run without solar. |
-| ESP-14 · Awaiting site authorization | [Physical screen target](#physical-screen-target-alignment) passed on QVGA after [synthetic checks](#synthetic-alignment-and-image-quality) at both resolutions. Next obtain permission, document the fixed camera pose and reference marker, version the site ROI and confirm the opening is assessable without identifying details. |
+| ESP-14 · Awaiting site authorization | [Physical screen target](#physical-screen-target-alignment) passed on QVGA after [synthetic checks](#synthetic-alignment-and-image-quality) at both resolutions. [Workstation crop checks](#released-camera-crops--2026-12-31) cover released dimensions. Next obtain permission, document the fixed camera pose and reference marker, version the site ROI and confirm the opening is assessable without identifying details. |
 | ESP-15 · Study collection Open | [External photo practice](#external-photo-practice--2026-12-31) adds zero study originals. After approval, start with handheld references and keep fixed-camera results separate. |
 | ESP-16 · Practice only | [Three architectures compared](#practice-model-comparison--2026-12-31) on synthetic validation data. Train a study candidate only on approved data. No changes to firmware or board results. |
 | ESP-17 · Practice inference verified | [Offline INT8 practice CNN](#offline-practice-inference) matched all 50 fixed vectors. Resume with authorized ESP-15/16 data and a release candidate. Repeat parity with deployment cropping, real quality decisions and the candidate's operators and quantization. |
@@ -198,6 +198,16 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Released camera crops · 2026-12-31
+
+**ESP-14 / SW-10 · Items 05/06 · FR-02/03, NFR-01/13** · Windows, Python 3.12.5 and Pillow 12.3.0, `feature/esp32-s3-roi-validation` from `7cfc7ab`. The labeling workspace fixes each crop to a site, deployment, upright image size and pixel box. The ML importer previously accepted a synthetic 16 × 12 frame for a 12 × 12 release and conflicting boxes in the release and ROI files. Both boxes fit the pixels.
+
+The [manifest tests](../edge/ml/test_manifest.py) exercise inconsistent boxes, bounds, dimensions and ROI versions. The [training check](../edge/ml/check_training.py) uses a 12 × 16 JPEG with EXIF orientation 6 and an 8 × 8 crop. Expect one 96 × 96 RGB input at the approved 16 × 12 size and rejection at 12 × 12 or 12 × 16. Manual practice splits retain their existing bounds checks. No firmware or model change.
+
+**Verified** · Expected accept and reject cases passed. With `ATLAG_CHECK_TRAINING_INPUTS=1`, `node scripts/verify.mjs --strict --browser --training` passed all 16 software checks, including synthetic export, training and release. USB and field checks skipped. No prior held-out images rescored.
+
+**Open** · A shifted camera can have identical dimensions. Verify the authorized reference marker, framing, visibility and privacy at each installation. Preserve the previous practice model's obscured-frame failure.
 
 ### Solar trial replay · 2026-12-31
 
