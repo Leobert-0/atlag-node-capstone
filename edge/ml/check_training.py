@@ -8,10 +8,13 @@ import json
 import tempfile
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
+from decide import parse_gate
 from frames import crop, inputs, split_manifest
 from prepare_manifest import FIELDS, freeze, read_originals
+from quality_report import measurements, report as quality_report
 from test_manifest import synthetic_rows
 from train import train
 
@@ -39,6 +42,30 @@ def check_oriented_roi(folder):
             assert "dimensions" in str(error)
 
 
+def check_quality(split, folder, rois):
+    gate = parse_gate("35,225,12")
+    for invalid in ("35,225,nan", "35,225,inf"):
+        try:
+            parse_gate(invalid)
+            raise AssertionError("Nonfinite gate accepted")
+        except ValueError:
+            pass
+    # Same histogram, different structure. Exposure cannot tell these apart.
+    bands = np.zeros((96, 96, 3), dtype=np.uint8)
+    bands[48:] = 255
+    stripes = bands.reshape(2, 48, 96, 3).transpose(1, 0, 2, 3).reshape(bands.shape)
+    a, b = measurements(bands, gate), measurements(stripes, gate)
+    assert a["mean"] == b["mean"] == 127.5 and a["stddev"] == b["stddev"] == 127.5
+    assert not a["exposure_rejected"] and not b["exposure_rejected"]
+    assert a["highlight_pct"] == b["highlight_pct"] == 50
+    assert a["laplacian_variance"] < b["laplacian_variance"]
+    # All validation patches here are solid colours. Held-out files are absent.
+    result = quality_report(split, folder, rois, 96, gate)
+    assert result["unassessable"] > 0 and result["unassessable_passed_exposure"] == 0
+    assert result["assessable_rejected"] == result["total"] - result["unassessable"] > 0
+    assert all(f["laplacian_variance"] == 0 for f in result["frames"])
+
+
 def smoke(folder, model, imagenet):
     check_oriented_roi(folder)
     source = folder / "frames.csv"
@@ -60,6 +87,7 @@ def smoke(folder, model, imagenet):
     split.write_text(json.dumps(manifest), encoding="utf-8")
     rois = folder / "rois.json"
     rois.write_text(json.dumps({"roi-1": [4, 1, 112, 100]}), encoding="utf-8")
+    check_quality(split, folder, rois)
     output = folder / "synthetic-only"
     report = train(argparse.Namespace(split=split, images=folder, rois=rois, output=output, model=model,
                                      size=96, imagenet=imagenet, epochs=1, fine_tune_epochs=1,

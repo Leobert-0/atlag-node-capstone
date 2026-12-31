@@ -34,6 +34,18 @@ The manifest keeps sessions or sites with **Keep together** pairs in one split a
 
 Each site/deployment/session stays together. Choose `--group-by site` for a whole-site holdout. Use distinct session IDs for separate capture runs. The tool targets 70/15/15 by class, requires three independent assessable groups, and reports actual counts, missing classes, reviewer agreement and a digest of the canonical original rows. It creates a new release file. Review gaps before selecting a model. Assign derived crops and augmentations using their original's split. Use assessable training originals for the three-class head and representative INT8 calibration. Reserve unassessable frames for evaluating rejection.
 
+## Inspect image quality on validation data
+
+Before choosing a gate, run the following from the repository root in the ML environment. Match the candidate's crop size and provisional exposure limits. Keep the output private because it includes image IDs and review labels.
+
+```powershell
+python edge/ml/quality_report.py private/split-v1.json private/images private/rois.json --size 96 --gate 35,225,12
+```
+
+The report reads validation crops only. Check how many final Unassessable frames pass exposure and how many labeled waste examples fail it. Zero Unassessable frames leaves rejection performance unknown.
+
+For each resized crop, inspect the grayscale mean, standard deviation, percentage of pixels at 250 or brighter and variance of the four-neighbor Laplacian. The last statistic measures changes in local detail. Compare similar views from the same camera at the same size. Glare, a smooth scene or a change of camera can affect the numbers. They are diagnostic measurements only. The tool neither chooses a threshold nor updates the model. Check the approved opening and marker and use independently reviewed examples before choosing any visibility rule.
+
 ## Train and export
 
 From the repository root, use Python 3.12 and an isolated environment. The synthetic check creates 40 artificial color patches in ten sessions. It removes test images and unassessable training images before training. The temporary run is discarded after verifying the model, input vector, calibration count, changed-file rejection and split integrity.

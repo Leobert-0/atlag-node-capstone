@@ -5,18 +5,22 @@ import numpy as np
 from prepare_manifest import CLASSES
 
 
+def grayscale(rgb):
+    red, green, blue = np.moveaxis(rgb.astype(np.int64), -1, 0)
+    return (299 * red + 587 * green + 114 * blue + 500) // 1000
+
+
 def rejected(rgb, gate):
     """Check exposure on the resized crop, the same pixels that enter the model."""
     if gate is None:
         return False
-    red, green, blue = np.moveaxis(rgb.astype(np.int64), -1, 0)
-    grey = (299 * red + 587 * green + 114 * blue + 500) // 1000
+    grey = grayscale(rgb)
     return not gate["min_mean"] <= grey.mean() <= gate["max_mean"] or grey.std() < gate["min_stddev"]
 
 
 def parse_gate(text):
     low, high, spread = map(float, text.split(","))
-    if not 0 <= low < high <= 255 or spread < 0:
+    if not 0 <= low < high <= 255 or not np.isfinite(spread) or spread < 0:
         raise ValueError("Expected minimum mean, maximum mean and minimum deviation")
     return {"min_mean": low, "max_mean": high, "min_stddev": spread}
 

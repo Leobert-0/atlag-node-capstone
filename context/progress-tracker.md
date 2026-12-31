@@ -24,7 +24,7 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Pending policy · SW-06 | [Accounts and access](#accounts-and-access--2026-12-23) · Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
 | Pending policy · SW-05 | [Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
 | Open | [SW-04](software-roadmap.md#sw-04-critical-notifications) needs approved recipients and a channel before integration and an authorized delivery test. Board delivery reports, field power policy, missed-upload limits, LTE timing and availability remain Open. |
-| Parallel work · SW-10/11 | [Synthetic MobileNetV2 practice](#synthetic-mobilenetv2-practice--2026-12-31) exposed an obscured view classified as Clear. Review visibility before accepting a class. [Atlag collection](../docs/collection/README.md) needs site authorization and handling terms. |
+| Parallel work · SW-10/11 | [Visibility diagnostics](#visibility-diagnostics--2026-12-31) found no unassessable examples among nine synthetic validation frames. Obtain authorized, independently reviewed usable and obscured views before selecting a gate. [Atlag collection](../docs/collection/README.md) needs site authorization and handling terms. |
 
 At the end of a software session, update the date, active milestone and status, next action, last verified branch and commit or artifact, and unresolved dependencies. Keep prior evidence in the dated log. Record plan changes in the [roadmap history](software-roadmap.md#plan-history).
 
@@ -198,6 +198,22 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Visibility diagnostics · 2026-12-31
+
+**SW-11 / ESP-16 preparation · Items 06/07 · FR-03, NFR-01/02/13** · Windows, Python 3.12.5, `feature/sw11-visibility-diagnostics` from `ae63e7d`. The [practice MobileNetV2](#synthetic-mobilenetv2-practice--2026-12-31) gave the obscured external view 01E a Clear score of 0.996. Inspecting the original showed broad bright and dark bands hiding the opening. The exposure check uses only global brightness and contrast. Rearranging identical pixels into horizontal halves or alternating stripes leaves both statistics unchanged. The [synthetic training check](../edge/ml/check_training.py) exercises this case with the test images absent.
+
+**Verified for diagnosis** · Ran the [quality report](../edge/ml/README.md#inspect-image-quality-on-validation-data) on the private practice split at 96 px with `--gate 35,225,12`. All nine validation crops passed exposure. None was labeled Unassessable. Also checked the hashes of the 90 [external originals](#external-photo-practice--2026-12-31) and ran `quality_report.measurements` on the same upright bilinear practice crops. For camera 01 the box was (105, 170, 535, 435), right and bottom exclusive.
+
+| Private practice input | Grayscale mean | Standard deviation | Pixels ≥250 | Laplacian variance |
+|---|---:|---:|---:|---:|
+| 01E, opening hidden | 149.03 | 83.94 | 33.47% | 128.13 |
+| 01B, opening visible | 119.54 | 47.20 | 1.15% | 3878.80 |
+| 03D, different camera | 64.98 | 25.78 | 0.00% | 170.55 |
+
+`node scripts/verify.mjs --strict --browser --training` passed all 16 software checks including the synthetic exposure and release tests. USB and field checks skipped.
+
+01E had the lowest detail statistic in the external sample. A visible grille in 03D also gave a low value. **Open** · Test the reference marker and visibility on authorized examples from each camera, including usable low-detail frames, glare, occlusion and severe blockage. No new cutoff, inference behavior, model, held-out score or study accuracy claim.
 
 ### Maintenance alert review · 2026-12-31
 

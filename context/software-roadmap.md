@@ -167,6 +167,7 @@ Build items 06, 07 · FR-03, NFR-01, NFR-02, NFR-13 · Depends on the SW-10 spli
 
 - [x] Run [training and INT8 export](../edge/ml/README.md#train-and-export) on synthetic patches for CNN, MobileNetV1 and MobileNetV2.
 - [x] Compare [synthetic MobileNetV2 runs and inspect external camera responses](progress-tracker.md#synthetic-mobilenetv2-practice--2026-12-31). The obscured view passed the provisional exposure check. Visibility testing remains Open.
+- [x] [Investigate the obscured view](progress-tracker.md#visibility-diagnostics--2026-12-31) and count unassessable validation examples before choosing a quality gate.
 - [x] Compare [CNN, MobileNetV1 and MobileNetV2 on the same generated validation views](progress-tracker.md#practice-model-comparison--2026-12-31). Study selection remains Open.
 - [x] Automate [candidate comparison on validation data](../edge/ml/README.md#compare-candidates). Compare float and INT8 accuracy, confusion matrices, per-class support, macro-F1, severe recall and rejected inputs.
 - [ ] Freeze the selected model, preprocessing and quality gate. Package hashes, class order, tensor details, environment and parity vectors for firmware. The [packaging tool](../edge/ml/README.md#package-a-release) has [synthetic results](progress-tracker.md#model-comparison-and-release--2026-12-25). The study model and quality gate remain Open.
