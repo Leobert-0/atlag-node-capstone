@@ -2,7 +2,7 @@
 
 Barangay Atlag drainage monitoring · Design 3 · **Baseline 1.0 · 2026-12-19**
 
-**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. First-time participants and a direct comparison with the original plates remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. [SW-13](progress-tracker.md#performance-and-reliability--2026-12-25) has workstation results. [SW-10](progress-tracker.md#dataset-reports-and-releases--2026-12-25) has synthetic results. [SW-11](progress-tracker.md#model-comparison-and-release--2026-12-25) tools have synthetic results. [SW-14](progress-tracker.md#deployment-rehearsal--2026-12-25) has a synthetic staging rehearsal. [SW-15](progress-tracker.md#validation-and-documentation--2026-12-25) has the testing report and manuals. The remaining work needs [approvals, people or equipment](../docs/testing-report.md#what-is-needed-to-finish).
+**Resume work from the [software handoff](progress-tracker.md#software-handoff).** The [SW-09 workstation checks](progress-tracker.md#usability-and-accessibility--2026-12-23) cover synthetic dashboard views. The [original figures](../docs/accessibility-review.md#original-figure-comparison--2026-12-31) have been compared with the recorded review. First-time trials and live visual confirmation remain Open. [SW-12](progress-tracker.md#automated-checks-and-ci--2026-12-25) has local and hosted results. [SW-13](progress-tracker.md#performance-and-reliability--2026-12-25) has workstation results. [SW-10](progress-tracker.md#dataset-reports-and-releases--2026-12-25) has synthetic results. [SW-11](progress-tracker.md#model-comparison-and-release--2026-12-25) tools have synthetic results. [SW-14](progress-tracker.md#deployment-rehearsal--2026-12-25) has a synthetic staging rehearsal. [SW-15](progress-tracker.md#validation-and-documentation--2026-12-25) has the testing report and manuals. The remaining work needs [approvals, people or equipment](../docs/testing-report.md#what-is-needed-to-finish).
 
 This file preserves the agreed software sequence, scope and completion checks. The [build plan](build-plan.md) covers the whole prototype. Its item 11, for example, covers integration, while **SW-11** below covers model evaluation. The [progress tracker](progress-tracker.md) holds results, limitations and the next action. The [validation plan](../docs/validation-plan.md) defines study acceptance. Engineering improvements below support the study without adding paper requirements.
 
@@ -22,7 +22,7 @@ Unchecked tasks are **planned** unless the handoff marks them **in progress** or
 | [SW-06 Accounts and access](#sw-06-accounts-and-access) | 3 · Administration | Medium | Synthetic account, audit and session checks verified | Field access policy and recovery |
 | [SW-07 Privacy and retention](#sw-07-privacy-and-retention) | 3 | Medium | Synthetic expiry, holds and restore verified | Incident, backup and collection terms |
 | [SW-08 History and CSV](#sw-08-history-and-csv) | 4 · Reporting | Medium | Synthetic History and CSV comparison verified | Signed-in export grants and fields |
-| [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility) | 4 | Medium | Synthetic layout, keyboard and contrast checks verified | First-time participants and original plates |
+| [SW-09 Usability and accessibility](#sw-09-usability-and-accessibility) | 4 | Medium | Synthetic checks and original figure review recorded | First-time participants and live visual comparison |
 | [SW-10 Dataset management](#sw-10-dataset-management) | 5 · AI | Parallel | Synthetic imports, labels and splits | Site permission and approved originals |
 | [SW-11 Model evaluation and release](#sw-11-model-evaluation-and-release) | 5 | Parallel | Candidate comparison and release tooling | Study dataset and board profiling |
 | [SW-12 Automated checks and CI](#sw-12-automated-checks-and-ci) | 6 · Delivery | Medium | One command and first hosted run verified | Hosted training run |
@@ -139,7 +139,7 @@ Build items 04, 10, 12, 13 · FR-16, FR-17, NFR-12
 Build items 03, 04, 14 · FR-13–17, NFR-11
 
 - [x] Review the documented requirements for Figures 2.19–2.23 against the [UI rules](ui-rules.md), [tokens](ui-tokens.md) and [built components](ui-registry.md). [Check phone navigation, text zoom, keyboard focus and chart and map alternatives](../backend/checks/dashboard-accessibility.test.mjs).
-- [ ] Compare the [screen review](../docs/accessibility-review.md#screen-review) directly with the original Chapter 2 plates when available.
+- [x] Compare the [recorded screen review with the original Chapter 2 plates](../docs/accessibility-review.md#original-figure-comparison--2026-12-31). A fresh live visual comparison remains Open.
 - [x] [Record contrast](../docs/accessibility-review.md#computed-text-contrast) across actual text and background pairs against 4.5:1. Review loading, empty, error, stale and missing-evidence states.
 - [ ] Run the [first-use task](../contracts/evaluation/README.md#time-the-first-use-task) with first-time participants. Keep rehearsal results separate.
 
@@ -162,6 +162,8 @@ Build item 06 · FR-03, NFR-01, NFR-13
 Build items 06, 07 · FR-03, NFR-01, NFR-02, NFR-13 · Depends on the SW-10 split for study evaluation.
 
 - [x] Run [training and INT8 export](../edge/ml/README.md#train-and-export) on synthetic patches for CNN, MobileNetV1 and MobileNetV2.
+- [x] Compare [synthetic MobileNetV2 runs and inspect external camera responses](progress-tracker.md#synthetic-mobilenetv2-practice--2026-12-31). The obscured view passed the provisional exposure check. Visibility testing remains Open.
+- [x] Compare [CNN, MobileNetV1 and MobileNetV2 on the same generated validation views](progress-tracker.md#practice-model-comparison--2026-12-31). Study selection remains Open.
 - [x] Automate [candidate comparison on validation data](../edge/ml/README.md#compare-candidates). Compare float and INT8 accuracy, confusion matrices, per-class support, macro-F1, severe recall and rejected inputs.
 - [ ] Freeze the selected model, preprocessing and quality gate. Package hashes, class order, tensor details, environment and parity vectors for firmware. The [packaging tool](../edge/ml/README.md#package-a-release) has [synthetic results](progress-tracker.md#model-comparison-and-release--2026-12-25). The study model and quality gate remain Open.
 - [ ] Evaluate the frozen release once on authorized held-out data. Record board parity, memory and latency separately.

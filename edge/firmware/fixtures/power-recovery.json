@@ -1,0 +1,12 @@
+[
+  { "minute": 0,   "level_cm": 12, "batt_v": 3.70, "state": "UNDETERMINED", "alert": null,       "next_min": 15, "queued": 0 },
+  { "minute": 15,  "level_cm": 12, "batt_v": 3.69, "state": "NORMAL",       "alert": null,       "next_min": 15, "queued": 1 },
+  { "minute": 30,  "level_cm": 12, "batt_v": 3.60, "state": "NORMAL",       "alert": null,       "next_min": 15, "queued": 0 },
+  { "minute": 45,  "level_cm": 12, "batt_v": 3.65, "state": "NORMAL",       "alert": null,       "next_min": 15, "queued": 1 },
+  { "minute": 60,  "level_cm": 25, "batt_v": 3.59, "state": "WARNING",      "alert": "WARNING",  "next_min": 5,  "queued": 2 },
+  { "minute": 65,  "level_cm": 40, "batt_v": 3.59, "state": "CRITICAL",     "alert": "CRITICAL", "next_min": 5,  "queued": 3 },
+  { "minute": 70,  "level_cm": 40, "batt_v": 3.59, "state": "CRITICAL",     "alert": "CRITICAL", "next_min": 5,  "queued": 4 },
+  { "minute": 75,  "level_cm": 12, "batt_v": 3.60, "state": "NORMAL",       "alert": "CRITICAL", "next_min": 15, "queued": 0 },
+  { "minute": 90,  "level_cm": 12, "batt_v": 3.69, "state": "NORMAL",       "alert": "CRITICAL", "next_min": 15, "queued": 1 },
+  { "minute": 105, "level_cm": 12, "batt_v": 3.60, "state": "NORMAL",       "alert": null,       "next_min": 15, "queued": 0 }
+]

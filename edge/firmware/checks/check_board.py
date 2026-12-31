@@ -158,6 +158,16 @@ class BoardChecks(check_rules.RuleReplay):
             print(f"USB round trip {time.monotonic() - start:.3f}s, {result}", flush=True)
             self.assertEqual(result, "SYNTHETIC " + expected)
 
+    def test_sleep_retains_deferred_escalation(self):
+        self.assertEqual(self.replay(["0 40 CLEAR 3.59 0"])[0],
+                         ["CRITICAL", "CRITICAL", "-", "5", "yes", "buffer"])
+        self.assertIn("SLEEP timer_s=5", self.reply("SLEEP"))
+        self.assertIn("wake=timer replay_at_boot=restored", self.reply(timeout=12))
+        self.assertEqual(self.reply("SAMPLE 900 12 CLEAR 3.60 0"),
+                         "SYNTHETIC NORMAL CRITICAL -28 15 yes send")
+        self.assertEqual(self.reply("SAMPLE 1800 12 CLEAR 3.60 0"),
+                         "SYNTHETIC NORMAL CRITICAL 0 15 yes buffer")
+
     def test_drift_mode_sleep_and_reset(self):
         self.replay(["0 12 CLEAR 4 0"], "DRIFT")
         self.assertIn("SLEEP timer_s=5", self.reply("SLEEP"))

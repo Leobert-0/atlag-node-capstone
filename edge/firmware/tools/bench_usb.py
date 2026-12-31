@@ -28,7 +28,7 @@ def read_reply(port, timeout=4):
     raise TimeoutError("No reply from the Atlag bench firmware")
 
 
-LATEST_MINOR = 14
+LATEST_MINOR = 15
 
 
 def supported(status, minimum=2):

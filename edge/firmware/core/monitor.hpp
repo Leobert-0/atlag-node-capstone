@@ -90,7 +90,9 @@ private:
     std::size_t cursor = 0;
     std::optional<std::uint64_t> latest_ts, lower_since;
     Condition held = Condition::normal, lower_target = Condition::normal;
-    bool normal_waiting = false;
+    // Power scheduling only. Durable delivery and receipts belong to the outbox.
+    enum class Pending : std::uint8_t { none, normal, escalation };
+    Pending pending = Pending::none;
 
     const Point* baseline(std::uint64_t ts) const;
     void update_alert(Condition state, std::optional<std::uint64_t> ts);

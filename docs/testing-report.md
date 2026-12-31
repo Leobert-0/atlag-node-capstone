@@ -1,6 +1,6 @@
 # Testing report
 
-**Position on 2026-12-25.** The software works with synthetic data on a workstation and on GitHub's Windows runners. Parts of the firmware work on a USB-powered ESP32-S3 with test patterns. **Only NFR-15 is verified, for simulated nodes.** The other 32 requirements still need the evidence listed below. There is no field installation, study model, calibrated water sensor, LTE measurement, battery trial or first-time participant result.
+**Position on 2026-12-31.** The software works with synthetic data on a workstation and on GitHub's Windows runners. Parts of the firmware work on a USB-powered ESP32-S3 with test patterns. **Only NFR-15 is verified, for simulated nodes.** The other 32 requirements still need the evidence listed below. There is no field installation, study model, calibrated water sensor, LTE measurement, battery trial or first-time participant result.
 
 ## Kinds of evidence
 
@@ -21,6 +21,12 @@ node scripts/verify.mjs --strict --browser --training
 
 On 2026-12-25 all 16 checks passed with these documents. The backend part ran 63 tests. 62 passed and the physical USB test was skipped. The [tracker](../context/progress-tracker.md#module-status) records the commands, versions and earlier failures for each milestone.
 
+### Practice model · 2026-12-31
+
+The [workstation exercise](../context/progress-tracker.md#synthetic-mobilenetv2-practice--2026-12-31) used generated drainage scenes and scripted labels. The selected INT8 model classified eight of nine validation views and all nine reserved synthetic views correctly. Among 90 external UK photos, it called a completely obscured view Clear with a score of 0.996. The exposure check missed this failure. The external labels use different categories, so these photos provide no three-class accuracy estimate. FR-03 and NFR-01/02 remain **Open**.
+
+On the [same nine synthetic validation views](../context/progress-tracker.md#practice-model-comparison--2026-12-31), the INT8 CNN and MobileNetV1 each classified five correctly and withheld four decisions. MobileNetV2 classified eight correctly. These results use a single generated sheet and scripted labels. No further test scoring took place.
+
 ## Results by requirement
 
 **Verified** means that the acceptance procedure has a recorded result. **Open** means that part of it is missing, even when software checks pass. Targets and procedures are in the [validation plan](validation-plan.md). The [coverage matrix](../context/progress-tracker.md#requirement-coverage) links the detailed evidence.
@@ -34,7 +40,7 @@ On 2026-12-25 all 16 checks passed with these documents. The backend part ran 63
 | FR-05 | 15-minute change | [Workstation](../edge/firmware/checks/check_rules.py) and board replay | Open · Trusted field time and tolerance. A two-minute schedule [cannot provide an exact 15-minute pair](../context/progress-tracker.md#two-minute-recovery-after-critical) |
 | FR-06 | Condition rules | [Bench](../context/progress-tracker.md#offline-practice-fusion) · Synthetic traces through every condition | Open · Physical inputs |
 | FR-07 | Adaptive schedule | [Bench](../context/progress-tracker.md#offline-practice-fusion) · Accelerated 15, 5 and 2-minute steps | Open · Night, battery and full-length schedule |
-| FR-08 | Telemetry each cycle | [Workstation](../backend/checks/ingest.test.mjs) and [bench](../context/progress-tracker.md#usb-journal-and-recovery) over USB | Open · LTE and batching |
+| FR-08 | Telemetry each cycle | [Workstation battery recovery](../context/progress-tracker.md#battery-recovery--2026-12-31), [ingest](../backend/checks/ingest.test.mjs) and [USB replay](../context/progress-tracker.md#usb-journal-and-recovery) | Open · Physical batching and LTE |
 | FR-09 | Event photo | [Bench](../context/progress-tracker.md#usb-journal-and-recovery) · Test-pattern JPEG | Open · Real events and delivery |
 | FR-10 | Queue and replay | [Bench](../context/progress-tracker.md#usb-power-interruption) · Power cut over USB. [Workstation](../context/progress-tracker.md#performance-and-reliability--2026-12-25) · Three 30-second outages | Open · Field capacity, power loss during a write and LTE replay |
 | FR-11 | Energy monitoring | [Workstation](../edge/firmware/tools/test_calibrate.py) · Synthetic power trace | Open · Energy hardware and load measurement |
@@ -54,7 +60,7 @@ On 2026-12-25 all 16 checks passed with these documents. The backend part ran 63
 | NFR-08 | Three days without sun | [Plan](chapter-3-comparison.md) · Calculation only | Open · 72-hour trial |
 | NFR-09 | Data limits | [Workstation](chapter-3-comparison.md) · Fixtures of 314–355 bytes and a 35,271-byte image | Open · Modem totals for a month |
 | NFR-10 | Enclosure protection | [Procedure](validation-plan.md#non-functional-requirements) only | Open · Assembly, heat and water tests |
-| NFR-11 | First use within 30 s | [Workstation](../context/progress-tracker.md#usability-and-accessibility--2026-12-23) · Contrast of 5.13:1 or higher in 24 pairs | Open · First-time participants and original plates |
+| NFR-11 | First use within 30 s | [Workstation](../context/progress-tracker.md#usability-and-accessibility--2026-12-23) · Contrast of 5.13:1 or higher in 24 pairs and [original figure review](accessibility-review.md#original-figure-comparison--2026-12-31) | Open · First-time participants and live visual comparison |
 | NFR-12 | Protected access | [Workstation](../context/progress-tracker.md#deployment-rehearsal--2026-12-25) · TLS, roles, separate logins and log search | Open · Hosted server and account policy |
 | NFR-13 | Privacy and retention | [Workstation](../context/progress-tracker.md#privacy-and-retention--2026-12-23) · Expiry, holds and restored copies | Open · Site approval, backup expiry and incident authority |
 | NFR-14 | Configurable and maintainable | [Workstation](../backend/checks/operator-access.mjs) and [bench](../context/progress-tracker.md#usb-journal-and-recovery) · A changed Warning level altered the decision | Open · Replacing parts on the assembled device |
@@ -83,6 +89,7 @@ The [Chapter 3 comparison](chapter-3-comparison.md) has no prototype results yet
 | Finding | Result |
 |---|---|
 | A database restart stopped the service | Fixed and repeated under load in SW-13 |
+| A queued escalation waited another 15 minutes after voltage recovered | Fixed in the ESP-12 host trace. The first eligible cycle now requests transmission. Board and LTE checks remain Open. |
 | Overview took 14.0 s before the database had statistics | Fixed in SW-13. The same data takes 0.38 s |
 | Equal validation scores kept the least confident model | Fixed in SW-11 |
 | A nightly backup lacks readings acknowledged after it | Reduced with continuous archiving in SW-14. The latest unarchived readings can still be lost |

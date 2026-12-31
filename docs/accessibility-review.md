@@ -2,7 +2,19 @@
 
 **SW-09 · 2026-12-23 · Items 03, 04 and 14 · FR-13–17 and NFR-11**
 
-The [UI rules](../context/ui-rules.md), [tokens](../context/ui-tokens.md) and [component registry](../context/ui-registry.md) supply the Chapter 2 criteria below. The original figure plates were absent from the checkout. Direct comparison with the paper remains **Open**. These results cover synthetic software checks.
+The [UI rules](../context/ui-rules.md), [tokens](../context/ui-tokens.md) and [component registry](../context/ui-registry.md) supply the Chapter 2 criteria below. The workstation checks used synthetic data.
+
+## Original figure comparison · 2026-12-31
+
+Compared the five figures embedded in the local Chapter 2 manuscript with the [recorded screen review](#screen-review) and browser test results. The comparison covers navigation, content and layout. A fresh side-by-side visual check remains **Open** because the interactive browser was unavailable.
+
+| Original figure | Comparison and remaining questions |
+|---|---|
+| 2.19 · Flow | The figure routes users to detail from both Overview and Maintenance. It also draws a direct path from Maintenance to acknowledgement and notes. The documented Officer workflow opens detail from a row. Verify that route with an Officer. Keep Administration role-limited and signed-in CSV disabled pending the export decision. |
+| 2.20 · Login | The centered card, locality, two labeled fields and primary sign-in action match the recorded arrangement. The plate's logo circle is a placeholder. The UI rules omit it pending an approved mark. |
+| 2.21 · Overview | The four summary tiles, left map and legend, and right priority list correspond to the desktop review. The plate includes a Normal example in Active tasks. Use measured alert and health priority for that list and retain access to normal sites on the map and site list. The phone layout puts tasks first. |
+| 2.22 · Detail | The plate shows status and acknowledgement above the trend, readings and image, with history below. The drawing labels 50% and 80% guides. The accompanying text also calls for 30%. The review records 30% as a neutral reference. Preserve the independent image time and configured warning and critical levels. |
+| 2.23 · Maintenance | The seven columns, offline entry, history fallback and dispatch reminder match the review. On phones, stacked labels preserve the meaning of each field. The reminder in the paper leaves dispatch with officials. |
 
 ## Screen review
 

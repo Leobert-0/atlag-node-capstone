@@ -8,9 +8,9 @@ Use this file for the actual state of the Barangay Atlag build. Record measured 
 
 Follow the [software roadmap](software-roadmap.md) for the agreed sequence and checklists. Use this section to resume work, and keep dated test results under [Module Status](#module-status). The SW identifiers are independent of the original [build items](build-plan.md).
 
-| Handoff | Current position · 2026-12-25 |
+| Handoff | Current position · 2026-12-31 |
 |---|---|
-| Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. Compare with the original plates when available. Run the timed phone and desktop task with first-time participants. |
+| Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. [Original figures reviewed](#chapter-2-screen-review--2026-12-31). Confirm live placement, then run the timed phone and desktop task with first-time participants. |
 | Next · Team decisions | The [testing report](../docs/testing-report.md#what-is-needed-to-finish) lists each approval, trial and decision still needed and how to accept it. Update the report with every new result. |
 | Documents ready · SW-15 | [Validation and documentation](#validation-and-documentation--2026-12-25) · `feature/validation-and-manuals`. Review the manuals with an Officer, a Maintenance user and an administrator. |
 | Rehearsed · SW-14 | [Deployment rehearsal](#deployment-rehearsal--2026-12-25) · `feature/deployment-rehearsal`. Choose hosting, domain, map provider, budget and acceptable data loss, then repeat it on the selected server. |
@@ -24,7 +24,7 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Pending policy · SW-06 | [Accounts and access](#accounts-and-access--2026-12-23) · Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
 | Pending policy · SW-05 | [Escalation and officer workflow](software-roadmap.md#sw-05-escalation-and-officer-workflow) · Confirm who may escalate, Viewer visibility and when fresh review is required. Recheck all access paths against the agreed rules. |
 | Open | [SW-04](software-roadmap.md#sw-04-critical-notifications) needs approved recipients and a channel before integration and an authorized delivery test. Board delivery reports, field power policy, missed-upload limits, LTE timing and availability remain Open. |
-| Parallel work | [Photo collection](../docs/collection/README.md) needs site authorization and handling terms. SW-10 and SW-11 tools are ready for approved originals. |
+| Parallel work · SW-10/11 | [Synthetic MobileNetV2 practice](#synthetic-mobilenetv2-practice--2026-12-31) exposed an obscured view classified as Clear. Review visibility before accepting a class. [Atlag collection](../docs/collection/README.md) needs site authorization and handling terms. |
 
 At the end of a software session, update the date, active milestone and status, next action, last verified branch and commit or artifact, and unresolved dependencies. Keep prior evidence in the dated log. Record plan changes in the [roadmap history](software-roadmap.md#plan-history).
 
@@ -32,7 +32,7 @@ At the end of a software session, update the date, active milestone and status, 
 
 Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The ESP and SW handoffs track separate work. Use the [device QA log](#device-qa-log) for board measurements and [Module Status](#module-status) for supporting workstation results.
 
-| Handoff | Current position · 2026-12-21 |
+| Handoff | Current position · 2026-12-31 |
 |---|---|
 | ESP-04 · blocked on physical disconnection | [Camera fault recovery](esp32-roadmap.md#esp-04-camera-fault-recovery) · Items 05/07, FR-02/06 and NFR-06. The [attached control](#camera-recovery-with-injected-failures) passed. Resume with a fresh [prepare, detached and restored trial](../edge/firmware/README.md#test-physical-camera-recovery) when an operator can disconnect the camera with power removed. |
 | Clock follow-up | [ESP-03 USB trials](#power-on-clock-comparison) · One long run and one short control from separate power-on boots. Repeat full trials on field supplies when available. Exact matching remains the default. The ±6 s allowance is Provisional. |
@@ -40,7 +40,10 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 | Earlier board runs | [ESP-04 attached control](#camera-recovery-with-injected-failures), [ESP-02/05](#usb-power-interruption) and [ESP-01/06](#usb-journal-and-recovery) have separate bench evidence. |
 | ESP-07 · In progress | [Dual-USB header review](../docs/hardware/bench-pins.md) · Six provisional GPIOs for nine external signals. Obtain the matching PCB schematic/revision or trace nets unpowered. Resolve modem UART, power key and power paths before adding peripherals. |
 | ESP-08 · Awaiting probe | [Synthetic echo checks](#dual-usb-header-review-and-echo-replay) passed on COM5. Next identify the groupmate's actual probe revision and mode, check signal levels and complete ESP-07 before connection. Field calibration, clock tolerance, authorized images, model, LTE and power measurements remain Open. |
+| ESP-12 · Host verified | [Battery recovery](#battery-recovery--2026-12-31) · 0.15.0-bench built, never flashed in this session. Repeat the synthetic trace and timer wake on the board. Actual voltage, discharge curve, energy, LTE recovery and endurance remain Open. |
 | ESP-14 · Awaiting site authorization | [Physical screen target](#physical-screen-target-alignment) passed on QVGA after [synthetic checks](#synthetic-alignment-and-image-quality) at both resolutions. Next obtain permission, document the fixed camera pose and reference marker, version the site ROI and confirm the opening is assessable without identifying details. |
+| ESP-15 · Study collection Open | [External photo practice](#external-photo-practice--2026-12-31) adds zero study originals. After approval, start with handheld references and keep fixed-camera results separate. |
+| ESP-16 · Practice only | [Three architectures compared](#practice-model-comparison--2026-12-31) on synthetic validation data. Train a study candidate only on approved data. No changes to firmware or board results. |
 | ESP-17 · Practice inference verified | [Offline INT8 practice CNN](#offline-practice-inference) matched all 50 fixed vectors. Resume with authorized ESP-15/16 data and a release candidate. Repeat parity with deployment cropping, real quality decisions and the candidate's operators and quantization. |
 | ESP-18 · Practice profiling verified | [350 measured calls](#practice-inference-memory-and-latency) across two software restarts. Repeat with the release model, approved view and calibrated energy instrumentation. Held-out study evaluation remains Open. |
 | ESP-19 · Practice fusion verified | [On-board decisions and timer wakes](#offline-practice-fusion) on synthetic inputs. Resume physical fusion after ESP-07–10 calibration and ESP-14–18 release work. ESP-20 needs the modem and power path. The next independent USB checks can exercise simulated power limits and buffering under ESP-12. |
@@ -63,7 +66,7 @@ Update this handoff and the matching checklist together. Include the next action
 
 **SW-12 · Items 01, 02, 11 and 15 · 2026-12-25** · **Verified** for [one software command and the first hosted run](#automated-checks-and-ci--2026-12-25). Board and field checks are listed as skipped and need their own procedures.
 
-**SW-09 · Items 03, 04 and 14 · 2026-12-23** · **Verified** for [synthetic dashboard checks](#usability-and-accessibility--2026-12-23). The 24 sampled text pairs met 4.5:1. Comparison with the original plates and first-time participant results remain **Open**.
+**SW-09 · Items 03, 04 and 14 · 2026-12-31** · **Verified** for [synthetic dashboard checks](#usability-and-accessibility--2026-12-23). The 24 sampled text pairs met 4.5:1. The [original figures](#chapter-2-screen-review--2026-12-31) were compared with the recorded review. Live visual confirmation and first-time participant results remain **Open**.
 
 **SW-08 · Items 04, 10, 12 and 13 · 2026-12-23** · **Verified** for [synthetic History and CSV](#history-and-csv--2026-12-23). All 34 fields matched across 1,003 records and a relocation. Signed-in exports remain disabled. Export permissions and field selection are **Open**.
 
@@ -194,6 +197,60 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Battery recovery · 2026-12-31
+
+**Checkpoint** · `feature/esp32-s3-battery-recovery` from `main` at `2cedacc`. Includes the ESP-12 changes, the Chapter 2 review and the synthetic model results. Private images, datasets and practice model files remain local.
+
+**ESP-12 · Items 05, 07 and 08 · FR-07/08/11, NFR-08** · Windows, `feature/validation-and-manuals` after `4648f6b`. The [ten-cycle trace](../edge/firmware/fixtures/power-recovery.json) uses a 50 cm reference, Clear at 0.91, synthetic resting voltage and a connected transport. Times follow the previous decision's sampling interval.
+
+**Failure and correction** · Power fell below the provisional 3.60 V transmit limit before Warning and Critical. At minute 75, water fell to 12 cm and voltage returned to 3.60 V. The old simulator held five readings until minute 90 because the new Normal observation started another batch. The [monitor](../edge/firmware/core/monitor.cpp) now distinguishes a power-deferred escalation from the first Normal in a pair. It requests a send at minute 75, keeps Critical held until minute 105 and resumes normal batching at minute 90. A send opportunity does not acknowledge any record.
+
+| Procedure | Workstation result |
+|---|---|
+| `python edge/firmware/checks/check_rules.py <zig.exe> c++` with Zig 0.14.1 and Python 3.12.5 | 16/16 passed. Reopened the SQLite outbox between readings. Verified all ten telemetry records in order and both original event images with timestamps and reasons. A separate trace preserved the deferred alert across unknown voltage, continued suspension and a rejected timestamp. |
+| Rebuild with `python edge/firmware/checks/build_browser.py <zig.exe>` and run `node --test dashboard/checks/simulator.test.js` | The new regression failed before the change (five queued at minute 75). All five tests passed after the rebuild. |
+| From `edge/firmware`, run `python D:\atlag-idf-bench\run_idf.py build` | ESP-IDF 5.5.0 built 0.15.0-bench for ESP32-S3. 509,344 application bytes, SHA-256 `62c6b84ed17707d055af28c8a415916a35d55b9fa842e43bac942067366b9cfb`. No flash or USB operations. |
+
+**Regression checks** · The first run exposed a USB version test that still expected 0.15 to be unsupported. Updated the test to accept 0.15 and reject 0.16. Node 24.11.1 ran `node scripts/verify.mjs --strict --browser --training` again. All 16 software groups passed, including 39 firmware host tests. USB and field checks were skipped.
+
+**Open** · The [board test](../edge/firmware/checks/check_board.py) adds a timer wake between suspension and recovery. Check that on hardware. A cold reset clears monitor history. Reconcile the durable queue after reboot and verify LTE acknowledgements separately. Missing voltage still needs a field adapter policy before mapping to the wire boolean. No battery thresholds, energy or 72-hour endurance results were measured.
+
+### Chapter 2 screen review · 2026-12-31
+
+**SW-09 · Items 03, 04 and 14 · FR-13–17, NFR-11** · Read Figures 2.19–2.23 and adjacent paragraphs from the local Chapter 2 DOCX (embedded images 21–25, manuscript SHA-256 `b2d7ee6d79a142fbd3b3b38d0a53b679f7f7a6d6dd4898038fa334a8a54853df`). Compared them with the [recorded screen review](../docs/accessibility-review.md#original-figure-comparison--2026-12-31) and the passing synthetic accessibility checks. The browser connection was unavailable for a new visual comparison.
+
+**Open** · Confirm the Maintenance-to-Officer action path on the running dashboard. Keep Normal sites accessible without assigning them an alert solely to match the example task list. Follow the accompanying text for the neutral 30% chart reference. Run first-use timing separately with participants.
+
+### Practice model comparison · 2026-12-31
+
+**SW-11 · ESP-16 · Item 06 · FR-03, NFR-01/02/13** · On the [same workstation and split](#synthetic-mobilenetv2-practice--2026-12-31), ran `edge/ml/train.py` for CNN and MobileNetV1, then `compare_candidates.py` with the existing MobileNetV2 run. All used 96 px RGB crops, seed 42, batch 12, patience 22, up to 60 head or scratch epochs, a 0.60 cutoff and provisional gate `35,225,12`. The MobileNets started from ImageNet with up to 10 fine-tuning epochs. Used 36 generated training views for calibration and nine for validation. No test images were scored again. Local report in `private/drain-practice/baseline-comparison.json`.
+
+| Practice model | INT8 bytes | Float correct | INT8 correct | Low confidence | INT8 macro-F1 |
+|---|---:|---:|---:|---:|---:|
+| CNN | 11,072 | 5/9 | 5/9 | 4 | 0.600 |
+| MobileNetV1 | 305,640 | 6/9 | 5/9 | 4 | 0.667 |
+| MobileNetV2 | 622,936 | 8/9 | 8/9 | 0 | 0.886 |
+
+All three recognized the three severe scenarios. MobileNetV1 lost one correct decision after conversion, triggering the two percentage point review flag. The single sheet cannot establish a study ranking. Replayed `decide.rejected` on the validation sheet and the nine external camera 01 crops. All passed exposure, including obscured 01E (mean 149.03, standard deviation 83.94). Neither statistic establishes visibility. Keep the quality gate **Open** until assessed on authorized usable and unusable views.
+
+### Synthetic MobileNetV2 practice · 2026-12-31
+
+**Item 06 · SW-10/11, ESP-15/16 preparation · FR-03, NFR-01/02/13** · Windows, `feature/validation-and-manuals` at `4648f6b`. Local report in `private/drain-practice/index.html`. The images, scripts, reports and model stay outside Git. This exercise adds zero study originals.
+
+- **Data and labeling** · Used six generated sheets with three fictional openings per sheet and three waste levels per opening. Extracted 54 tiles with `extract.ps1`. Ran `node private/drain-practice/rehearse.mjs` against a disposable local Practice collection. Scripted accounts completed 18 examples per class, including one intentional disagreement and resolution. The simulated camera, timestamps and votes carry no human agreement or field evidence. The study collection stayed empty.
+- **Training** · Ran `prepare.py` and the repository's `train.py` with ImageNet MobileNetV2 0.35, training-only augmentation, 0.60 cutoff and provisional exposure gate `35,225,12`. Grouped by source sheet. Training and INT8 calibration used 36 tiles. Validation used nine. The 96 and 128 pixel batch-six runs classified 6/9 and 5/9 correctly. The 96 pixel batch-12 run (seed 42, 60 head epochs, 10 fine-tuning epochs allowed, patience 22) led on validation macro-F1 (0.886, 8/9 correct). One clear example became partial. Python 3.12.5, TensorFlow 2.20.0, Keras 3.16.0, NumPy 2.5.5, Pillow 12.3.0.
+- **Verified on the workstation** · Ran `compare_candidates.py`, then `release.py package` with `--scope synthetic`, `verify` and one `held-out` evaluation. The 622,936-byte INT8 model and parity vectors matched. SHA-256 `bceb57708d3a0f0754db8a07c7589d847489439c6cb7abd4effe6003e87fc212`. All nine reserved tiles from one sheet matched their scenarios. Three severe examples and no unusable cases cannot establish field performance.
+- **Failure on external photos** · Expanded the [Reading sample](#external-photo-practice--2026-12-31) to 90 unique JPEGs across ten cameras, 30 per source label. Checked archive CRC, decoding, SHA-256 and gallery links. Ran `external.py` on the frozen model with provisional camera crops. It returned Clear 40 times, Partial 19, Severe 5, low confidence 26 and quality rejection 0. An obscured frame (01E) scored 0.996 Clear. No accuracy comparison is valid against the source categories. Test alignment and visibility on approved camera examples before accepting any quality gate.
+- **Checks** · Node 24.11.1 with Zig 0.14.1. `node scripts/verify.mjs --browser` passed 13 groups. `node scripts/verify.mjs --training --only training,practice,release` passed the other three. The browser-enabled dataset test with training inputs passed 5/5. USB and field tests skipped. **Open** · Site permission, actual phone pilot, human review, installed-camera data, study training, evaluation and board profiling. The local `phone-pilot.md` points to the private collection registers.
+
+### External photo practice · 2026-12-31
+
+**Item 06 · ESP-15 and SW-10 preparation · FR-03, NFR-01/13** · Windows, Python 3.12.5 and Pillow 12.3.0. Open `private/practice-reading/index.html` on the collection workstation. The local gallery, JPEGs, source notes and `source.csv` stay outside Git and both dataset collections.
+
+**Verified for practice** · Used HTTP byte ranges to read the ZIP directory and selected one clear, one blocked and one uncertain (`other`) frame per camera from ten UK cameras in [Vandaele (2023), University of Reading](https://doi.org/10.17864/1947.000498). Checked each archive entry against its CRC, decoded and visually reviewed the photos, then matched all 30 gallery references, dimensions, source labels and distinct SHA-256 hashes against the CSV. The [source notes](https://researchdata.reading.ac.uk/498/1/README_Vandaele_2023.txt) specify CC BY 4.0 for the dataset and Open Government Licence v3.0 for the Environment Agency images.
+
+**Open** · The source has no partial versus severe distinction. No Atlag originals, training, evaluation or board testing in this exercise. Agree on site access, handling terms and the opening to judge before the [phone pilot](../docs/collection/README.md#run-the-pilot).
 
 ### Validation and documentation · 2026-12-25
 
@@ -624,8 +681,8 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | FR-04 | [1,024 synthetic combinations and probe loss replay](#dual-usb-header-review-and-echo-replay) on the ESP32-S3 | Physical probe, calibration and blind zone |
 | FR-05 | [Exact and provisional ±6 s board replay](../edge/firmware/checks/check_rules.py) with microsecond boundaries, measured wake offsets, ties and missing levels | Trusted time, field matching tolerance, timestamp audit and relocation |
 | FR-06 | [Ordered rules and recovery](../edge/firmware/checks/check_rules.py) and [on-board practice fusion](#offline-practice-fusion) | Confirm sustained-rise observations with physical inputs |
-| FR-07 | [15/5/2-minute bench timing](#device-qa-log), [accelerated fusion wakes](#offline-practice-fusion), night and power limits on synthetic board traces | Measured night and low-power scheduling, physical battery policy |
-| FR-08 | [Autonomous journal and USB replay](#usb-journal-and-recovery), [host power gating](../edge/firmware/tools/test_outbox.py) | Field telemetry per cycle, batching and LTE |
+| FR-07 | [15/5/2-minute bench timing](#device-qa-log), [accelerated fusion wakes](#offline-practice-fusion), [battery recovery on the host](#battery-recovery--2026-12-31) | Measured night and low-power scheduling, physical battery policy |
+| FR-08 | [Autonomous journal and USB replay](#usb-journal-and-recovery), [host buffering and recovery](#battery-recovery--2026-12-31) | Field telemetry per cycle, batching and LTE |
 | FR-09 | [Stored OV2640 pattern and overflow](#usb-journal-and-recovery), [host event policy](../edge/firmware/tools/test_outbox.py) | Actual event eligibility, delivery, size and timing |
 | FR-10 | [USB power cut, duplicate Critical receipt and local JPEG recovery](#usb-power-interruption), [database restart after lost reply](../backend/checks/live-workstation.test.mjs) and [three outages under load](#performance-and-reliability--2026-12-25) | Field queue and capacity, interruption during a write and chronological LTE replay |
 | FR-11 | [Synthetic phase integration](../edge/firmware/tools/test_calibrate.py) | Calibrated load and independent charging measurements |
@@ -645,7 +702,7 @@ This accounts for the 17 functional and 16 non-functional requirements against t
 | NFR-08 | [Energy comparison](../docs/chapter-3-comparison.md) prepared | Three-day trial without solar, measured Wh/day and separate charging trials |
 | NFR-09 | [Body sizes and monthly projections](../docs/chapter-3-comparison.md) | Actual device payloads and total modem traffic |
 | NFR-10 | [Enclosure procedure](../docs/validation-plan.md#non-functional-requirements) specified | Assembly inspection, temperature and ingress evidence |
-| NFR-11 | [Keyboard and reflow checks](../backend/checks/dashboard-accessibility.test.mjs), [24 rendered text pairs](../docs/accessibility-review.md#computed-text-contrast) and [timer rehearsal](../contracts/evaluation/first-use.test.mjs) | First-time participant answers, assistance and times, original plates and remaining device and state coverage |
+| NFR-11 | [Keyboard and reflow checks](../backend/checks/dashboard-accessibility.test.mjs), [original figure review](../docs/accessibility-review.md#original-figure-comparison--2026-12-31), [24 rendered text pairs](../docs/accessibility-review.md#computed-text-contrast) and [timer rehearsal](../contracts/evaluation/first-use.test.mjs) | First-time participant answers, assistance and times, live visual confirmation and remaining device and state coverage |
 | NFR-12 | [Device TLS and credential isolation](../backend/checks/ingest.test.mjs), [sessions and roles](../backend/checks/operator-access.mjs), [revocation and audit rollback](#accounts-and-access--2026-12-23), [Viewer access limits](../backend/checks/escalation.mjs) and [separate database logins and log search](#deployment-rehearsal--2026-12-25) | Hosted server, field deployment and account policy review |
 | NFR-13 | [Image access, hold and purge](../backend/checks/demo-reads.mjs) and [scheduled cleanup, preview expiry and restore](#privacy-and-retention--2026-12-23) | Authorized ROI, private review, backup and training-copy disposal, production retention |
 | NFR-14 | [Audited settings](../backend/checks/operator-access.mjs) and [local Warning adoption](#usb-journal-and-recovery) | Authenticated field provisioning and physical replacement demonstration |

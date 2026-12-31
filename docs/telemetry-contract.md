@@ -70,6 +70,8 @@ Escalate when an eligible rule is satisfied. Current observations change immedia
 
 Below a proposed 3.70 V resting threshold, flag degraded monitoring, batch Normal transmissions every second cycle, limit sampling to intervals of at least 5 minutes and send escalations promptly when transmission is permitted. Below 3.60 V, sense and buffer only. Base final thresholds on the measured discharge curve. Preserve observed severity under both policies.
 
+**Provisional workstation rule** · When low or unknown power prevents sending a new or escalated alert, request a send on the first power-permitted observation, even if its measured condition is now Normal. Resume ordinary batching after this opportunity. The [battery recovery trace](../edge/firmware/fixtures/power-recovery.json) distinguishes this decision from the held alert. Only the outbox processes delivery receipts. The monitor remembers the deferral within its current replay history. Recovery after a cold boot still needs a check against the durable queue.
+
 ## Transport, evidence and replay
 
 **Item 07 workstation profile.** The [portable rule core](../edge/firmware/core/monitor.hpp) applies the provisional scheduling values above. For an Undetermined sample, the test configuration uses the held alert cadence when available, the maintenance dark-scene exception where applicable, and otherwise 15 minutes. A change between distinct lower conditions restarts the candidate recovery hold. Missing resting voltage returns a host-side unknown power decision. This requires an adapter policy before conversion to the v1 boolean power flag. These fixture choices and thresholds remain **Provisional**.

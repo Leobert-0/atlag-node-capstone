@@ -139,7 +139,8 @@ Build items 05, 08 · FR-11, NFR-08
 Build items 05, 07, 08 · FR-07, FR-08, FR-11, NFR-08
 
 - [ ] Compare resting battery readings and discharge behavior with the [provisional power policy](../docs/telemetry-contract.md#scheduling-and-alert-lifecycle).
-- [ ] Exercise degraded sampling, batched uploads, transmission suspension, missing voltage and recovery.
+- [x] Exercise degraded sampling, batching, suspended sends, missing voltage and recovery in the [host rules and workstation queue](progress-tracker.md#battery-recovery--2026-12-31). Verify the same ten-cycle trace in the simulator.
+- [ ] Repeat the [deferred alert check across a timer wake](../edge/firmware/README.md#run-the-board-checks) on 0.15.0-bench. Verify measured voltage, persistent buffering and actual transmission recovery with the integrated power supply and modem.
 
 **Verify** the node preserves observed severity, queues readings while transmission is suspended and resumes eligible uploads when power permits.
 
@@ -180,6 +181,7 @@ Build item 06 · FR-03, NFR-01, NFR-13
 
 Build item 06 · FR-03, NFR-01, NFR-02
 
+- [x] Rehearse [MobileNetV2 training and INT8 export on generated scenarios](progress-tracker.md#synthetic-mobilenetv2-practice--2026-12-31). Keep this practice model out of field firmware.
 - [ ] Train and compare candidates on the approved split. Use training images for INT8 calibration and validation data for selection and cutoffs.
 - [ ] Export the versioned model, checksum, preprocessing, class map, quantization parameters and reference vectors.
 
