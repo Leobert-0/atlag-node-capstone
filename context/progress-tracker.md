@@ -49,6 +49,7 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 | ESP-18 · Practice profiling verified | [350 measured calls](#practice-inference-memory-and-latency) across two software restarts. Repeat with the release model, approved view and calibrated energy instrumentation. Held-out study evaluation remains Open. |
 | ESP-19 · Practice fusion verified | [On-board decisions and timer wakes](#offline-practice-fusion) on synthetic inputs. Resume physical fusion after ESP-07–10 calibration and ESP-14–18 release work. ESP-20 needs the modem and power path. The next independent USB checks can exercise simulated power limits and buffering under ESP-12. |
 | ESP-19 · Recovery scheduling Open | [Two-minute sampling alone](#two-minute-recovery-after-critical) can leave Critical held indefinitely after a fall. Evaluate a separately timed reference reading with a calibrated probe and measured power budget. Keep exact matching until the field policy is agreed. |
+| ESP-22/23 · Workstation only | [Interrupted image replay](#interrupted-image-replay--2026-12-31) passed across relocation and process restarts. Repeat with physical storage, power loss and LTE after ESP-20/21. |
 | Latest board check | [0.14.0-bench](#two-minute-recovery-after-critical) on COM5, model=patch-v1, probe disabled, network off. Both queues empty, sequence 69, Warning 50% at revision 6. |
 
 Update this handoff and the matching checklist together. Include the next action, any blocked check and its return point, and a link to the latest evidence. Record agreed changes to the work list in [ESP32 plan history](esp32-roadmap.md#plan-history).
@@ -198,6 +199,20 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Interrupted image replay · 2026-12-31
+
+**ESP-22/23 · Items 08/09/11 · FR-08/09/10, NFR-07/09/13** · Windows, Python 3.12.5 and Node 24.11.1, `feature/esp22-23-interrupted-evidence` from `111153b`. Ran `node --test --test-name-pattern="workstation queue" backend/checks/ingest.test.mjs` with the ML Python and Git OpenSSL. The [TLS integration check](../backend/checks/ingest.test.mjs) runs [three Python processes](../backend/checks/queue_client.py) against one 128,000-byte SQLite payload budget and an isolated PostgreSQL service. No firmware or protocol changes.
+
+| Synthetic stage | Expected and observed |
+|---|---|
+| Outage | Lost the first telemetry receipt, then cut each of three image transfers after 17,635 of 35,271 bytes. Seven observations, no stored image. The 10:40 camera and probe fault queued telemetry only. |
+| Relocated | Closed DEMO-A at 10:45 PHT. Sent its 10:40 record before DEMO-B's 10:45 record, then retried the older JPEG. Three lost image receipts left one durable image. |
+| Reconnected | Only the image retried. The matching receipt drained the outbox. Nine observations and one byte-identical LOW_CONF JPEG at DEMO-A/000007, captured 10:34:59 PHT on 2026-11-03. |
+
+**History follow-up · 2027-01-01** · The first full software run caught the old seven-record expectation. The [history check](../dashboard/checks/database-history.js) now requires eight records in closed DEMO-A and only 000009 in DEMO-B. Confirmed that `node scripts/verify.mjs --strict --browser --only backend-services` passed on desktop and phone layouts, with 58 tests passing and the USB test skipped.
+
+**Open** · Repeat on the device with real event captures, storage pressure, power interruption and LTE. The loopback test gives no first-attempt field rate or monthly traffic estimate.
 
 ### Visibility diagnostics · 2026-12-31
 

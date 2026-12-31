@@ -133,18 +133,35 @@ test('evidence requires a committed eligible parent, valid framing, bounded size
   assert.deepEqual(stored.rows[0].jpeg, jpeg);
 });
 
-test('workstation queue reopens in a new process and recovers dropped telemetry and JPEG ACKs over TLS', async () => {
+test('workstation queue survives partial JPEG uploads, relocation and lost receipts over TLS', async () => {
   const script = fileURLToPath(new URL('./queue_client.py', import.meta.url));
-  for (const stage of ['outage', 'reconnect']) {
+  async function replay(stage) {
     await exec(process.env.PYTHON || 'python', [script, stage, dir, String(api.address().port)], {
       env: { ...process.env, TEST_DEVICE_TOKEN: tokens.QUEUE },
     });
   }
+  await replay('outage');
+  assert.equal((await pool.query("SELECT id FROM observations WHERE node_id='QUEUE'")).rowCount, 7);
+  assert.equal((await pool.query("SELECT id FROM event_evidence WHERE node_id='QUEUE'")).rowCount, 0);
+
+  const start = '2026-11-03T10:45:00+08:00';
+  await pool.query("UPDATE deployments SET end_at=$1 WHERE node_id='QUEUE' AND dep='DEMO-A'", [start]);
+  await pool.query(`INSERT INTO deployments
+    (node_id,dep,site,lat,lon,config_revision,roi_reference,datum_reference,mount_cm,reference_cm,start_at)
+    VALUES ('QUEUE','DEMO-B','Moved queue fixture',14.86,120.81,'demo-2','roi-b','datum-b',80,50,$1)`, [start]);
+  await replay('relocated');
+  assert.equal((await pool.query("SELECT id FROM event_evidence WHERE node_id='QUEUE'")).rowCount, 1);
+  await replay('reconnect');
   const stored = await pool.query("SELECT payload FROM observations WHERE node_id='QUEUE' ORDER BY id");
-  assert.equal(stored.rowCount, 7);
+  assert.equal(stored.rowCount, 9);
+  assert.deepEqual(stored.rows.slice(-2).map(row => row.payload), [
+    { ...records[4], node_id:'QUEUE', id:'000008', ts:'2026-11-03T10:40:00+08:00' },
+    { ...records[0], node_id:'QUEUE', id:'000009', dep:'DEMO-B', lat:14.86, ts:start },
+  ]);
   assert.deepEqual(stored.rows.slice(0, 6).map(row => row.payload), records.map(r => ({ ...r, node_id: 'QUEUE' })));
-  const images = await pool.query("SELECT jpeg,captured_at,reason FROM event_evidence WHERE node_id='QUEUE'");
+  const images = await pool.query("SELECT dep,id,jpeg,captured_at,reason FROM event_evidence WHERE node_id='QUEUE'");
   assert.equal(images.rowCount, 1);
+  assert.deepEqual([images.rows[0].dep, images.rows[0].id], ['DEMO-A', '000007']);
   assert.deepEqual(images.rows[0].jpeg, jpeg);
   assert.equal(images.rows[0].reason, 'LOW_CONF');
   assert.equal(images.rows[0].captured_at.toISOString(), '2026-11-03T02:34:59.000Z');

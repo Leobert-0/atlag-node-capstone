@@ -246,6 +246,7 @@ Build items 08, 09, 11 · FR-08, FR-12, NFR-09, NFR-12
 
 Build items 08, 09, 11 · FR-09, FR-10, NFR-09, NFR-13 · [SW-01](software-roadmap.md#sw-01-evidence-upload-status)
 
+- [x] [Interrupt synthetic JPEG transfer midway](progress-tracker.md#interrupted-image-replay--2026-12-31) and verify that only the complete original appears after retry.
 - [ ] Test new alerts, escalation, usable low-confidence images, unusable frames and repeated stable conditions against the [event policy](../docs/telemetry-contract.md#transport-evidence-and-replay).
 - [ ] Delay and interrupt eligible JPEG transfers. Check the original capture time, reason, size and record identity on retry.
 
@@ -255,6 +256,7 @@ Build items 08, 09, 11 · FR-09, FR-10, NFR-09, NFR-13 · [SW-01](software-roadm
 
 Build items 08, 09, 11 · FR-08, FR-10, NFR-07
 
+- [x] [Reopen a workstation queue across a simulated relocation](progress-tracker.md#interrupted-image-replay--2026-12-31) with old telemetry and evidence pending.
 - [ ] Measure available queue capacity and overflow behavior with real records and images. Test outages, restart, power loss and lost acknowledgements.
 - [ ] Restore LTE and replay pending records chronologically. Include a deployment change with older work pending.
 
