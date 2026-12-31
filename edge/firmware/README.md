@@ -353,6 +353,14 @@ For each reference observation, record the time with UTC offset, a unique ID, su
 
 The optional load log uses contiguous start/end milliseconds from the same monotonic clock. Split intervals at phase changes. Supply either measured mean load power in mW or a synchronized voltage in V and current in mA. A sampled pair is held constant over that interval. Use short intervals to resolve transients. Document the measurement point, meter, sampling precision and integration boundary with the original trace. The report sums only the recorded span. A wake-to-wake trace includes sleep. Daily consumption and uncertainty need representative measurements.
 
+## Replay a solar trial without hardware
+
+From the repository root run `python edge/firmware/tools/solar.py edge/firmware/fixtures/solar-demo.json`. The synthetic 900 s trace gives 306 J at the panel, 23.55 J at the load and 235 J entering and 12.9 J leaving the pack. The first 10 s illustrate discharge even with bright sun.
+
+Use one file per configuration and continuous recording. Keep meter details, uncertainty, battery condition before and after, and the start time with the private trial record. Follow the [measurement boundaries](../../docs/hardware/wiring.md). Use the load log format above with synchronized interval means for panel input to the charger (`mean_panel_mw`) and independent signed battery terminal power (`mean_pack_mw`, positive into the pack). Use `null` without a pack reading. Any missing pack interval withholds the whole pack total. Terminal energy alone cannot establish stored charge or runtime.
+
+Split intervals at changes of phase, battery power direction, solar conditions (`sun`) and monitoring status (`normal`, `degraded` or `interrupted`). Keep metering through monitoring interruptions. A gap in metering requires separate traces. Run the ESP-26 no-solar endurance trial separately.
+
 ## Replay battery recovery without hardware
 
 The rule checks and dashboard simulator tests use the same [ten synthetic readings](fixtures/power-recovery.json). At minute 60, a resting voltage of 3.59 V prevents the Warning upload. Water reaches Critical at minute 65. At minute 75 the voltage reaches 3.60 V and the measured condition becomes Normal with Critical still held. Expect a send opportunity for five queued readings. The next two Normal readings batch as usual.

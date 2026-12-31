@@ -41,6 +41,7 @@ Follow the [ESP32 roadmap](esp32-roadmap.md) for the 30 objectives in order. The
 | ESP-07 · In progress | [Dual-USB header review](../docs/hardware/bench-pins.md) · Six provisional GPIOs for nine external signals. Obtain the matching PCB schematic/revision or trace nets unpowered. Resolve modem UART, power key and power paths before adding peripherals. |
 | ESP-08 · Awaiting probe | [Synthetic echo checks](#dual-usb-header-review-and-echo-replay) passed on COM5. Next identify the groupmate's actual probe revision and mode, check signal levels and complete ESP-07 before connection. Field calibration, clock tolerance, authorized images, model, LTE and power measurements remain Open. |
 | ESP-12 · Host verified | [Battery recovery](#battery-recovery--2026-12-31) · 0.15.0-bench built, never flashed in this session. Repeat the synthetic trace and timer wake on the board. Actual voltage, discharge curve, energy, LTE recovery and endurance remain Open. |
+| ESP-13 · Workstation only | [Solar trial replay](#solar-trial-replay--2026-12-31) passed with synthetic readings. Confirm installed hardware and record a metered charging trial with battery condition and interruptions. ESP-26 still needs a separate 72-hour run without solar. |
 | ESP-14 · Awaiting site authorization | [Physical screen target](#physical-screen-target-alignment) passed on QVGA after [synthetic checks](#synthetic-alignment-and-image-quality) at both resolutions. Next obtain permission, document the fixed camera pose and reference marker, version the site ROI and confirm the opening is assessable without identifying details. |
 | ESP-15 · Study collection Open | [External photo practice](#external-photo-practice--2026-12-31) adds zero study originals. After approval, start with handheld references and keep fixed-camera results separate. |
 | ESP-16 · Practice only | [Three architectures compared](#practice-model-comparison--2026-12-31) on synthetic validation data. Train a study candidate only on approved data. No changes to firmware or board results. |
@@ -197,6 +198,14 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Solar trial replay · 2026-12-31
+
+**ESP-13 · Items 05/14 · FR-11, NFR-08/14** · Windows, Python 3.12.5, `feature/esp32-s3-solar-energy-replay` from `adf3b12`. Firmware and telemetry unchanged. Ran [the replay](../edge/firmware/README.md#replay-a-solar-trial-without-hardware) on [solar-demo.json](../edge/firmware/fixtures/solar-demo.json). **Verified** for synthetic arithmetic only. Across 300 s each of normal, degraded and interrupted monitoring, the expected and observed totals matched at 306 J panel input, 23.55 J load, 235 J into the pack and 12.9 J out. The first 10 s produced 10 J at the panel while the pack discharged 12 J. Removing the next 290 s of pack data withheld the pack total.
+
+`node scripts/verify.mjs --strict --browser` passed all 13 selected software checks, including 18 firmware tool tests. Training, USB and field checks excluded.
+
+**Open** · Confirm panel, charger and battery configuration, meter boundaries and uncertainty. Measure autonomous operation and battery condition through changes in sunlight. The independent ESP-26 endurance trial remains outstanding.
 
 ### Battery recovery · 2026-12-31
 

@@ -148,6 +148,7 @@ Build items 05, 07, 08 · FR-07, FR-08, FR-11, NFR-08
 
 Build items 05, 14 · FR-11, NFR-08, NFR-14
 
+- [x] [Replay synthetic solar measurements](progress-tracker.md#solar-trial-replay--2026-12-31) with independent load and signed battery readings, including an interruption and a missing battery measurement.
 - [ ] Confirm the installed panel, charging path and battery configuration. Log charging and load independently through changes in solar input.
 - [ ] Compare energy gained and consumed during autonomous operation.
 
