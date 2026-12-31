@@ -16,6 +16,17 @@ Compared the five figures embedded in the local Chapter 2 manuscript with the [r
 | 2.22 · Detail | The plate shows status and acknowledgement above the trend, readings and image, with history below. The drawing labels 50% and 80% guides. The accompanying text also calls for 30%. The review records 30% as a neutral reference. Preserve the independent image time and configured warning and critical levels. |
 | 2.23 · Maintenance | The seven columns, offline entry, history fallback and dispatch reminder match the review. On phones, stacked labels preserve the meaning of each field. The reminder in the paper leaves dispatch with officials. |
 
+## Rendered layout checks · 2026-12-31
+
+The [Edge test](../backend/checks/dashboard-accessibility.test.mjs) measures a fresh build with synthetic data at 1440, 390 and 320 CSS pixels wide, 900 high. The original figures and saved workstation screenshots informed the checks. Automated placement checks passed. A new side-by-side visual review and first-use timing remain **Open**.
+
+| Figure | What the test checks |
+|---|---|
+| 2.20 | The signed-out card is centered. Username, password and sign-in button follow one another vertically. |
+| 2.21 | The four summary labels follow the paper's order. Tiles sit above the map and tasks. Desktop puts the larger map on the left. Phones put tasks first. The legend stays below the map. |
+| 2.22 | The Officer review control is in the status strip above the trend. Evidence sits to the right on desktop and below the trend on phones. History follows both. |
+| 2.23 | Rows retain seven labels with dispatch guidance below the table. At double text size on the 320 px display, the last letter of Maintenance wrapped separately. Reducing narrow page headings to 1.5 rem kept the word intact. |
+
 ## Screen review
 
 | Chapter 2 reference | Built dashboard and checks |

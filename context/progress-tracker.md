@@ -10,7 +10,7 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 
 | Handoff | Current position · 2026-12-31 |
 |---|---|
-| Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. [Original figures reviewed](#chapter-2-screen-review--2026-12-31). Confirm live placement, then run the timed phone and desktop task with first-time participants. |
+| Active · SW-09 awaiting participants | [Usability and accessibility](software-roadmap.md#sw-09-usability-and-accessibility) · Items 03/04/14, FR-13–17 and NFR-11. [Rendered layout checked](#chapter-layout-checks--2026-12-31). Verify Officer access from Maintenance, compare live screens visually and time first-time participants separately. |
 | Next · Team decisions | The [testing report](../docs/testing-report.md#what-is-needed-to-finish) lists each approval, trial and decision still needed and how to accept it. Update the report with every new result. |
 | Documents ready · SW-15 | [Validation and documentation](#validation-and-documentation--2026-12-25) · `feature/validation-and-manuals`. Review the manuals with an Officer, a Maintenance user and an administrator. |
 | Rehearsed · SW-14 | [Deployment rehearsal](#deployment-rehearsal--2026-12-25) · `feature/deployment-rehearsal`. Choose hosting, domain, map provider, budget and acceptable data loss, then repeat it on the selected server. |
@@ -18,7 +18,7 @@ Follow the [software roadmap](software-roadmap.md) for the agreed sequence and c
 | Verified · SW-10 | [Dataset reports and releases](#dataset-reports-and-releases--2026-12-25), [crop checks](#released-camera-crops--2026-12-31) and [quality rejection log](#quality-rejection-log--2026-12-31) on synthetic inputs only. Study collection still needs site authorization. |
 | Verified · SW-13 | [Performance and reliability](#performance-and-reliability--2026-12-25) · `feature/performance-and-reliability`. Synthetic load, database restart and restore. Continuous backup belongs to SW-14. |
 | Verified · SW-12 | [Automated checks and CI](#automated-checks-and-ci--2026-12-25) · `feature/automated-checks-and-ci` at `a078a2a`. Run `node scripts/verify.mjs --browser` before saving a milestone. The optional hosted training job has not been run. |
-| Last verified software | [SW-09 workstation checks](#usability-and-accessibility--2026-12-23) · `feature/usability-and-accessibility` · [browser test](../backend/checks/dashboard-accessibility.test.mjs) and [contrast record](../docs/accessibility-review.md#computed-text-contrast) |
+| Last verified software | [SW-09 layout checks](#chapter-layout-checks--2026-12-31) · `feature/sw09-chapter-layout` · [browser test](../backend/checks/dashboard-accessibility.test.mjs) |
 | Pending policy · SW-08 | [History and CSV](#history-and-csv--2026-12-23) · Synthetic comparison verified on `feature/history-and-csv` at `12dbd06`. Keep signed-in CSV denied until export roles and permitted fields are agreed. Repeat the comparison under the approved access rules. |
 | Pending policy · SW-07 | [Privacy and retention](#privacy-and-retention--2026-12-23) · The 30-day monitoring period is Provisional. Agree incident authority, private review, backup expiry and training-copy handling before real data. |
 | Pending policy · SW-06 | [Accounts and access](#accounts-and-access--2026-12-23) · Keep forgotten-password recovery disabled. Agree field grants, provisioning, session duration, recovery authority and identity checks before implementation and recovery tests. |
@@ -198,6 +198,14 @@ The Windows bench used [ESP-IDF 5.5.0, esp32-camera 2.1.4, esp_jpeg 1.3.2, esp-t
 | Evaluation | ☐ 14 Physical trials · ☐ 15 Simulation and paper calculations verified, measured comparison pending |
 
 ## Module Status
+
+### Chapter layout checks · 2026-12-31
+
+**SW-09 · Items 03/04/14 · FR-13–17, NFR-11** · Windows, Node 24.11.1, Edge 159.0.4402.78, `feature/sw09-chapter-layout` from `949116e`. Rechecked the [original Chapter 2 figures](#chapter-2-screen-review--2026-12-31) and saved screenshots. With `ATLAG_BROWSER_CHECK=1`, ran `node --test backend/checks/dashboard-accessibility.test.mjs` against fresh signed-out and synthetic Officer builds. At 320 px and double text size, Maintenance occupied two lines within the word. The [layout checks](../docs/accessibility-review.md#rendered-layout-checks--2026-12-31) passed after the narrow heading adjustment at 320, 390 and 1440 px. Minimum text contrast across 24 pairs remained 5.13:1.
+
+`node scripts/verify.mjs --strict --browser` passed all 13 selected software checks. Training, USB and field checks excluded.
+
+**Open** · The interactive browser was unavailable for a fresh side-by-side comparison. Automated measurements cannot establish first-use timing. Check the Officer path from Maintenance separately.
 
 ### Quality rejection log · 2026-12-31
 

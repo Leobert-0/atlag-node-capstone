@@ -12,6 +12,8 @@ Check this registry before creating a dashboard component. It identifies reusabl
 
 ## Built Components
 
+The [rendered layout checks](../docs/accessibility-review.md#rendered-layout-checks--2026-12-31) cover sign-in, Overview, Detail and Maintenance. The shared PageTitle uses a 1.5 rem heading through 380 CSS pixels so Maintenance stays legible with doubled text.
+
 The [browser workflow](../dashboard/checks/fixture-preview.js) exercises the shared preview at desktop and phone widths. Components use the [shared styles](../dashboard/src/style.css) for type, focus, surfaces and semantic colors.
 
 The [SW-09 check](../backend/checks/dashboard-accessibility.test.mjs) covers keyboard access, doubled text, narrow layouts and [measured contrast](../docs/accessibility-review.md#computed-text-contrast). The shell uses relative type, wrapping controls and a visible skip target. Table labels stack according to available width and text size. Disabled buttons use opaque muted ink on the neutral fill. Panel accepts an optional `headingId` for keyboard destinations. Trend scales its plot to the panel, preserves relative label sizes and lists guide values and timestamped samples in text.

@@ -92,6 +92,36 @@ async function tabTo(page, selector) {
   assert.fail('Keyboard could not reach ' + selector);
 }
 
+// Figures 2.20–2.23 specify reading order and relative placement, not pixel coordinates.
+async function bounds(page, selector) {
+  const box = await page.locator(selector).boundingBox();
+  assert.ok(box && box.width && box.height, selector + ' should be visible');
+  return { ...box, right: box.x + box.width, bottom: box.y + box.height };
+}
+
+async function checkOverviewLayout(page, desktop) {
+  assert.deepEqual(await page.locator('.tile-title').allTextContents(),
+    ['Nodes online', 'Active alerts', 'Stale / offline', 'Last update']);
+  const tiles = await bounds(page, '.tiles');
+  const map = await bounds(page, '.overview-grid .map-panel');
+  const tasks = await bounds(page, '.tasks');
+  assert.ok(tiles.bottom <= Math.min(map.y, tasks.y));
+  assert.ok(desktop ? map.right <= tasks.x && map.width > tasks.width : tasks.bottom <= map.y,
+    'The map belongs left of tasks on desktop and below them on phones');
+  assert.ok((await bounds(page, '.legend')).y >= (await bounds(page, '.map-frame')).bottom);
+}
+
+async function checkDetailLayout(page, desktop) {
+  const status = await bounds(page, '.state-strip');
+  const readings = await bounds(page, '.detail-grid > .panel');
+  const image = await bounds(page, '#evidence');
+  const history = await bounds(page, '#events');
+  assert.ok(status.bottom <= readings.y);
+  assert.ok(desktop ? readings.right <= image.x : readings.bottom <= image.y);
+  assert.ok(Math.max(image.bottom, readings.bottom) <= history.y);
+  await page.locator('.state-strip').getByRole('button', { name: 'Review acknowledgement' }).waitFor();
+}
+
 test('NFR-11 dashboard keyboard, reflow and text contrast with synthetic inputs', {
   skip: process.env.ATLAG_BROWSER_CHECK !== '1' && 'Set ATLAG_BROWSER_CHECK=1 for Edge',
 }, async t => {
@@ -114,6 +144,7 @@ test('NFR-11 dashboard keyboard, reflow and text contrast with synthetic inputs'
     await page.setViewportSize({ width, height: 900 });
     await page.goto(preview);
     await page.getByText(/Map unavailable/).waitFor();
+    await checkOverviewLayout(page, width === 1440);
     const first = page.locator('.task').first();
     assert.match(await first.innerText(), /Critical.*Canal inlet/s);
     const box = await first.boundingBox();
@@ -132,6 +163,7 @@ test('NFR-11 dashboard keyboard, reflow and text contrast with synthetic inputs'
     await press('Enter');
     await heading('Canal inlet');
     await page.getByText('No image for this event').waitFor();
+    await checkDetailLayout(page, width === 1440);
     await tabTo(page, '.chart-data summary');
     await press('Space');
     await page.getByText(/10:20:00 PHT · 80%/).waitFor();
@@ -157,6 +189,17 @@ test('NFR-11 dashboard keyboard, reflow and text contrast with synthetic inputs'
     for (const [name, id] of [['View history for Canal inlet', 'events'], ['View evidence for West crossing', 'evidence']]) {
       await page.getByRole('link', { name: 'Maintenance', exact: true }).press('Enter');
       await heading('Maintenance list');
+      const lines = await page.locator('h1').evaluate(el => {
+        const word = document.createRange();
+        word.setStart(el.firstChild, 0);
+        word.setEnd(el.firstChild, 'Maintenance'.length);
+        return word.getClientRects().length;
+      });
+      assert.equal(lines, 1, 'Keep Maintenance together at double text size, width ' + width);
+      assert.deepEqual(await page.locator('tbody tr:first-child td').evaluateAll(cells =>
+        cells.map(cell => cell.dataset.label)), ['Priority', 'Node / site', 'Open alert / health',
+        'Since / duration', 'Level', 'Blockage', 'Evidence']);
+      assert.ok((await bounds(page, '.dispatch')).y >= (await bounds(page, 'table')).bottom);
       await page.locator('nav [aria-current="page"][href="#maintenance"]').waitFor();
       await inspect();
       await page.getByRole('link', { name }).press('Enter');
@@ -192,6 +235,15 @@ test('NFR-11 dashboard keyboard, reflow and text contrast with synthetic inputs'
     ? route.fulfill({ status: 401 }) : pending.resolve(route));
   await page.goto(login);
   await heading('Drainage Condition Dashboard');
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const card = await bounds(page, '.sign-card');
+    assert.ok(Math.abs(card.x * 2 + card.width - width) <= 1);
+    assert.ok(Math.abs(card.y * 2 + card.height - 900) <= 1);
+    const username = await bounds(page, 'input[name=username]');
+    const password = await bounds(page, 'input[name=password]');
+    assert.ok(username.bottom <= password.y && password.bottom <= (await bounds(page, '.primary')).y);
+  }
   await page.addStyleTag({ content: ':root { font-size: 187.5% }' });
   await page.getByLabel('Username').fill('demo.officer');
   await page.getByLabel('Password').fill('fixture-only');
